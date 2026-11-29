@@ -1,6 +1,6 @@
 # Root Disable Enable Switch
 
-Root off for daily use — root back on by booting OrangeFox. On unencrypted
+Root off for daily use, root back on by booting OrangeFox. On unencrypted
 devices the restore is fully automatic; on FBE/PIN-protected devices it takes
 one tap in OrangeFox (`root-on.zip`). No manual "Flash image to boot" step is
 needed. Everything ships in one module ZIP: the `rdes` module, an English WebUI,
