@@ -92,7 +92,7 @@ Status is emitted as one `KEY=value` line because WebUI bridges such as
 
 ## How it works
 
-![Root Disable Enable Switch WebUI](Screenshot_20261129-154329_APatch.png)
+![Root Disable Enable Switch WebUI](Screenshot_20261129-165320_APatch.png)
 
 ### Disable root
 
