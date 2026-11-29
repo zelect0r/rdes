@@ -3,7 +3,7 @@
 Root off for daily use, root back on by booting OrangeFox. A small one-time
 hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
 protected devices; the ORS and `root-on.zip` remain as fallbacks. Everything
-ships in one module ZIP: the `rdes` module, an English WebUI and the restore
+ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
 assets.
 
 - **Module id:** `rdes`
@@ -20,7 +20,11 @@ assets.
   `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
 - WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
   encryption, hook and pending state. The layout adapts to narrow and 1080p
-  WebView widths, with a large confirmation button.
+  WebView widths, with compact confirmation buttons.
+- WebUI language button at the top right: English, German, French, Spanish,
+  Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch
+  and Czech. It defaults to the system language and remembers a manual choice.
+- **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
 
 ## Requirements
 
@@ -85,10 +89,13 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
 | **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |
+| **Reboot** | Confirms, then reboots the device normally |
+| **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
 
 The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
-Status is emitted as one `KEY=value` line because WebUI bridges such as
-`ksu.exec()` return only the last output line.
+Its buttons are intentionally compact rather than full-width. Status is emitted
+as one `KEY=value` line because WebUI bridges such as `ksu.exec()` return only
+the last output line.
 
 ## How it works
 
