@@ -1,4 +1,4 @@
-# Root Disable Enable Switch (`rdes`)
+# Root Disable Enable Switch
 
 Root off for daily use — root back on by simply booting OrangeFox. No manual
 "Flash image to boot" step is needed. Everything ships in one module ZIP:
