@@ -99,7 +99,7 @@ the last output line.
 
 ## How it works
 
-![Root Disable Enable Switch WebUI](Screenshot_20261129-165320_APatch.png)
+![Root Disable Enable Switch WebUI](Screenshot_20261129-172805_APatch.png)
 
 ### Disable root
 
