@@ -125,7 +125,11 @@ This produces:
 
 ## Support
 
-If this project helped you, you can support it on [Ko-fi](https://ko-fi.com/zelect0r).
+If you find rdes useful and would like to support its development and maintenance, you can support me on Ko-fi.
+
+[☕️ Support zelect0r/rdes on Ko-fi](https://ko-fi.com/zelect0r)
+
+Your support helps me continue developing and maintaining rdes. Thank you! ❤️
 
 ## License
 
