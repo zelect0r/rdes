@@ -1,7 +1,7 @@
 #!/system/bin/sh
 #
 # Root Disable Enable Switch WebUI helper — läuft als root über die Manager-Bridge.
-# Aktionen: status | prepare | disable | enable | restore
+# Aktionen: status | prepare | disable | enable | doctor | restore
 # Ausgabe: KEY=value Zeilen (status) oder OK/Fehlermeldung.
 
 ROOT=/data/adb/rdes
@@ -132,6 +132,24 @@ case "$ACT" in
 
   prepare)
     mkdir -p "$DIR" "$MDIR" "$ROOT/images" 2>/dev/null
+    # Keep a first-copy backup of both recovery slots in the rdes folder.
+    # Existing backups are never overwritten (they may contain the stock
+    # recovery from before the OrangeFox hook was installed).
+    for S in a b; do
+      P=/dev/block/by-name/recovery_$S
+      [ -e "$P" ] || continue
+      for BASE in "$DIR" "$MDIR"; do
+        T=$BASE/recovery_$S.img
+        [ -f "$T" ] && continue
+        TMP=$T.tmp
+        rm -f "$TMP" 2>/dev/null
+        if dd if="$P" of="$TMP" bs=4M 2>/dev/null && magic_ok "$TMP"; then
+          mv "$TMP" "$T" 2>/dev/null || rm -f "$TMP"
+        else
+          rm -f "$TMP" 2>/dev/null
+        fi
+      done
+    done
     if [ -f "$ASSETS/root-on.zip" ]; then
       [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
       [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
@@ -232,8 +250,61 @@ case "$ACT" in
     say "OK: Defaults in den Ordner kopiert (vorhandene Dateien blieben unberuehrt)."
     ;;
 
+  doctor)
+    # Read-only pre-flight check. Nothing is written or flashed here.
+    S=$(slot)
+    B=$(bootdev)
+    OFF=$(off_image)
+    ON=$(on_image)
+    ST=/data/unencrypted/rdes-on.img
+    [ -f "$ST" ] || ST=/data/cache/rdes-on.img
+    [ -n "$S" ] && SOK=yes || SOK=no
+    [ -n "$B" ] && [ -e "$B" ] && DOK=yes || DOK=no
+    magic_ok "$B" && BM=yes || BM=no
+    boot_is_patched && BP=yes || BP=no
+    magic_ok "$OFF" && OM=yes || OM=no
+    magic_ok "$ON" && NM=yes || NM=no
+    magic_ok "$ST" && SM=yes || SM=no
+    [ -f /data/unencrypted/rdes-pending ] && PEND=yes || PEND=no
+    HOOK=no
+    if [ -x /data/unencrypted/rdes-restore.sh ] \
+      && grep -q 'rdes-pending' /data/unencrypted/rdes-restore.sh 2>/dev/null; then
+      HOOK=yes
+    fi
+    OW=no
+    if [ -d /cache/recovery ] && [ -w /cache/recovery ]; then OW=yes; fi
+    ENC=$(getprop ro.crypto.state 2>/dev/null)
+    [ "$ENC" = encrypted ] && ENC=yes || ENC=no
+    HT=no
+    command -v sha256sum >/dev/null 2>&1 && HT=yes
+    BH=none; OH=none; NH=none; SH=none; RH=none
+    if [ "$HT" = yes ]; then
+      [ "$DOK" = yes ] && BH=$(sha256sum "$B" 2>/dev/null | cut -d' ' -f1)
+      [ "$OM" = yes ] && OH=$(sha256sum "$OFF" 2>/dev/null | cut -d' ' -f1)
+      [ "$NM" = yes ] && NH=$(sha256sum "$ON" 2>/dev/null | cut -d' ' -f1)
+      [ -f "$ST" ] && SH=$(sha256sum "$ST" 2>/dev/null | cut -d' ' -f1)
+      if [ "$BP" = yes ]; then RH=$NH; else RH=$OH; fi
+    fi
+    RM=skip; BMAT=skip; BSM=skip
+    EXPECT=patched
+    [ "$BP" = yes ] || EXPECT=stock
+    if [ "$HT" = yes ]; then
+      if [ "$SH" != none ] && [ "$NH" != none ]; then
+        [ "$SH" = "$NH" ] && RM=yes || RM=no
+      fi
+      if [ "$BH" != none ] && [ "$RH" != none ]; then
+        [ "$BH" = "$RH" ] && BMAT=yes || BMAT=no
+      fi
+      if [ "$BH" != none ] && [ "$SH" != none ]; then
+        [ "$BH" = "$SH" ] && BSM=yes || BSM=no
+      fi
+    fi
+    # One KEY=value line: WebUI bridges return only the last output line.
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM"
+    ;;
+
   *)
-    say "usage: webui.sh status|prepare|disable|enable|restore"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore"
     exit 1
     ;;
 esac

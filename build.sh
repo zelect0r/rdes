@@ -37,6 +37,7 @@ build('rdes.zip', [
     ('rdes/action.sh',                    'action.sh',                      0o755),
     ('rdes/tools/webui.sh',               'tools/webui.sh',                 0o755),
     ('rdes/webroot/index.html',           'webroot/index.html',             0o644),
+    ('rdes/webroot/i18n.js',              'webroot/i18n.js',                0o644),
     ('rdes/README.md',                    'README.md',                      0o644),
     ('root-on.zip',                              'assets/root-on.zip',             0o644),
 ])

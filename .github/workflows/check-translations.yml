@@ -1,0 +1,17 @@
+name: Check translations
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  i18n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Verify all languages have identical keys
+        run: node .github/scripts/check_i18n.mjs

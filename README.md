@@ -16,14 +16,21 @@ assets.
 - `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
 - User-supplied images always take priority over the built-in defaults.
 - One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
+- **Prepare folder** also backs up `recovery_a.img` and `recovery_b.img` into
+  `/sdcard/Download/rdes/`; existing backups are never overwritten.
 - OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
   `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
 - WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
   encryption, hook and pending state. The layout adapts to narrow and 1080p
   WebView widths, with compact confirmation buttons.
+- **Safety Check** is a read-only pre-flight checklist. It compares SHA-256
+  hashes of the active `boot_<slot>` against the expected image and the staged
+  `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
+  before disabling root.
 - WebUI language button at the top right: English, German, French, Spanish,
   Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch
   and Czech. It defaults to the system language and remembers a manual choice.
+  The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
 
 ## Requirements
@@ -60,6 +67,7 @@ assets.
 |---|---|
 | `boot.img` | Stock image, flashed by **Disable Root** |
 | `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
+| `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** |
 | `root-on.zip` | Manual-install fallback ZIP |
 
 When a disable is pending, the patched image and its restore script are staged
@@ -85,7 +93,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | Button | Action |
 |---|---|
 | **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
-| **Prepare folder** | Stages `root-on.zip` and backs up the patched boot image |
+| **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
+| **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
 | **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |

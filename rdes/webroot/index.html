@@ -44,6 +44,16 @@
   p{margin:6px 0;overflow-wrap:anywhere}
   .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px}
   .pill.on{background:#1e4620;color:#81c995}.pill.off{background:#442426;color:#f28b82}
+  .drow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #2a2d31}
+  .drow:last-child{border-bottom:0}
+  .drow .k{color:#bdc1c6}
+  .drow .v{font-family:monospace;text-align:right;overflow-wrap:anywhere}
+  .drow .v.pass{color:#81c995}.drow .v.fail{color:#f28b82}
+  .drow .v.warn{color:#fdd663}.drow .v.skip{color:#9aa0a6}
+  #doctorVerdict{margin-top:10px;padding:8px 10px;border-radius:6px;font-weight:600}
+  #doctorVerdict.good{background:#1e4620;color:#81c995}
+  #doctorVerdict.bad{background:#442426;color:#f28b82}
+  #doctorVerdict.warn{background:#3c3320;color:#fdd663}
   .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;
          align-items:center;justify-content:center;padding:14px;z-index:10}
   .modal.show{display:flex}
@@ -92,6 +102,7 @@
 
 <div class="row">
   <button class="sec" id="btnRefresh" data-i18n="refresh">Refresh status</button>
+  <button class="sec" id="btnDoctor" data-i18n="doctor">Safety Check</button>
   <button class="sec" id="btnPrep" data-i18n="prep">Prepare folder</button>
   <button class="sec" id="btnDefaults" data-i18n="defaults">Copy defaults to folder</button>
 </div>
@@ -100,6 +111,12 @@
 <details open>
   <summary data-i18n="raw">Raw helper output</summary>
   <pre id="raw" style="font-size:11px;white-space:pre-wrap;margin:6px 0 0">—</pre>
+</details>
+
+<details>
+  <summary data-i18n="doctorTitle">Safety check — is a disable safe?</summary>
+  <div id="doctorRows"></div>
+  <div id="doctorVerdict" data-i18n="dHint">The check is read-only. Nothing is flashed or changed.</div>
 </details>
 
 <h2 data-i18n="actions">Actions</h2>
@@ -155,13 +172,8 @@
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script>
-const LANGS = [
-  ['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],
-  ['ru','Русский'],['pl','Polski'],['zh','中文'],['da','Dansk'],
-  ['fi','Suomi'],['el','Ελληνικά'],['it','Italiano'],['ja','日本語'],
-  ['nl','Nederlands'],['cs','Čeština']
-];
 const I18N = {
 en:{
  sub:`Root off for daily use — OrangeFox restores it automatically.`,
@@ -182,7 +194,35 @@ en:{
  unexpected:`Unexpected helper output — see Raw helper output below.`, errStatus:`Status helper did not return KEY=value data.`, refreshed:`Status refreshed.`, errNoBridge:`No root WebUI bridge found. Open this WebUI from APatch, KernelSU, Magisk or MMRL.`, errNoOff:`No valid boot.img found. Put boot.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".`, errNoOn:`No valid patched image found. Put apatch*.img or magisk_patched*.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".`, armBtn:`Disable Root — really?`, armMsg:`Tap again: the stock image will be flashed to the active boot slot. Root will be off after reboot.`,
  msgPrep:`Folder prepared.`, msgDefaults:`Defaults copied.`, msgDisable:`Root disabled.`, msgUndo:`Pending disable undone.`, msgReboot:`Rebooting…`,
  hDisable:`Root disabled after reboot. OrangeFox restores the patched image automatically.`, hEnable:`Patched image flashed, pending disable removed. Root will be on after reboot.`, hRestore:`Defaults copied to the folder (existing files were left untouched).`,
- errOffInvalid:`No valid boot.img (ANDROID! missing).`, errOnInvalid:`No valid patched image (ANDROID! missing).`, errNoSlot:`Boot slot unknown.`, errDev:`%s is missing.`, errOrs:`Cannot write ORS.`, errDd:`dd failed.`, errUsage:`Unknown command.`, error:`Error`
+ errOffInvalid:`No valid boot.img (ANDROID! missing).`, errOnInvalid:`No valid patched image (ANDROID! missing).`, errNoSlot:`Boot slot unknown.`, errDev:`%s is missing.`, errOrs:`Cannot write ORS.`, errDd:`dd failed.`, errUsage:`Unknown command.`, error:`Error`,
+ doctor:`Safety Check`,
+ doctorTitle:`Safety check — is a disable safe?`,
+ doctorGood:`All checks passed — Disable Root is safe.`,
+ doctorBad:`A checked item failed — do not disable root until it is fixed.`,
+ doctorWarn:`Check finished with warnings — see the list below.`,
+ doctorRunning:`Checking…`,
+ dStock:`Stock image valid`,
+ dPatched:`Patched image valid`,
+ dBoot:`Running boot image valid`,
+ dStaged:`Restore image staged`,
+ dRestore:`Staged image matches patched image`,
+ dOrs:`Recovery ORS writable`,
+ dPass:`OK`,
+ dFail:`FAILED`,
+ dSkip:`skipped`,
+ dWillStage:`will be created on disable`,
+ dSlot:`Active slot`,
+ dBootDev:`Boot device found`,
+ dPending:`Pending restore`,
+ dHook:`OrangeFox hook`,
+ dEncrypted:`FBE encryption`,
+ dHash:`SHA-256 tool`,
+ dExpected:`Expected running image`,
+ dBootExpected:`Running boot matches expected image`,
+ dBootStaged:`Boot image = staged restore image`,
+ dWarn:`WARNING`,
+ dExpectedOff:`different (expected while root is off)`,
+ dHint:`The check is read-only. Nothing is flashed or changed.`,
 },
 de:{
  sub:`Root aus für den Alltag — OrangeFox stellt es automatisch wieder her.`,
@@ -203,7 +243,35 @@ de:{
  unexpected:`Unerwartete Helper-Ausgabe — siehe Rohausgabe unten.`, errStatus:`Status-Helper lieferte keine KEY=value-Daten.`, refreshed:`Status aktualisiert.`, errNoBridge:`Keine Root-WebUI-Bridge gefunden. WebUI aus APatch, KernelSU, Magisk oder MMRL öffnen.`, errNoOff:`Kein gültiges boot.img gefunden. boot.img nach /sdcard/Download/rdes/ legen oder „Defaults in Ordner kopieren“ nutzen.`, errNoOn:`Kein gültiges gepatchtes Image gefunden. apatch*.img oder magisk_patched*.img nach /sdcard/Download/rdes/ legen oder „Defaults in Ordner kopieren“ nutzen.`, armBtn:`Root deaktivieren — wirklich?`, armMsg:`Erneut antippen: Das Stock-Image wird in den aktiven Boot-Slot geflasht. Nach dem Neustart ist Root aus.`,
  msgPrep:`Ordner vorbereitet.`, msgDefaults:`Defaults kopiert.`, msgDisable:`Root deaktiviert.`, msgUndo:`Ausstehende Deaktivierung rückgängig gemacht.`, msgReboot:`Neustart läuft…`,
  hDisable:`Root nach Reboot aus. OrangeFox spielt das gepatchte Image automatisch zurück.`, hEnable:`Root-Image geflasht, ausstehende Deaktivierung entfernt. Nach Reboot ist Root an.`, hRestore:`Defaults in den Ordner kopiert (vorhandene Dateien blieben unberührt).`,
- errOffInvalid:`Kein gültiges boot.img (ANDROID! fehlt).`, errOnInvalid:`Kein gültiges gepatchtes Image (ANDROID! fehlt).`, errNoSlot:`Boot-Slot unbekannt.`, errDev:`%s fehlt.`, errOrs:`ORS nicht schreibbar.`, errDd:`dd fehlgeschlagen.`, errUsage:`Unbekannter Befehl.`, error:`Fehler`
+ errOffInvalid:`Kein gültiges boot.img (ANDROID! fehlt).`, errOnInvalid:`Kein gültiges gepatchtes Image (ANDROID! fehlt).`, errNoSlot:`Boot-Slot unbekannt.`, errDev:`%s fehlt.`, errOrs:`ORS nicht schreibbar.`, errDd:`dd fehlgeschlagen.`, errUsage:`Unbekannter Befehl.`, error:`Fehler`,
+ doctor:`Sicherheitscheck`,
+ doctorTitle:`Sicherheitscheck — ist Deaktivieren sicher?`,
+ doctorGood:`Alle Prüfungen bestanden — Root deaktivieren ist sicher.`,
+ doctorBad:`Eine Prüfung fehlgeschlagen — Root nicht deaktivieren, bis es behoben ist.`,
+ doctorWarn:`Prüfung mit Warnungen abgeschlossen — siehe Liste unten.`,
+ doctorRunning:`Prüfe…`,
+ dStock:`Stock-Image gültig`,
+ dPatched:`Gepatchtes Image gültig`,
+ dBoot:`Laufendes Boot-Image gültig`,
+ dStaged:`Restore-Image bereitgestellt`,
+ dRestore:`Bereitgestelltes Image entspricht gepatchtem Image`,
+ dOrs:`Recovery-ORS beschreibbar`,
+ dPass:`OK`,
+ dFail:`FEHLER`,
+ dSkip:`übersprungen`,
+ dWillStage:`wird bei Deaktivierung erstellt`,
+ dSlot:`Aktiver Slot`,
+ dBootDev:`Boot-Gerät gefunden`,
+ dPending:`Ausstehende Wiederherstellung`,
+ dHook:`OrangeFox-Hook`,
+ dEncrypted:`FBE-Verschlüsselung`,
+ dHash:`SHA-256-Werkzeug`,
+ dExpected:`Erwartetes laufendes Image`,
+ dBootExpected:`Laufendes Boot-Image entspricht erwartetem Image`,
+ dBootStaged:`Boot-Image = bereitgestelltes Restore-Image`,
+ dWarn:`WARNUNG`,
+ dExpectedOff:`anders (bei ausgeschaltetem Root erwartet)`,
+ dHint:`Die Prüfung ist rein lesend. Es wird nichts geflasht oder geändert.`,
 },
 fr:{
  sub:`Root désactivé au quotidien — OrangeFox le réactive automatiquement.`,
@@ -224,7 +292,35 @@ fr:{
  unexpected:`Sortie inattendue de l'assistant — voir la sortie brute ci-dessous.`, errStatus:`L'assistant de statut n'a pas renvoyé de données KEY=value.`, refreshed:`Statut actualisé.`, errNoBridge:`Aucun bridge WebUI root trouvé. Ouvrez cette WebUI depuis APatch, KernelSU, Magisk ou MMRL.`, errNoOff:`Aucun boot.img valide trouvé. Placez boot.img dans /sdcard/Download/rdes/ ou utilisez « Copier les valeurs par défaut ».`, errNoOn:`Aucune image patchée valide trouvée. Placez apatch*.img ou magisk_patched*.img dans /sdcard/Download/rdes/ ou utilisez « Copier les valeurs par défaut ».`, armBtn:`Désactiver le root — vraiment ?`, armMsg:`Touchez à nouveau : l'image stock sera flashée sur le slot boot actif. Le root sera désactivé après le redémarrage.`,
  msgPrep:`Dossier préparé.`, msgDefaults:`Valeurs par défaut copiées.`, msgDisable:`Root désactivé.`, msgUndo:`Désactivation en attente annulée.`, msgReboot:`Redémarrage…`,
  hDisable:`Root désactivé après redémarrage. OrangeFox restaure automatiquement l'image patchée.`, hEnable:`Image patchée flashée, désactivation en attente supprimée. Le root sera actif après redémarrage.`, hRestore:`Valeurs par défaut copiées dans le dossier (les fichiers existants n'ont pas été modifiés).`,
- errOffInvalid:`Aucun boot.img valide (ANDROID! absent).`, errOnInvalid:`Aucune image patchée valide (ANDROID! absent).`, errNoSlot:`Slot de boot inconnu.`, errDev:`%s absent.`, errOrs:`ORS non accessible en écriture.`, errDd:`Échec de dd.`, errUsage:`Commande inconnue.`, error:`Erreur`
+ errOffInvalid:`Aucun boot.img valide (ANDROID! absent).`, errOnInvalid:`Aucune image patchée valide (ANDROID! absent).`, errNoSlot:`Slot de boot inconnu.`, errDev:`%s absent.`, errOrs:`ORS non accessible en écriture.`, errDd:`Échec de dd.`, errUsage:`Commande inconnue.`, error:`Erreur`,
+ doctor:`Vérification de sécurité`,
+ doctorTitle:`Vérification — désactiver le root est-il sûr ?`,
+ doctorGood:`Toutes les vérifications sont passées — désactiver le root est sûr.`,
+ doctorBad:`Une vérification a échoué — ne désactivez pas le root avant correction.`,
+ doctorWarn:`Vérification terminée avec des avertissements — voir la liste ci-dessous.`,
+ doctorRunning:`Vérification…`,
+ dStock:`Image stock valide`,
+ dPatched:`Image patchée valide`,
+ dBoot:`Image boot en cours valide`,
+ dStaged:`Image de restauration présente`,
+ dRestore:`Image restaurée = image patchée`,
+ dOrs:`ORS recovery accessible en écriture`,
+ dPass:`OK`,
+ dFail:`ÉCHEC`,
+ dSkip:`ignoré`,
+ dWillStage:`sera créée lors de la désactivation`,
+ dSlot:`Emplacement actif`,
+ dBootDev:`Périphérique boot trouvé`,
+ dPending:`Restauration en attente`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Chiffrement FBE`,
+ dHash:`Outil SHA-256`,
+ dExpected:`Image attendue en cours`,
+ dBootExpected:`L'image boot en cours correspond à l'image attendue`,
+ dBootStaged:`Image boot = image de restauration préparée`,
+ dWarn:`AVERTISSEMENT`,
+ dExpectedOff:`différente (attendu lorsque le root est désactivé)`,
+ dHint:`La vérification est en lecture seule. Rien n’est flashé ni modifié.`,
 },
 es:{
  sub:`Root desactivado para el día a día — OrangeFox lo restaura automáticamente.`,
@@ -245,7 +341,35 @@ es:{
  unexpected:`Salida inesperada del asistente — consulta la salida bruta más abajo.`, errStatus:`El asistente de estado no devolvió datos KEY=value.`, refreshed:`Estado actualizado.`, errNoBridge:`No se encontró ningún bridge WebUI root. Abre esta WebUI desde APatch, KernelSU, Magisk o MMRL.`, errNoOff:`No se encontró un boot.img válido. Coloca boot.img en /sdcard/Download/rdes/ o usa «Copiar valores predeterminados».`, errNoOn:`No se encontró una imagen parcheada válida. Coloca apatch*.img o magisk_patched*.img en /sdcard/Download/rdes/ o usa «Copiar valores predeterminados».`, armBtn:`Desactivar root — ¿seguro?`, armMsg:`Toca de nuevo: la imagen de stock se flasheará en el slot boot activo. El root estará desactivado tras el reinicio.`,
  msgPrep:`Carpeta preparada.`, msgDefaults:`Valores predeterminados copiados.`, msgDisable:`Root desactivado.`, msgUndo:`Desactivación pendiente deshecha.`, msgReboot:`Reiniciando…`,
  hDisable:`Root desactivado tras el reinicio. OrangeFox restaura la imagen parcheada automáticamente.`, hEnable:`Imagen parcheada flasheada, desactivación pendiente eliminada. El root estará activo tras el reinicio.`, hRestore:`Valores predeterminados copiados a la carpeta (los archivos existentes no se modificaron).`,
- errOffInvalid:`Ningún boot.img válido (falta ANDROID!).`, errOnInvalid:`Ninguna imagen parcheada válida (falta ANDROID!).`, errNoSlot:`Slot de boot desconocido.`, errDev:`Falta %s.`, errOrs:`No se puede escribir el ORS.`, errDd:`dd falló.`, errUsage:`Comando desconocido.`, error:`Error`
+ errOffInvalid:`Ningún boot.img válido (falta ANDROID!).`, errOnInvalid:`Ninguna imagen parcheada válida (falta ANDROID!).`, errNoSlot:`Slot de boot desconocido.`, errDev:`Falta %s.`, errOrs:`No se puede escribir el ORS.`, errDd:`dd falló.`, errUsage:`Comando desconocido.`, error:`Error`,
+ doctor:`Comprobación de seguridad`,
+ doctorTitle:`Comprobación — ¿es seguro desactivar el root?`,
+ doctorGood:`Todas las comprobaciones pasaron — desactivar el root es seguro.`,
+ doctorBad:`Una comprobación falló — no desactives el root hasta corregirlo.`,
+ doctorWarn:`Comprobación terminada con avisos — consulta la lista de abajo.`,
+ doctorRunning:`Comprobando…`,
+ dStock:`Imagen stock válida`,
+ dPatched:`Imagen parcheada válida`,
+ dBoot:`Imagen boot en uso válida`,
+ dStaged:`Imagen de restauración preparada`,
+ dRestore:`Imagen preparada = imagen parcheada`,
+ dOrs:`ORS de recovery escribible`,
+ dPass:`OK`,
+ dFail:`FALLO`,
+ dSkip:`omitido`,
+ dWillStage:`se creará al desactivar`,
+ dSlot:`Slot activo`,
+ dBootDev:`Dispositivo de arranque encontrado`,
+ dPending:`Restauración pendiente`,
+ dHook:`Hook de OrangeFox`,
+ dEncrypted:`Cifrado FBE`,
+ dHash:`Herramienta SHA-256`,
+ dExpected:`Imagen esperada en ejecución`,
+ dBootExpected:`El arranque en uso coincide con la imagen esperada`,
+ dBootStaged:`Imagen de arranque = imagen de restauración preparada`,
+ dWarn:`AVISO`,
+ dExpectedOff:`distinta (esperado con el root desactivado)`,
+ dHint:`La comprobación es solo de lectura. No se flashea ni cambia nada.`,
 },
 ru:{
  sub:`Root выключен в повседневном использовании — OrangeFox включает его автоматически.`,
@@ -266,7 +390,35 @@ ru:{
  unexpected:`Неожиданный вывод помощника — см. сырой вывод ниже.`, errStatus:`Помощник статуса не вернул данные KEY=value.`, refreshed:`Статус обновлён.`, errNoBridge:`Root WebUI-bridge не найден. Откройте WebUI из APatch, KernelSU, Magisk или MMRL.`, errNoOff:`Действительный boot.img не найден. Поместите boot.img в /sdcard/Download/rdes/ или используйте «Скопировать значения по умолчанию».`, errNoOn:`Действительный патченный образ не найден. Поместите apatch*.img или magisk_patched*.img в /sdcard/Download/rdes/ или используйте «Скопировать значения по умолчанию».`, armBtn:`Отключить Root — точно?`, armMsg:`Нажмите ещё раз: стоковый образ будет прошит в активный boot-слот. После перезагрузки root будет выключен.`,
  msgPrep:`Папка подготовлена.`, msgDefaults:`Значения по умолчанию скопированы.`, msgDisable:`Root отключён.`, msgUndo:`Ожидающее отключение отменено.`, msgReboot:`Перезагрузка…`,
  hDisable:`Root выключен после перезагрузки. OrangeFox автоматически восстановит патченный образ.`, hEnable:`Патченный образ прошит, ожидающее отключение удалено. После перезагрузки root включён.`, hRestore:`Значения по умолчанию скопированы в папку (существующие файлы не тронуты).`,
- errOffInvalid:`Действительного boot.img нет (нет ANDROID!).`, errOnInvalid:`Действительного патченного образа нет (нет ANDROID!).`, errNoSlot:`Boot-слот неизвестен.`, errDev:`%s отсутствует.`, errOrs:`Не удалось записать ORS.`, errDd:`dd завершился ошибкой.`, errUsage:`Неизвестная команда.`, error:`Ошибка`
+ errOffInvalid:`Действительного boot.img нет (нет ANDROID!).`, errOnInvalid:`Действительного патченного образа нет (нет ANDROID!).`, errNoSlot:`Boot-слот неизвестен.`, errDev:`%s отсутствует.`, errOrs:`Не удалось записать ORS.`, errDd:`dd завершился ошибкой.`, errUsage:`Неизвестная команда.`, error:`Ошибка`,
+ doctor:`Проверка безопасности`,
+ doctorTitle:`Проверка — безопасно ли отключать root?`,
+ doctorGood:`Все проверки пройдены — отключать root безопасно.`,
+ doctorBad:`Одна проверка не пройдена — не отключайте root, пока не исправлено.`,
+ doctorWarn:`Проверка завершена с предупреждениями — см. список ниже.`,
+ doctorRunning:`Проверка…`,
+ dStock:`Стоковый образ допустим`,
+ dPatched:`Патченный образ допустим`,
+ dBoot:`Текущий boot-образ допустим`,
+ dStaged:`Образ восстановления подготовлен`,
+ dRestore:`Подготовленный образ совпадает с патченным`,
+ dOrs:`ORS recovery доступен для записи`,
+ dPass:`OK`,
+ dFail:`ОШИБКА`,
+ dSkip:`пропущено`,
+ dWillStage:`будет создано при отключении`,
+ dSlot:`Активный слот`,
+ dBootDev:`Boot-устройство найдено`,
+ dPending:`Ожидаемое восстановление`,
+ dHook:`Хук OrangeFox`,
+ dEncrypted:`Шифрование FBE`,
+ dHash:`Утилита SHA-256`,
+ dExpected:`Ожидаемый активный образ`,
+ dBootExpected:`Текущий boot-образ совпадает с ожидаемым`,
+ dBootStaged:`Boot-образ = подготовленный образ восстановления`,
+ dWarn:`ПРЕДУПРЕЖДЕНИЕ`,
+ dExpectedOff:`отличается (ожидается при отключённом root)`,
+ dHint:`Проверка только читает данные. Ничего не прошивается и не меняется.`,
 },
 pl:{
  sub:`Root wyłączony na co dzień — OrangeFox przywraca go automatycznie.`,
@@ -287,7 +439,35 @@ pl:{
  unexpected:`Nieoczekiwane wyjście helpera — patrz surowe wyjście poniżej.`, errStatus:`Helper statusu nie zwrócił danych KEY=value.`, refreshed:`Status odświeżony.`, errNoBridge:`Nie znaleziono bridge'a WebUI root. Otwórz WebUI z APatch, KernelSU, Magisk lub MMRL.`, errNoOff:`Nie znaleziono poprawnego boot.img. Umieść boot.img w /sdcard/Download/rdes/ lub użyj „Kopiuj domyślne do folderu”.`, errNoOn:`Nie znaleziono poprawnego załatanego obrazu. Umieść apatch*.img lub magisk_patched*.img w /sdcard/Download/rdes/ lub użyj „Kopiuj domyślne do folderu”.`, armBtn:`Wyłącz Root — na pewno?`, armMsg:`Dotknij ponownie: obraz stock zostanie wgrany do aktywnego slotu boot. Po restarcie root będzie wyłączony.`,
  msgPrep:`Folder przygotowany.`, msgDefaults:`Domyślne skopiowane.`, msgDisable:`Root wyłączony.`, msgUndo:`Oczekujące wyłączenie cofnięte.`, msgReboot:`Restartowanie…`,
  hDisable:`Root wyłączony po restarcie. OrangeFox automatycznie przywraca załatany obraz.`, hEnable:`Załatany obraz wgrany, oczekujące wyłączenie usunięte. Po restarcie root będzie włączony.`, hRestore:`Domyślne skopiowane do folderu (istniejące pliki pozostały niezmienione).`,
- errOffInvalid:`Brak poprawnego boot.img (brak ANDROID!).`, errOnInvalid:`Brak poprawnego załatanego obrazu (brak ANDROID!).`, errNoSlot:`Nieznany slot boot.`, errDev:`Brak %s.`, errOrs:`Nie można zapisać ORS.`, errDd:`dd nie powiódł się.`, errUsage:`Nieznane polecenie.`, error:`Błąd`
+ errOffInvalid:`Brak poprawnego boot.img (brak ANDROID!).`, errOnInvalid:`Brak poprawnego załatanego obrazu (brak ANDROID!).`, errNoSlot:`Nieznany slot boot.`, errDev:`Brak %s.`, errOrs:`Nie można zapisać ORS.`, errDd:`dd nie powiódł się.`, errUsage:`Nieznane polecenie.`, error:`Błąd`,
+ doctor:`Sprawdzenie bezpieczeństwa`,
+ doctorTitle:`Sprawdzenie — czy wyłączenie root jest bezpieczne?`,
+ doctorGood:`Wszystkie sprawdzenia przeszły — wyłączenie root jest bezpieczne.`,
+ doctorBad:`Jedno sprawdzenie nie przeszło — nie wyłączaj root do czasu naprawy.`,
+ doctorWarn:`Sprawdzenie z ostrzeżeniami — patrz lista poniżej.`,
+ doctorRunning:`Sprawdzanie…`,
+ dStock:`Obraz stock poprawny`,
+ dPatched:`Obraz z patchiem poprawny`,
+ dBoot:`Aktualny obraz boot poprawny`,
+ dStaged:`Obraz przywracania przygotowany`,
+ dRestore:`Przygotowany obraz = obraz z patchiem`,
+ dOrs:`ORS recovery zapisywalny`,
+ dPass:`OK`,
+ dFail:`BŁĄD`,
+ dSkip:`pominięto`,
+ dWillStage:`zostanie utworzone przy wyłączeniu`,
+ dSlot:`Aktywny slot`,
+ dBootDev:`Urządzenie boot znalezione`,
+ dPending:`Oczekujące przywracanie`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Szyfrowanie FBE`,
+ dHash:`Narzędzie SHA-256`,
+ dExpected:`Oczekiwany aktywny obraz`,
+ dBootExpected:`Aktualny obraz boot odpowiada oczekiwanemu`,
+ dBootStaged:`Obraz boot = przygotowany obraz przywracania`,
+ dWarn:`OSTRZEŻENIE`,
+ dExpectedOff:`inny (oczekiwane przy wyłączonym root)`,
+ dHint:`Sprawdzenie tylko odczytuje dane. Nic nie jest wgrywane ani zmieniane.`,
 },
 zh:{
  sub:`日常使用关闭 Root — OrangeFox 会自动恢复它。`,
@@ -308,7 +488,35 @@ zh:{
  unexpected:`助手输出异常 — 请参见下方原始输出。`, errStatus:`状态助手没有返回 KEY=value 数据。`, refreshed:`状态已刷新。`, errNoBridge:`未找到 Root WebUI 桥接。请从 APatch、KernelSU、Magisk 或 MMRL 打开此 WebUI。`, errNoOff:`未找到有效的 boot.img。请把 boot.img 放入 /sdcard/Download/rdes/ 或使用“复制默认文件到文件夹”。`, errNoOn:`未找到有效的已修补镜像。请把 apatch*.img 或 magisk_patched*.img 放入 /sdcard/Download/rdes/ 或使用“复制默认文件到文件夹”。`, armBtn:`关闭 Root — 确定吗？`, armMsg:`再次点击：原版镜像将刷入当前 boot 槽位。重启后 root 将关闭。`,
  msgPrep:`文件夹已准备。`, msgDefaults:`默认文件已复制。`, msgDisable:`Root 已关闭。`, msgUndo:`待处理的关闭已撤销。`, msgReboot:`正在重启…`,
  hDisable:`重启后 root 关闭。OrangeFox 会自动恢复已修补镜像。`, hEnable:`已修补镜像已刷入，待处理的关闭已移除。重启后 root 将开启。`, hRestore:`默认文件已复制到文件夹（已有文件未改动）。`,
- errOffInvalid:`没有有效的 boot.img（缺少 ANDROID!）。`, errOnInvalid:`没有有效的已修补镜像（缺少 ANDROID!）。`, errNoSlot:`Boot 槽位未知。`, errDev:`缺少 %s。`, errOrs:`无法写入 ORS。`, errDd:`dd 失败。`, errUsage:`未知命令。`, error:`错误`
+ errOffInvalid:`没有有效的 boot.img（缺少 ANDROID!）。`, errOnInvalid:`没有有效的已修补镜像（缺少 ANDROID!）。`, errNoSlot:`Boot 槽位未知。`, errDev:`缺少 %s。`, errOrs:`无法写入 ORS。`, errDd:`dd 失败。`, errUsage:`未知命令。`, error:`错误`,
+ doctor:`安全检查`,
+ doctorTitle:`安全检查 — 关闭 root 是否安全？`,
+ doctorGood:`全部检查通过 — 可以安全关闭 root。`,
+ doctorBad:`有一项检查失败 — 修复前请勿关闭 root。`,
+ doctorWarn:`检查完成但有警告 — 见下方列表。`,
+ doctorRunning:`正在检查…`,
+ dStock:`原版镜像有效`,
+ dPatched:`已修补镜像有效`,
+ dBoot:`当前 boot 镜像有效`,
+ dStaged:`恢复镜像已暂存`,
+ dRestore:`暂存镜像与已修补镜像一致`,
+ dOrs:`恢复 ORS 可写`,
+ dPass:`正常`,
+ dFail:`失败`,
+ dSkip:`已跳过`,
+ dWillStage:`将在关闭时创建`,
+ dSlot:`当前插槽`,
+ dBootDev:`找到 boot 设备`,
+ dPending:`待恢复`,
+ dHook:`OrangeFox 钩子`,
+ dEncrypted:`FBE 加密`,
+ dHash:`SHA-256 工具`,
+ dExpected:`预期运行镜像`,
+ dBootExpected:`当前 boot 镜像与预期一致`,
+ dBootStaged:`boot 镜像 = 已暂存的恢复镜像`,
+ dWarn:`警告`,
+ dExpectedOff:`不同（root 关闭时预期如此）`,
+ dHint:`检查为只读，不会刷入或更改任何内容。`,
 },
 da:{
  sub:`Root fra i daglig brug — OrangeFox gendanner det automatisk.`,
@@ -329,7 +537,35 @@ da:{
  unexpected:`Uventet hjælperoutput — se rå output nedenfor.`, errStatus:`Statushjælperen returnerede ikke KEY=value-data.`, refreshed:`Status opdateret.`, errNoBridge:`Ingen root-WebUI-bro fundet. Åbn denne WebUI fra APatch, KernelSU, Magisk eller MMRL.`, errNoOff:`Ingen gyldig boot.img fundet. Placér boot.img i /sdcard/Download/rdes/ eller brug „Kopier standardfiler til mappe”.`, errNoOn:`Intet gyldigt patcheret image fundet. Placér apatch*.img eller magisk_patched*.img i /sdcard/Download/rdes/ eller brug „Kopier standardfiler til mappe”.`, armBtn:`Slå Root fra — virkelig?`, armMsg:`Tryk igen: stock-imaget flashs til aktiv boot-slot. Root er fra efter genstart.`,
  msgPrep:`Mappe forberedt.`, msgDefaults:`Standardfiler kopieret.`, msgDisable:`Root slået fra.`, msgUndo:`Afventende fra-slåning fortrudt.`, msgReboot:`Genstarter…`,
  hDisable:`Root er fra efter genstart. OrangeFox gendanner det patcherede image automatisk.`, hEnable:`Patchet image flashet, afventende fra-slåning fjernet. Root er til efter genstart.`, hRestore:`Standardfiler kopieret til mappen (eksisterende filer blev ikke rørt).`,
- errOffInvalid:`Ingen gyldig boot.img (ANDROID! mangler).`, errOnInvalid:`Intet gyldigt patcheret image (ANDROID! mangler).`, errNoSlot:`Boot-slot ukendt.`, errDev:`%s mangler.`, errOrs:`Kan ikke skrive ORS.`, errDd:`dd mislykkedes.`, errUsage:`Ukendt kommando.`, error:`Fejl`
+ errOffInvalid:`Ingen gyldig boot.img (ANDROID! mangler).`, errOnInvalid:`Intet gyldigt patcheret image (ANDROID! mangler).`, errNoSlot:`Boot-slot ukendt.`, errDev:`%s mangler.`, errOrs:`Kan ikke skrive ORS.`, errDd:`dd mislykkedes.`, errUsage:`Ukendt kommando.`, error:`Fejl`,
+ doctor:`Sikkerhedstjek`,
+ doctorTitle:`Sikkerhedstjek — er det sikkert at slå root fra?`,
+ doctorGood:`Alle tjek bestået — det er sikkert at slå root fra.`,
+ doctorBad:`Et tjek mislykkedes — slå ikke root fra før det er rettet.`,
+ doctorWarn:`Tjek afsluttet med advarsler — se listen nedenfor.`,
+ doctorRunning:`Tjekker…`,
+ dStock:`Stock-image gyldigt`,
+ dPatched:`Patcheret image gyldigt`,
+ dBoot:`Kørende boot-image gyldigt`,
+ dStaged:`Gendannelsesimage klar`,
+ dRestore:`Klar image matcher patcheret image`,
+ dOrs:`Recovery ORS kan skrives`,
+ dPass:`OK`,
+ dFail:`FEJL`,
+ dSkip:`springet over`,
+ dWillStage:`oprettes ved fra-slåning`,
+ dSlot:`Aktiv slot`,
+ dBootDev:`Boot-enhed fundet`,
+ dPending:`Afventende gendannelse`,
+ dHook:`OrangeFox-hook`,
+ dEncrypted:`FBE-kryptering`,
+ dHash:`SHA-256-værktøj`,
+ dExpected:`Forventet kørende image`,
+ dBootExpected:`Kørende boot-image matcher forventet image`,
+ dBootStaged:`Boot-image = gendannelsesimage`,
+ dWarn:`ADVARSEL`,
+ dExpectedOff:`anderledes (forventet, når root er slået fra)`,
+ dHint:`Tjekket er kun læsende. Intet flashes eller ændres.`,
 },
 fi:{
  sub:`Root pois päältä arjessa — OrangeFox palauttaa sen automaattisesti.`,
@@ -350,7 +586,35 @@ fi:{
  unexpected:`Odottamaton avustajan tulos — katso raakatuloste alla.`, errStatus:`Tila-avustaja ei palauttanut KEY=value-tietoja.`, refreshed:`Tila päivitetty.`, errNoBridge:`Root-WebUI-siltaa ei löytynyt. Avaa tämä WebUI APatchista, KernelSUsta, Magiskista tai MMRListä.`, errNoOff:`Kelvollista boot.img-tiedostoa ei löytynyt. Laita boot.img kansioon /sdcard/Download/rdes/ tai käytä „Kopioi oletukset kansioon”.`, errNoOn:`Kelvollista patchattua kuvaa ei löytynyt. Laita apatch*.img tai magisk_patched*.img kansioon /sdcard/Download/rdes/ tai käytä „Kopioi oletukset kansioon”.`, armBtn:`Poista Root käytöstä — varmasti?`, armMsg:`Napauta uudelleen: stock-kuva kirjoitetaan aktiiviseen boot-slotiin. Root on pois uudelleenkäynnistyksen jälkeen.`,
  msgPrep:`Kansio valmistettu.`, msgDefaults:`Oletukset kopioitu.`, msgDisable:`Root poistettu käytöstä.`, msgUndo:`Odottava poisto kumottu.`, msgReboot:`Uudelleenkäynnistys…`,
  hDisable:`Root pois uudelleenkäynnistyksen jälkeen. OrangeFox palauttaa patchatun kuvan automaattisesti.`, hEnable:`Patchattu kuva kirjoitettu, odottava poisto poistettu. Root on päällä uudelleenkäynnistyksen jälkeen.`, hRestore:`Oletukset kopioitu kansioon (olemassa olevia tiedostoja ei muutettu).`,
- errOffInvalid:`Kelvollista boot.img ei ole (ANDROID! puuttuu).`, errOnInvalid:`Kelvollista patchattua kuvaa ei ole (ANDROID! puuttuu).`, errNoSlot:`Boot-slot tuntematon.`, errDev:`%s puuttuu.`, errOrs:`ORS:ää ei voi kirjoittaa.`, errDd:`dd epäonnistui.`, errUsage:`Tuntematon komento.`, error:`Virhe`
+ errOffInvalid:`Kelvollista boot.img ei ole (ANDROID! puuttuu).`, errOnInvalid:`Kelvollista patchattua kuvaa ei ole (ANDROID! puuttuu).`, errNoSlot:`Boot-slot tuntematon.`, errDev:`%s puuttuu.`, errOrs:`ORS:ää ei voi kirjoittaa.`, errDd:`dd epäonnistui.`, errUsage:`Tuntematon komento.`, error:`Virhe`,
+ doctor:`Turvatarkistus`,
+ doctorTitle:`Turvatarkistus — onko rootin poistaminen turvallista?`,
+ doctorGood:`Kaikki tarkistukset läpäistiin — rootin poistaminen on turvallista.`,
+ doctorBad:`Yksi tarkistus epäonnistui — älä poista rootia ennen korjausta.`,
+ doctorWarn:`Tarkistus päättyi varoituksiin — katso lista alla.`,
+ doctorRunning:`Tarkistetaan…`,
+ dStock:`Stock-kuva kelvollinen`,
+ dPatched:`Patchattu kuva kelvollinen`,
+ dBoot:`Käynnissä oleva boot-kuva kelvollinen`,
+ dStaged:`Palautuskuva valmisteltu`,
+ dRestore:`Valmisteltu kuva = patchattu kuva`,
+ dOrs:`Recovery ORS kirjoitettavissa`,
+ dPass:`OK`,
+ dFail:`EPÄONNISTUI`,
+ dSkip:`ohitettu`,
+ dWillStage:`luodaan poistettaessa`,
+ dSlot:`Aktiivinen slot`,
+ dBootDev:`Boot-laite löytyi`,
+ dPending:`Odottava palautus`,
+ dHook:`OrangeFox-hook`,
+ dEncrypted:`FBE-salaus`,
+ dHash:`SHA-256-työkalu`,
+ dExpected:`Odotettu käynnissä oleva kuva`,
+ dBootExpected:`Käynnissä oleva boot-kuva vastaa odotettua`,
+ dBootStaged:`Boot-kuva = valmisteltu palautuskuva`,
+ dWarn:`VAROITUS`,
+ dExpectedOff:`eri (odotettua, kun root on poistettu)`,
+ dHint:`Tarkistus on vain luku. Mitään ei kirjoiteta eikä muuteta.`,
 },
 el:{
  sub:`Root ανενεργό στην καθημερινή χρήση — το OrangeFox το επαναφέρει αυτόματα.`,
@@ -371,7 +635,35 @@ el:{
  unexpected:`Απροσδόκητη έξοδος βοηθητικού — δείτε την ακατέργαστη έξοδο παρακάτω.`, errStatus:`Το βοηθητικό κατάστασης δεν επέστρεψε δεδομένα KEY=value.`, refreshed:`Η κατάσταση ενημερώθηκε.`, errNoBridge:`Δεν βρέθηκε γέφυρα WebUI root. Ανοίξτε αυτό το WebUI από APatch, KernelSU, Magisk ή MMRL.`, errNoOff:`Δεν βρέθηκε έγκυρο boot.img. Βάλε το boot.img στον /sdcard/Download/rdes/ ή χρησιμοποίησε «Αντιγραφή προεπιλογών στον φάκελο».`, errNoOn:`Δεν βρέθηκε έγκυρη patched εικόνα. Βάλε το apatch*.img ή magisk_patched*.img στον /sdcard/Download/rdes/ ή χρησιμοποίησε «Αντιγραφή προεπιλογών στον φάκελο».`, armBtn:`Απενεργοποίηση Root — σίγουρα;`, armMsg:`Πάτα ξανά: η εργοστασιακή εικόνα θα εγγραφεί στο ενεργό boot slot. Μετά την επανεκκίνηση το root θα είναι εκτός.`,
  msgPrep:`Ο φάκελος προετοιμάστηκε.`, msgDefaults:`Οι προεπιλογές αντιγράφηκαν.`, msgDisable:`Το root απενεργοποιήθηκε.`, msgUndo:`Η εκκρεμής απενεργοποίηση αναιρέθηκε.`, msgReboot:`Επανεκκίνηση…`,
  hDisable:`Root εκτός μετά την επανεκκίνηση. Το OrangeFox επαναφέρει αυτόματα την patched εικόνα.`, hEnable:`Patched εικόνα εγγράφηκε, εκκρεμής απενεργοποίηση αφαιρέθηκε. Μετά την επανεκκίνηση το root είναι εντός.`, hRestore:`Οι προεπιλογές αντιγράφηκαν στον φάκελο (τα υπάρχοντα αρχεία δεν αλλοιώθηκαν).`,
- errOffInvalid:`Δεν υπάρχει έγκυρο boot.img (λείπει το ANDROID!).`, errOnInvalid:`Δεν υπάρχει έγκυρη patched εικόνα (λείπει το ANDROID!).`, errNoSlot:`Άγνωστο boot slot.`, errDev:`Λείπει το %s.`, errOrs:`Δεν είναι δυνατή η εγγραφή ORS.`, errDd:`Το dd απέτυχε.`, errUsage:`Άγνωστη εντολή.`, error:`Σφάλμα`
+ errOffInvalid:`Δεν υπάρχει έγκυρο boot.img (λείπει το ANDROID!).`, errOnInvalid:`Δεν υπάρχει έγκυρη patched εικόνα (λείπει το ANDROID!).`, errNoSlot:`Άγνωστο boot slot.`, errDev:`Λείπει το %s.`, errOrs:`Δεν είναι δυνατή η εγγραφή ORS.`, errDd:`Το dd απέτυχε.`, errUsage:`Άγνωστη εντολή.`, error:`Σφάλμα`,
+ doctor:`Έλεγχος ασφαλείας`,
+ doctorTitle:`Έλεγχος — είναι ασφαλής η απενεργοποίηση;`,
+ doctorGood:`Όλοι οι έλεγχοι πέρασαν — η απενεργοποίηση είναι ασφαλής.`,
+ doctorBad:`Ένας έλεγχος απέτυχε — μην απενεργοποιήσεις το root πριν διορθωθεί.`,
+ doctorWarn:`Ο έλεγχος ολοκληρώθηκε με προειδοποιήσεις — δες τη λίστα παρακάτω.`,
+ doctorRunning:`Έλεγχος…`,
+ dStock:`Εργοστασιακή εικόνα έγκυρη`,
+ dPatched:`Patched εικόνα έγκυρη`,
+ dBoot:`Τρέχουσα εικόνα boot έγκυρη`,
+ dStaged:`Εικόνα επαναφοράς έτοιμη`,
+ dRestore:`Η έτοιμη εικόνα ταιριάζει με την patched`,
+ dOrs:`ORS recovery εγγράψιμο`,
+ dPass:`OK`,
+ dFail:`ΑΠΕΤΥΧΕ`,
+ dSkip:`παραλείφθηκε`,
+ dWillStage:`θα δημιουργηθεί κατά την απενεργοποίηση`,
+ dSlot:`Ενεργό slot`,
+ dBootDev:`Βρέθηκε συσκευή boot`,
+ dPending:`Εκκρεμής επαναφορά`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Κρυπτογράφηση FBE`,
+ dHash:`Εργαλείο SHA-256`,
+ dExpected:`Αναμενόμενη εικόνα σε λειτουργία`,
+ dBootExpected:`Η τρέχουσα εικόνα boot ταιριάζει με την αναμενόμενη`,
+ dBootStaged:`Εικόνα boot = προετοιμασμένη εικόνα επαναφοράς`,
+ dWarn:`ΠΡΟΕΙΔΟΠΟΙΗΣΗ`,
+ dExpectedOff:`διαφορετική (αναμενόμενο με απενεργοποιημένο root)`,
+ dHint:`Ο έλεγχος είναι μόνο ανάγνωση. Δεν γράφεται ή αλλάζεται τίποτα.`,
 },
 it:{
  sub:`Root disattivato per l'uso quotidiano — OrangeFox lo ripristina automaticamente.`,
@@ -392,7 +684,35 @@ it:{
  unexpected:`Output inaspettato dell'helper — vedi output grezzo qui sotto.`, errStatus:`L'helper di stato non ha restituito dati KEY=value.`, refreshed:`Stato aggiornato.`, errNoBridge:`Nessun bridge WebUI root trovato. Apri questa WebUI da APatch, KernelSU, Magisk o MMRL.`, errNoOff:`Nessun boot.img valido trovato. Metti boot.img in /sdcard/Download/rdes/ o usa «Copia valori predefiniti».`, errNoOn:`Nessuna immagine patchata valida trovata. Metti apatch*.img o magisk_patched*.img in /sdcard/Download/rdes/ o usa «Copia valori predefiniti».`, armBtn:`Disattiva Root — davvero?`, armMsg:`Tocca di nuovo: l'immagine stock verrà flashatta nello slot boot attivo. Il root sarà disattivato dopo il riavvio.`,
  msgPrep:`Cartella preparata.`, msgDefaults:`Valori predefiniti copiati.`, msgDisable:`Root disattivato.`, msgUndo:`Disattivazione in sospeso annullata.`, msgReboot:`Riavvio…`,
  hDisable:`Root disattivato dopo il riavvio. OrangeFox ripristina automaticamente l'immagine patchata.`, hEnable:`Immagine patchata flashatta, disattivazione in sospeso rimossa. Il root sarà attivo dopo il riavvio.`, hRestore:`Valori predefiniti copiati nella cartella (i file esistenti non sono stati toccati).`,
- errOffInvalid:`Nessun boot.img valido (ANDROID! mancante).`, errOnInvalid:`Nessuna immagine patchata valida (ANDROID! mancante).`, errNoSlot:`Slot boot sconosciuto.`, errDev:`%s mancante.`, errOrs:`Impossibile scrivere ORS.`, errDd:`dd non riuscito.`, errUsage:`Comando sconosciuto.`, error:`Errore`
+ errOffInvalid:`Nessun boot.img valido (ANDROID! mancante).`, errOnInvalid:`Nessuna immagine patchata valida (ANDROID! mancante).`, errNoSlot:`Slot boot sconosciuto.`, errDev:`%s mancante.`, errOrs:`Impossibile scrivere ORS.`, errDd:`dd non riuscito.`, errUsage:`Comando sconosciuto.`, error:`Errore`,
+ doctor:`Controllo di sicurezza`,
+ doctorTitle:`Controllo — è sicuro disattivare il root?`,
+ doctorGood:`Tutti i controlli sono passati — disattivare il root è sicuro.`,
+ doctorBad:`Un controllo è fallito — non disattivare il root finché non è corretto.`,
+ doctorWarn:`Controllo concluso con avvisi — vedi l’elenco qui sotto.`,
+ doctorRunning:`Controllo…`,
+ dStock:`Immagine stock valida`,
+ dPatched:`Immagine patchata valida`,
+ dBoot:`Immagine boot attiva valida`,
+ dStaged:`Immagine di ripristino pronta`,
+ dRestore:`Immagine pronta = immagine patchata`,
+ dOrs:`ORS recovery scrivibile`,
+ dPass:`OK`,
+ dFail:`FALLITO`,
+ dSkip:`saltato`,
+ dWillStage:`sarà creata alla disattivazione`,
+ dSlot:`Slot attivo`,
+ dBootDev:`Dispositivo boot trovato`,
+ dPending:`Ripristino in attesa`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Crittografia FBE`,
+ dHash:`Strumento SHA-256`,
+ dExpected:`Immagine attiva prevista`,
+ dBootExpected:`Il boot attivo corrisponde all'immagine prevista`,
+ dBootStaged:`Immagine boot = immagine di ripristino pronta`,
+ dWarn:`ATTENZIONE`,
+ dExpectedOff:`diversa (previsto con root disattivato)`,
+ dHint:`Il controllo è di sola lettura. Non viene flashato o modificato nulla.`,
 },
 ja:{
  sub:`普段使いでは Root をオフ — OrangeFox が自動で戻します。`,
@@ -413,7 +733,35 @@ ja:{
  unexpected:`ヘルパーの出力が予期せぬ内容です — 下の生出力を確認してください。`, errStatus:`ステータスヘルパーが KEY=value データを返しませんでした。`, refreshed:`ステータスを更新しました。`, errNoBridge:`root WebUI ブリッジが見つかりません。APatch、KernelSU、Magisk または MMRL からこの WebUI を開いてください。`, errNoOff:`有効な boot.img が見つかりません。boot.img を /sdcard/Download/rdes/ に入れるか、「既定値をフォルダーへコピー」を使ってください。`, errNoOn:`有効なパッチ済みイメージが見つかりません。apatch*.img または magisk_patched*.img を /sdcard/Download/rdes/ に入れるか、「既定値をフォルダーへコピー」を使ってください。`, armBtn:`Root を無効化 — よろしいですか？`, armMsg:`もう一度タップしてください：ストックイメージがアクティブ boot スロットに書き込まれます。再起動後は root がオフになります。`,
  msgPrep:`フォルダーを準備しました。`, msgDefaults:`既定値をコピーしました。`, msgDisable:`Root を無効化しました。`, msgUndo:`保留中の無効化を取り消しました。`, msgReboot:`再起動中…`,
  hDisable:`再起動後 root はオフです。OrangeFox がパッチ済みイメージを自動復元します。`, hEnable:`パッチ済みイメージを書き込み、保留中の無効化を削除しました。再起動後 root はオンです。`, hRestore:`既定値をフォルダーへコピーしました（既存ファイルは変更していません）。`,
- errOffInvalid:`有効な boot.img がありません（ANDROID! がありません）。`, errOnInvalid:`有効なパッチ済みイメージがありません（ANDROID! がありません）。`, errNoSlot:`boot スロットが不明です。`, errDev:`%s がありません。`, errOrs:`ORS を書き込めません。`, errDd:`dd が失敗しました。`, errUsage:`不明なコマンドです。`, error:`エラー`
+ errOffInvalid:`有効な boot.img がありません（ANDROID! がありません）。`, errOnInvalid:`有効なパッチ済みイメージがありません（ANDROID! がありません）。`, errNoSlot:`boot スロットが不明です。`, errDev:`%s がありません。`, errOrs:`ORS を書き込めません。`, errDd:`dd が失敗しました。`, errUsage:`不明なコマンドです。`, error:`エラー`,
+ doctor:`安全チェック`,
+ doctorTitle:`安全チェック — root の無効化は安全ですか？`,
+ doctorGood:`すべてのチェックに合格しました — root の無効化は安全です。`,
+ doctorBad:`チェックが失敗しました — 修正するまで root を無効化しないでください。`,
+ doctorWarn:`警告付きで完了しました — 下のリストを確認してください。`,
+ doctorRunning:`チェック中…`,
+ dStock:`ストックイメージが有効`,
+ dPatched:`パッチ済みイメージが有効`,
+ dBoot:`実行中の boot イメージが有効`,
+ dStaged:`復元イメージを準備済み`,
+ dRestore:`準備済みイメージ = パッチ済みイメージ`,
+ dOrs:`復旧 ORS が書き込み可能`,
+ dPass:`OK`,
+ dFail:`失敗`,
+ dSkip:`スキップ`,
+ dWillStage:`無効化時に作成されます`,
+ dSlot:`アクティブスロット`,
+ dBootDev:`boot デバイスが見つかりました`,
+ dPending:`保留中の復元`,
+ dHook:`OrangeFox フック`,
+ dEncrypted:`FBE 暗号化`,
+ dHash:`SHA-256 ツール`,
+ dExpected:`期待される実行中イメージ`,
+ dBootExpected:`実行中の boot イメージが期待値と一致`,
+ dBootStaged:`boot イメージ = 準備済み復元イメージ`,
+ dWarn:`警告`,
+ dExpectedOff:`不一致（root 無効化時は想定内）`,
+ dHint:`チェックは読み取り専用です。書き込みや変更は行われません。`,
 },
 nl:{
  sub:`Root uit in dagelijks gebruik — OrangeFox zet het automatisch weer aan.`,
@@ -434,7 +782,35 @@ nl:{
  unexpected:`Onverwachte helper-uitvoer — zie ruwe uitvoer hieronder.`, errStatus:`Statushelper gaf geen KEY=value-gegevens terug.`, refreshed:`Status vernieuwd.`, errNoBridge:`Geen root-WebUI-brug gevonden. Open deze WebUI via APatch, KernelSU, Magisk of MMRL.`, errNoOff:`Geen geldige boot.img gevonden. Zet boot.img in /sdcard/Download/rdes/ of gebruik „Standaarden naar map kopiëren”.`, errNoOn:`Geen geldig gepatcht image gevonden. Zet apatch*.img of magisk_patched*.img in /sdcard/Download/rdes/ of gebruik „Standaarden naar map kopiëren”.`, armBtn:`Root uitschakelen — echt?`, armMsg:`Tik opnieuw: het stockimage wordt naar de actieve boot-slot geflasht. Na herstart is root uit.`,
  msgPrep:`Map voorbereid.`, msgDefaults:`Standaarden gekopieerd.`, msgDisable:`Root uitgeschakeld.`, msgUndo:`Wachtende uitschakeling ongedaan gemaakt.`, msgReboot:`Opnieuw opstarten…`,
  hDisable:`Root uit na herstart. OrangeFox herstelt het gepatchte image automatisch.`, hEnable:`Gepatcht image geflasht, wachtende uitschakeling verwijderd. Na herstart is root aan.`, hRestore:`Standaarden naar de map gekopieerd (bestaande bestanden bleven ongewijzigd).`,
- errOffInvalid:`Geen geldige boot.img (ANDROID! ontbreekt).`, errOnInvalid:`Geen geldig gepatcht image (ANDROID! ontbreekt).`, errNoSlot:`Boot-slot onbekend.`, errDev:`%s ontbreekt.`, errOrs:`Kan ORS niet schrijven.`, errDd:`dd mislukt.`, errUsage:`Onbekend commando.`, error:`Fout`
+ errOffInvalid:`Geen geldige boot.img (ANDROID! ontbreekt).`, errOnInvalid:`Geen geldig gepatcht image (ANDROID! ontbreekt).`, errNoSlot:`Boot-slot onbekend.`, errDev:`%s ontbreekt.`, errOrs:`Kan ORS niet schrijven.`, errDd:`dd mislukt.`, errUsage:`Onbekend commando.`, error:`Fout`,
+ doctor:`Veiligheidscontrole`,
+ doctorTitle:`Veiligheidscontrole — is uitschakelen veilig?`,
+ doctorGood:`Alle controles geslaagd — root uitschakelen is veilig.`,
+ doctorBad:`Een controle mislukt — schakel root niet uit voordat het is opgelost.`,
+ doctorWarn:`Controle afgerond met waarschuwingen — zie de lijst hieronder.`,
+ doctorRunning:`Controleren…`,
+ dStock:`Stockimage geldig`,
+ dPatched:`Gepatcht image geldig`,
+ dBoot:`Actief boot-image geldig`,
+ dStaged:`Herstelimage klaar`,
+ dRestore:`Klaar image = gepatcht image`,
+ dOrs:`Recovery ORS beschrijfbaar`,
+ dPass:`OK`,
+ dFail:`MISLUKT`,
+ dSkip:`overgeslagen`,
+ dWillStage:`wordt bij uitschakeling aangemaakt`,
+ dSlot:`Actieve slot`,
+ dBootDev:`Boot-apparaat gevonden`,
+ dPending:`Herstel in afwachting`,
+ dHook:`OrangeFox-hook`,
+ dEncrypted:`FBE-versleuteling`,
+ dHash:`SHA-256-tool`,
+ dExpected:`Verwachte actieve image`,
+ dBootExpected:`Actief boot-image komt overeen met verwachte image`,
+ dBootStaged:`Boot-image = voorbereid herstelimage`,
+ dWarn:`WAARSCHUWING`,
+ dExpectedOff:`anders (verwacht als root uit staat)`,
+ dHint:`De controle is alleen-lezen. Er wordt niets geflasht of gewijzigd.`,
 },
 cs:{
  sub:`Root vypnutý pro běžné použití — OrangeFox ho automaticky obnoví.`,
@@ -455,7 +831,35 @@ cs:{
  unexpected:`Neočekávaný výstup helperu — viz surový výstup níže.`, errStatus:`Helper stavu nevrátil data KEY=value.`, refreshed:`Stav obnoven.`, errNoBridge:`Nenalezen root WebUI bridge. Otevřete tuto WebUI z APatch, KernelSU, Magisk nebo MMRL.`, errNoOff:`Nenalezen platný boot.img. Vložte boot.img do /sdcard/Download/rdes/ nebo použijte „Kopírovat výchozí do složky”.`, errNoOn:`Nenalezen platný patchnutý image. Vložte apatch*.img nebo magisk_patched*.img do /sdcard/Download/rdes/ nebo použijte „Kopírovat výchozí do složky”.`, armBtn:`Vypnout Root — opravdu?`, armMsg:`Ťukněte znovu: stock image bude vypálen do aktivního boot slotu. Po restartu bude root vypnutý.`,
  msgPrep:`Složka připravena.`, msgDefaults:`Výchozí zkopírovány.`, msgDisable:`Root vypnut.`, msgUndo:`Čekající vypnutí vráceno.`, msgReboot:`Restartování…`,
  hDisable:`Po restartu je root vypnutý. OrangeFox automaticky obnoví patchnutý image.`, hEnable:`Patchnutý image vypálen, čekající vypnutí odstraněno. Po restartu bude root zapnutý.`, hRestore:`Výchozí zkopírovány do složky (existující soubory zůstaly nedotčeny).`,
- errOffInvalid:`Žádný platný boot.img (chybí ANDROID!).`, errOnInvalid:`Žádný platný patchnutý image (chybí ANDROID!).`, errNoSlot:`Neznámý boot slot.`, errDev:`Chybí %s.`, errOrs:`Nelze zapsat ORS.`, errDd:`dd selhal.`, errUsage:`Neznámý příkaz.`, error:`Chyba`
+ errOffInvalid:`Žádný platný boot.img (chybí ANDROID!).`, errOnInvalid:`Žádný platný patchnutý image (chybí ANDROID!).`, errNoSlot:`Neznámý boot slot.`, errDev:`Chybí %s.`, errOrs:`Nelze zapsat ORS.`, errDd:`dd selhal.`, errUsage:`Neznámý příkaz.`, error:`Chyba`,
+ doctor:`Bezpečnostní kontrola`,
+ doctorTitle:`Kontrola — je vypnutí rootu bezpečné?`,
+ doctorGood:`Všechny kontroly prošly — vypnutí rootu je bezpečné.`,
+ doctorBad:`Jedna kontrola selhala — root nevypínejte, dokud není opraveno.`,
+ doctorWarn:`Kontrola skončila s upozorněními — viz seznam níže.`,
+ doctorRunning:`Kontroluji…`,
+ dStock:`Stock image platný`,
+ dPatched:`Patchnutý image platný`,
+ dBoot:`Aktuální boot image platný`,
+ dStaged:`Obraz obnovy připraven`,
+ dRestore:`Připravený image = patchnutý image`,
+ dOrs:`Recovery ORS zapisovatelný`,
+ dPass:`OK`,
+ dFail:`SELHALO`,
+ dSkip:`vynecháno`,
+ dWillStage:`bude vytvořeno při vypnutí`,
+ dSlot:`Aktivní slot`,
+ dBootDev:`Zařízení boot nalezeno`,
+ dPending:`Čekající obnovení`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Šifrování FBE`,
+ dHash:`Nástroj SHA-256`,
+ dExpected:`Očekávaný aktivní image`,
+ dBootExpected:`Aktuální boot image odpovídá očekávanému`,
+ dBootStaged:`Boot image = připravený image obnovy`,
+ dWarn:`UPOZORNĚNÍ`,
+ dExpectedOff:`odlišný (očekáváno při vypnutém rootu)`,
+ dHint:`Kontrola je pouze pro čtení. Nic se nevypaluje ani nemění.`,
 }
 };
 
@@ -466,6 +870,8 @@ const rawBox = document.getElementById('raw');
 const statePill = document.getElementById('statePill');
 const btnLang = document.getElementById('btnLang');
 const langMenu = document.getElementById('langMenu');
+const doctorRows = document.getElementById('doctorRows');
+const doctorVerdict = document.getElementById('doctorVerdict');
 const confirmModal = document.getElementById('confirmModal');
 const confirmTitle = document.getElementById('confirmTitle');
 const confirmText = document.getElementById('confirmText');
@@ -475,84 +881,22 @@ let disableArmed = false;
 let confirmResolve = null;
 let lastStatus = null;
 let statusState = { kind: 'loading', s: null };
+let doctorState = { kind: 'idle', s: null };
 let msgState = { kind: 'raw', value: '', cls: '' };
 
-function detectLang() {
-  const tags = (navigator.languages && navigator.languages.length)
-    ? navigator.languages : [navigator.language || 'en'];
-  for (const tag of tags) {
-    const base = String(tag).toLowerCase().split('-')[0];
-    if (I18N[base]) return base;
-  }
-  return 'en';
-}
-
-let lang = 'en';
-let autoMode = true;
-try {
-  const saved = localStorage.getItem('rdes-lang');
-  if (saved === 'auto') { autoMode = true; lang = detectLang(); }
-  else if (saved && I18N[saved]) { autoMode = false; lang = saved; }
-  else { lang = detectLang(); }
-} catch (e) { lang = detectLang(); }
-
-function t(key, arg) {
-  let v = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
-  if (arg !== undefined) v = v.replace('%s', arg);
-  return v.replace('{SLOT}', (lastStatus && lastStatus.SLOT) || '');
-}
-
-function buildLangMenu() {
-  langMenu.innerHTML = '';
-  const opts = [['auto', t('auto')]].concat(LANGS);
-  opts.forEach(([code, name]) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.lang = code;
-    b.textContent = name;
-    b.onclick = () => setLang(code);
-    langMenu.appendChild(b);
-  });
-}
-
+const i18n = makeI18n(I18N, 'rdes-lang', {
+  vars: () => ({ SLOT: (lastStatus && lastStatus.SLOT) || '' })
+});
+function t(key, ...args) { return i18n.t(key, ...args); }
 function applyLang() {
-  document.documentElement.lang = lang;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
-    el.innerHTML = t(el.dataset.i18n);
-  });
-  btnLang.textContent = '🌐 ' + lang.toUpperCase();
-  btnLang.title = t('lang');
-  btnLang.setAttribute('aria-label', t('lang'));
-  buildLangMenu();
-  langMenu.querySelectorAll('button').forEach(b => {
-    const active = autoMode ? b.dataset.lang === 'auto' : b.dataset.lang === lang;
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-selected', active ? 'true' : 'false');
-  });
+  i18n.apply(btnLang, langMenu);
   document.getElementById('btnDisable').textContent = disableArmed ? t('armBtn') : t('disable');
   renderStatus();
+  renderDoctor();
   renderMsg();
 }
-
-function setLang(code) {
-  autoMode = code === 'auto';
-  lang = autoMode ? detectLang() : code;
-  try { localStorage.setItem('rdes-lang', autoMode ? 'auto' : lang); } catch (e) {}
-  applyLang();
-  langMenu.hidden = true;
-  btnLang.setAttribute('aria-expanded', 'false');
-}
-
-btnLang.onclick = () => {
-  langMenu.hidden = !langMenu.hidden;
-  btnLang.setAttribute('aria-expanded', String(!langMenu.hidden));
-};
-document.addEventListener('click', e => {
-  if (!langMenu.hidden && !e.target.closest('.langbar')) {
-    langMenu.hidden = true;
-    btnLang.setAttribute('aria-expanded', 'false');
-  }
-});
+function setLang(code) { i18n.setLang(code, btnLang, langMenu); }
+i18n.bind(btnLang, langMenu);
 
 function renderStatus() {
   if (statusState.kind === 'loading') { statusBox.textContent = t('loading'); return; }
@@ -571,6 +915,98 @@ function renderStatus() {
     [t('sPending'), s.PENDING === 'yes' ? t('pendYes') : t('no')],
     [t('sDefaults'), 'on=' + (s.DEFAULT_ON || '?') + ' off=' + (s.DEFAULT_OFF || '?')]
   ].map(x => x[0] + ' ' + x[1]).join('\n');
+}
+
+function dcell(flag, optional) {
+  if (flag === 'yes') return [t('dPass'), 'pass'];
+  if (flag === 'no') return [optional ? t('dWarn') : t('dFail'), optional ? 'warn' : 'fail'];
+  return [t('dSkip'), 'skip'];
+}
+
+function renderDoctor() {
+  if (!doctorRows) return;
+  doctorRows.innerHTML = '';
+  if (doctorState.kind !== 'ok') {
+    doctorRows.textContent = doctorState.kind === 'loading' ? t('doctorRunning') : t('dHint');
+    doctorVerdict.textContent = '';
+    doctorVerdict.className = '';
+    return;
+  }
+  const s = doctorState.s;
+  const enc = s.ENCRYPTED === 'yes';
+  const pending = s.PENDING === 'yes';
+  const rootOn = s.BOOT_STATE === 'yes';
+  const staged = s.STAGED_MAGIC === 'yes';
+  const hash = s.HASH_TOOL === 'yes';
+  let fails = 0;
+  let warns = 0;
+
+  const add = (key, value, cls) => {
+    const row = document.createElement('div');
+    row.className = 'drow';
+    const k = document.createElement('span');
+    k.className = 'k';
+    k.textContent = key;
+    const v = document.createElement('span');
+    v.className = 'v' + (cls ? ' ' + cls : '');
+    v.textContent = value;
+    row.appendChild(k);
+    row.appendChild(v);
+    doctorRows.appendChild(row);
+  };
+  const check = (key, flag, optional) => {
+    const [value, cls] = dcell(flag, optional);
+    if (cls === 'fail') fails++;
+    if (cls === 'warn') warns++;
+    add(key, value, cls);
+  };
+
+  if (s.SLOT && s.SLOT !== 'unknown') add(t('dSlot'), s.SLOT, 'pass');
+  else { add(t('dSlot'), t('dFail'), 'fail'); fails++; }
+  check(t('dBootDev'), s.DEV_OK);
+  check(t('dBoot'), s.BOOT_MAGIC);
+  check(t('dStock'), s.OFF_MAGIC);
+  check(t('dPatched'), s.ON_MAGIC);
+  add(t('dExpected'), rootOn ? t('rootOn') : t('rootOff'), '');
+  check(t('dBootExpected'), s.BOOT_MATCH, true);
+
+  if (staged) check(t('dStaged'), 'yes');
+  else if (pending) check(t('dStaged'), 'no');
+  else add(t('dStaged'), t('dWillStage'), 'skip');
+
+  if (staged) check(t('dRestore'), s.RESTORE_MATCH);
+  else if (pending) check(t('dRestore'), 'no');
+  else add(t('dRestore'), t('dWillStage'), 'skip');
+
+  if (!staged) {
+    add(t('dBootStaged'), pending ? t('dFail') : t('dWillStage'), pending ? 'fail' : 'skip');
+    if (pending) fails++;
+  } else if (!hash || s.BOOT_VS_STAGED === 'skip') {
+    add(t('dBootStaged'), t('dSkip'), 'skip');
+  } else if (s.BOOT_VS_STAGED === 'yes') {
+    add(t('dBootStaged'), t('dPass'), 'pass');
+  } else if (rootOn) {
+    add(t('dBootStaged'), t('dFail'), 'fail');
+    fails++;
+  } else {
+    add(t('dBootStaged'), t('dExpectedOff'), 'warn');
+    warns++;
+  }
+
+  add(t('dPending'), pending ? t('pendYes') : t('no'), '');
+  if (enc) check(t('dHook'), s.HOOK);
+  else add(t('dHook'), t('dSkip'), 'skip');
+  if (enc) {
+    if (s.ORS_WRITABLE === 'no') { add(t('dOrs'), t('dWarn'), 'warn'); warns++; }
+    else add(t('dOrs'), s.ORS_WRITABLE === 'yes' ? t('dPass') : t('dSkip'),
+             s.ORS_WRITABLE === 'yes' ? 'pass' : 'skip');
+  } else check(t('dOrs'), s.ORS_WRITABLE);
+  add(t('dEncrypted'), enc ? t('yesFbe') : t('no'), '');
+  if (hash) add(t('dHash'), t('dPass'), 'pass');
+  else { add(t('dHash'), t('dWarn'), 'warn'); warns++; }
+
+  doctorVerdict.className = fails ? 'bad' : warns ? 'warn' : 'good';
+  doctorVerdict.textContent = fails ? t('doctorBad') : warns ? t('doctorWarn') : t('doctorGood');
 }
 
 function renderMsg() {
@@ -620,18 +1056,13 @@ document.getElementById('confirmCancel').onclick = () => closeConfirm(false);
 confirmOk.onclick = () => closeConfirm(true);
 confirmModal.onclick = e => { if (e.target === confirmModal) closeConfirm(false); };
 document.addEventListener('keydown', e => {
-  if (!langMenu.hidden && e.key === 'Escape') {
-    langMenu.hidden = true;
-    btnLang.setAttribute('aria-expanded', 'false');
-    return;
-  }
   if (!confirmModal.classList.contains('show')) return;
   if (e.key === 'Escape') closeConfirm(false);
   if (e.key === 'Enter') closeConfirm(true);
 });
 
 function busy(on) {
-  ['btnRefresh','btnPrep','btnDefaults','btnDisable','btnEnable','btnReboot']
+  ['btnRefresh','btnDoctor','btnPrep','btnDefaults','btnDisable','btnEnable','btnReboot']
     .forEach(id => document.getElementById(id).disabled = on);
 }
 
@@ -674,6 +1105,26 @@ function parseKv(text) {
     if (i > 0) out[token.slice(0, i)] = token.slice(i + 1);
   });
   return out;
+}
+
+async function doctor() {
+  busy(true);
+  doctorState = { kind: 'loading', s: null };
+  renderDoctor();
+  try {
+    const raw = await execRoot(HELPER + ' doctor');
+    rawBox.textContent = raw;
+    const s = parseKv(raw);
+    if (!('BOOT_STATE' in s)) throw new Error(t('errStatus'));
+    doctorState = { kind: 'ok', s };
+    renderDoctor();
+  } catch (e) {
+    doctorState = { kind: 'error', s: null };
+    renderDoctor();
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  } finally {
+    busy(false);
+  }
 }
 
 async function refresh(silent) {
@@ -719,6 +1170,7 @@ async function run(action, okKey) {
 }
 
 document.getElementById('btnRefresh').onclick = () => refresh(false);
+document.getElementById('btnDoctor').onclick = () => doctor();
 document.getElementById('btnPrep').onclick = () => run('prepare', 'msgPrep');
 document.getElementById('btnDefaults').onclick = () => run('restore', 'msgDefaults');
 
