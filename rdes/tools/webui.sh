@@ -1,0 +1,192 @@
+#!/system/bin/sh
+#
+# Root Disable Enable Switch WebUI helper — läuft als root über die Manager-Bridge.
+# Aktionen: status | prepare | disable | enable | restore
+# Ausgabe: KEY=value Zeilen (status) oder OK/Fehlermeldung.
+
+ROOT=/data/adb/rdes
+DIR=/sdcard/Download/rdes
+MDIR=/data/media/0/Download/rdes
+ASSETS=/data/adb/modules/rdes/assets
+MARK=$ROOT/disable-root
+ACT="$1"
+
+say() { printf '%s\n' "$*"; }
+
+slot() {
+  SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
+  if [ -z "$SLOT" ]; then
+    SLOT=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null \
+      | grep '^androidboot.slot_suffix=' | head -1 | cut -d= -f2)
+  fi
+  printf '%s' "$SLOT"
+}
+
+bootdev() {
+  S=$(slot)
+  [ -n "$S" ] || return 1
+  printf '/dev/block/by-name/boot%s' "$S"
+}
+
+off_image() {
+  [ -f "$DIR/boot.img" ] && { printf '%s' "$DIR/boot.img"; return; }
+  [ -f "$MDIR/boot.img" ] && { printf '%s' "$MDIR/boot.img"; return; }
+  [ -f "$ROOT/images/boot-off.img" ] && printf '%s' "$ROOT/images/boot-off.img"
+}
+
+on_image() {
+  for base in "$DIR" "$MDIR"; do
+    for f in "$base"/apatch*.img; do
+      [ -f "$f" ] && { printf '%s' "$f"; return; }
+    done
+  done
+  [ -f "$ROOT/images/boot-on.img" ] && printf '%s' "$ROOT/images/boot-on.img"
+}
+
+magic_ok() {
+  [ -f "$1" ] || return 1
+  dd if="$1" bs=8 count=1 2>/dev/null | grep -q 'ANDROID!'
+}
+
+boot_is_patched() {
+  B=$(bootdev) || return 1
+  [ -e "$B" ] || return 1
+  grep -a -m1 -q 'KernelPatch' "$B" 2>/dev/null
+}
+
+case "$ACT" in
+  status)
+    S=$(slot)
+    B=$(bootdev)
+    OFF=$(off_image)
+    ON=$(on_image)
+    if [ -n "$B" ] && [ -e "$B" ] && boot_is_patched; then BSD=on; else BSD=off; fi
+    magic_ok "$OFF" && OOK=yes || OOK=no
+    magic_ok "$ON" && NOK=yes || NOK=no
+    if [ -f "$DIR/root-on.zip" ] || [ -f "$MDIR/root-on.zip" ]; then ZIP=yes; else ZIP=no; fi
+    [ -f /cache/recovery/openrecoveryscript ] && ORS=yes || ORS=no
+    [ -f "$ROOT/images/boot-on.img" ] && DON=yes || DON=no
+    [ -f "$ROOT/images/boot-off.img" ] && DOFF=yes || DOFF=no
+    # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
+    # therefore the whole status must fit into a single line.
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
+    ;;
+
+  prepare)
+    mkdir -p "$DIR" "$MDIR" "$ROOT/images" 2>/dev/null
+    if [ -f "$ASSETS/root-on.zip" ]; then
+      [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
+      [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+    fi
+    # Fruehere Defaults aus /data/adb/root-toggle uebernehmen, falls vorhanden
+    if [ ! -f "$ROOT/images/boot-on.img" ] && [ -f /data/adb/root-toggle/images/boot-on.img ]; then
+      cp /data/adb/root-toggle/images/boot-on.img "$ROOT/images/boot-on.img" 2>/dev/null
+    fi
+    if [ ! -f "$ROOT/images/boot-off.img" ] && [ -f /data/adb/root-toggle/images/boot-off.img ]; then
+      cp /data/adb/root-toggle/images/boot-off.img "$ROOT/images/boot-off.img" 2>/dev/null
+    fi
+    if [ ! -f "$ROOT/images/boot-on.img" ]; then
+      B=$(bootdev) || exit 1
+      [ -e "$B" ] || exit 1
+      dd if="$B" of="$ROOT/images/boot-on.img" bs=4M 2>/dev/null || exit 1
+    fi
+    if [ ! -f "$ROOT/images/boot-off.img" ] && [ -f /data/adb/ap/ori.img ]; then
+      cp /data/adb/ap/ori.img "$ROOT/images/boot-off.img" 2>/dev/null
+    fi
+    say "OK"
+    ;;
+
+  disable)
+    if [ ! -f "$MARK" ]; then
+      : > "$MARK" 2>/dev/null
+      say "CONFIRM"
+      exit 0
+    fi
+    OFF=$(off_image)
+    if ! magic_ok "$OFF"; then
+      rm -f "$MARK"
+      say "ERROR: kein gueltiges boot.img (ANDROID! fehlt)."
+      exit 1
+    fi
+    B=$(bootdev) || { rm -f "$MARK"; say "ERROR: Boot-Slot unbekannt."; exit 1; }
+    [ -e "$B" ] || { rm -f "$MARK"; say "ERROR: $B fehlt."; exit 1; }
+    ON=$(on_image)
+    FOUND=0
+    for base in "$DIR" "$MDIR"; do
+      for f in "$base"/apatch*.img; do [ -f "$f" ] && FOUND=1 && break; done
+      [ "$FOUND" = "1" ] && break
+    done
+    if [ "$FOUND" = "0" ] && [ -f "$ROOT/images/boot-on.img" ]; then
+      cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
+      [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
+    fi
+    if [ -f "$ASSETS/root-on.zip" ]; then
+      [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
+      [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+    fi
+    # OrangeFox ORS: "cmd" fuehrt die Zeile direkt in /sbin/sh aus. Das umgeht
+    # den Zip-Installer und die Signaturpruefung von root-on.zip.
+    ORS=/cache/recovery/openrecoveryscript
+    ORS_CMD='cmd F=$(ls /sdcard/Download/rdes/apatch*.img /data/media/0/Download/rdes/apatch*.img 2>/dev/null | head -1); [ -n "$F" ] || F=/data/adb/rdes/images/boot-on.img; S=$(getprop ro.boot.slot_suffix 2>/dev/null); [ -n "$S" ] || S=$(grep -o "androidboot.slot_suffix=[^ ]*" /proc/cmdline | head -1 | cut -d= -f2); B=/dev/block/by-name/boot$S; [ -e "$B" ] || B=/dev/block/by-name/boot; dd if="$F" of="$B" bs=4M 2>/dev/null && sync'
+    if ! printf '%s\nreboot\n' "$ORS_CMD" > "$ORS" 2>/dev/null; then
+      rm -f "$MARK"
+      say "ERROR: ORS nicht schreibbar."
+      exit 1
+    fi
+    chmod 0644 "$ORS" 2>/dev/null
+    if ! dd if="$OFF" of="$B" bs=4M 2>/dev/null; then
+      rm -f "$MARK"
+      say "ERROR: dd fehlgeschlagen."
+      exit 1
+    fi
+    sync
+    rm -f "$MARK"
+    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> apatch*.img wird automatisch geflasht."
+    ;;
+
+  enable)
+    ON=$(on_image)
+    if ! magic_ok "$ON"; then
+      say "ERROR: kein gueltiges apatch*.img (ANDROID! fehlt)."
+      exit 1
+    fi
+    B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
+    [ -e "$B" ] || { say "ERROR: $B fehlt."; exit 1; }
+    if ! dd if="$ON" of="$B" bs=4M 2>/dev/null; then
+      say "ERROR: dd fehlgeschlagen."
+      exit 1
+    fi
+    sync
+    rm -f /cache/recovery/openrecoveryscript 2>/dev/null
+    say "OK: Root-Image geflasht. Nach Reboot ist Root an."
+    ;;
+
+  restore)
+    mkdir -p "$DIR" "$MDIR"
+    if [ -f "$ROOT/images/boot-off.img" ]; then
+      [ -e "$DIR/boot.img" ] || cp "$ROOT/images/boot-off.img" "$DIR/boot.img" 2>/dev/null
+      [ -e "$MDIR/boot.img" ] || cp "$ROOT/images/boot-off.img" "$MDIR/boot.img" 2>/dev/null
+    fi
+    if [ -f "$ROOT/images/boot-on.img" ]; then
+      FOUND=0
+      for base in "$DIR" "$MDIR"; do
+        for f in "$base"/apatch*.img; do [ -f "$f" ] && FOUND=1 && break; done
+        [ "$FOUND" = "1" ] && break
+      done
+      if [ "$FOUND" = "0" ]; then
+        cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
+        [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
+      fi
+    fi
+    if [ -f "$ASSETS/root-on.zip" ]; then
+      [ -e "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
+      [ -e "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+    fi
+    say "OK: Defaults in den Ordner kopiert (vorhandene Dateien blieben unberuehrt)."
+    ;;
+
+  *)
+    say "usage: webui.sh status|prepare|disable|enable|restore"
+    exit 1
+    ;;
+esac

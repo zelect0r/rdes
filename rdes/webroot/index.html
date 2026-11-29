@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Root Disable Enable Switch</title>
+<style>
+  body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:16px;background:#121417;color:#e8eaed}
+  h1{font-size:18px;margin:0 0 4px}
+  h2{font-size:14px;margin:18px 0 6px;color:#bdc1c6}
+  .sub{color:#9aa0a6;margin-bottom:16px}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  button{background:#3b82f6;color:#fff;border:0;border-radius:6px;padding:9px 14px;cursor:pointer}
+  button.sec{background:#3c4043}
+  button:disabled{opacity:.5;cursor:default}
+  #status{background:#1e2126;border:1px solid #3c4043;border-radius:6px;padding:10px;
+          font-family:monospace;font-size:12px;white-space:pre-wrap;margin-top:8px}
+  #msg{margin-top:14px;white-space:pre-wrap;color:#9aa0a6}
+  .ok{color:#81c995}.err{color:#f28b82}
+  code{background:#1e2126;padding:1px 4px;border-radius:4px}
+  details{margin-top:8px;border-top:1px solid #2a2d31;padding-top:8px}
+  summary{cursor:pointer;color:#8ab4f8}
+  p{margin:6px 0}
+  .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px}
+  .pill.on{background:#1e4620;color:#81c995}.pill.off{background:#442426;color:#f28b82}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;
+         align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal.show{display:flex}
+  .card{background:#1e2126;border:1px solid #3c4043;border-radius:10px;
+        padding:16px;max-width:360px;width:100%}
+  .card h3{font-size:15px;margin:0 0 8px}
+  .card p{margin:0 0 14px;color:#bdc1c6}
+  .card .row{justify-content:flex-end;margin-top:14px}
+  #confirmOk{background:#3b82f6}
+</style>
+</head>
+<body>
+<h1>Root Disable Enable Switch <span id="statePill" class="pill">?</span></h1>
+<div class="sub">Root off for daily use — OrangeFox restores it automatically.</div>
+
+<div class="row">
+  <button class="sec" id="btnRefresh">Refresh status</button>
+  <button class="sec" id="btnPrep">Prepare folder</button>
+  <button class="sec" id="btnDefaults">Copy defaults to folder</button>
+</div>
+
+<div id="status">Loading status…</div>
+<details open>
+  <summary>Raw helper output</summary>
+  <pre id="raw" style="font-size:11px;white-space:pre-wrap;margin:6px 0 0">—</pre>
+</details>
+
+<h2>Actions</h2>
+<div class="row">
+  <button id="btnDisable">Disable Root</button>
+  <button id="btnEnable">Enable Root</button>
+</div>
+<div id="msg"></div>
+
+<details>
+  <summary>Instructions — disable root</summary>
+  <p>1. Put your own files in <code>/sdcard/Download/rdes/</code>:</p>
+  <p> <code>boot.img</code> = stock image from your ROM build (root off)<br>
+     <code>apatch.img</code> (or <code>apatch*.img</code>) = patched image (root on)</p>
+  <p>2. Tap <b>Prepare folder</b>. This places <code>root-on.zip</code> there and backs up the currently patched boot image as a default.</p>
+  <p>3. Tap <b>Disable Root</b>, then confirm. The stock image is flashed to the active slot and an OrangeFox ORS is written.</p>
+  <p>4. Reboot → no root. Apps no longer see the APatch/Magisk signals.</p>
+  <p class="err">Note: the ORS is consumed on <em>every</em> recovery start. If you boot OrangeFox for another reason, root comes back automatically.</p>
+</details>
+
+<details>
+  <summary>Instructions — enable root</summary>
+  <p><b>While root is still active:</b> tap <b>Enable Root</b>. It flashes <code>apatch*.img</code> directly and removes the ORS.</p>
+  <p><b>When root is already off:</b> just boot OrangeFox (key combo or <code>adb reboot recovery</code>). OrangeFox runs the ORS automatically, <code>root-on.zip</code> flashes <code>apatch*.img</code> back, and the device boots into the patched system. No manual “Flash image to boot” needed.</p>
+  <p>If the image is not found: <code>root-on.zip</code> and <code>apatch*.img</code> must be in the same folder. As a fallback, manually flash <code>apatch.img</code> to <code>boot</code> in OrangeFox.</p>
+</details>
+
+<details>
+  <summary>Safety & notes</summary>
+  <p>The <code>ANDROID!</code> magic is checked before every flash. The slot comes from <code>ro.boot.slot_suffix</code> or <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p>
+  <p><code>Copy defaults to folder</code> never overwrites existing files.</p>
+  <p>The ROM SELinux rule <code>shell → su</code> comes from the ROM, not from APatch. It stays visible even when root is off; this switch only removes the APatch/Magisk signals.</p>
+  <p class="err">Flashing the wrong image to the boot partition can make the system unbootable. OrangeFox can always flash the other image to <code>boot</code>.</p>
+</details>
+
+<div id="confirmModal" class="modal" role="dialog" aria-modal="true">
+  <div class="card">
+    <h3 id="confirmTitle">Confirm</h3>
+    <p id="confirmText"></p>
+    <div class="row">
+      <button class="sec" id="confirmCancel">Cancel</button>
+      <button id="confirmOk">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const HELPER = '/data/adb/modules/rdes/tools/webui.sh';
+const msg = document.getElementById('msg');
+const statusBox = document.getElementById('status');
+const rawBox = document.getElementById('raw');
+const statePill = document.getElementById('statePill');
+let disableArmed = false;
+let confirmResolve = null;
+
+const confirmModal = document.getElementById('confirmModal');
+const confirmTitle = document.getElementById('confirmTitle');
+const confirmText = document.getElementById('confirmText');
+const confirmOk = document.getElementById('confirmOk');
+
+// In-page confirmation: avoids the WebView native dialog whose title is the
+// page origin.
+function ask(title, text, okLabel) {
+  return new Promise(resolve => {
+    confirmTitle.textContent = title;
+    confirmText.textContent = text;
+    confirmOk.textContent = okLabel || 'Confirm';
+    confirmModal.classList.add('show');
+    confirmResolve = resolve;
+    confirmOk.focus();
+  });
+}
+
+function closeConfirm(result) {
+  confirmModal.classList.remove('show');
+  const r = confirmResolve;
+  confirmResolve = null;
+  if (r) r(result);
+}
+
+document.getElementById('confirmCancel').onclick = () => closeConfirm(false);
+confirmOk.onclick = () => closeConfirm(true);
+confirmModal.onclick = e => { if (e.target === confirmModal) closeConfirm(false); };
+document.addEventListener('keydown', e => {
+  if (!confirmModal.classList.contains('show')) return;
+  if (e.key === 'Escape') closeConfirm(false);
+  if (e.key === 'Enter') closeConfirm(true);
+});
+
+function say(text, cls) { msg.textContent = text; msg.className = cls || ''; }
+function busy(on) {
+  ['btnRefresh','btnPrep','btnDefaults','btnDisable','btnEnable']
+    .forEach(id => document.getElementById(id).disabled = on);
+}
+
+// Bridges used by KernelSU / APatch / Magisk WebUIs.
+function bridgeList() {
+  const out = [];
+  const names = ['ksu','apatch','magisk','mmrl','kernelsu'];
+  for (const name of names) {
+    const api = window[name];
+    if (api && typeof api.exec === 'function') out.push({ name, exec: api.exec.bind(api) });
+  }
+  // Fallback for managers that inject a differently named bridge.
+  if (!out.length) {
+    for (const name of Object.keys(window)) {
+      const api = window[name];
+      if (api && typeof api === 'object' && typeof api.exec === 'function') {
+        out.push({ name, exec: api.exec.bind(api) });
+      }
+    }
+  }
+  return out;
+}
+
+async function execRoot(cmd) {
+  const bridges = bridgeList();
+  if (!bridges.length) {
+    throw new Error('No root WebUI bridge found. Open this WebUI from APatch, KernelSU, Magisk or MMRL.');
+  }
+  let last;
+  for (const br of bridges) {
+    try {
+      const r = await br.exec(cmd);
+      if (r && typeof r === 'object' && r.errno) throw new Error(String(r.stderr || r.errno));
+      return r && typeof r === 'object' ? (r.stdout || '') : String(r || '');
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+function parseKv(text) {
+  const out = {};
+  // ksu.exec() returns only the last output line, so status is a single
+  // space-separated KEY=value line. Splitting on whitespace also tolerates
+  // bridges that return multiple lines.
+  text.trim().split(/\s+/).forEach(token => {
+    const i = token.indexOf('=');
+    if (i > 0) out[token.slice(0, i)] = token.slice(i + 1);
+  });
+  return out;
+}
+
+async function refresh(silent) {
+  if (!silent) busy(true);
+  try {
+    const raw = await execRoot(HELPER + ' status');
+    rawBox.textContent = raw;
+    const s = parseKv(raw);
+    if (!('BOOT_STATE' in s)) {
+      statusBox.textContent = 'Unexpected helper output — see Raw helper output below.';
+      say('Status helper did not return KEY=value data.', 'err');
+      return null;
+    }
+    const on = s.BOOT_STATE === 'on';
+    statePill.textContent = on ? 'ROOT ON' : 'ROOT OFF';
+    statePill.className = 'pill ' + (on ? 'on' : 'off');
+    statusBox.textContent =
+      'Slot:          ' + (s.SLOT || '?') + '\n' +
+      'Boot device:   ' + (s.BOOT || '?') + '\n' +
+      'Boot state:    ' + (s.BOOT_STATE || '?') + '\n' +
+      'Off image:     ' + (s.OFF_IMG || '?') + '  [' + (s.OFF_OK === 'yes' ? 'OK' : 'MISSING') + ']\n' +
+      'On image:      ' + (s.ON_IMG || '?') + '  [' + (s.ON_OK === 'yes' ? 'OK' : 'MISSING') + ']\n' +
+      'root-on.zip:   ' + (s.ZIP === 'yes' ? 'present' : 'missing') + '\n' +
+      'Recovery ORS:  ' + (s.ORS === 'yes' ? 'set' : 'none') + '\n' +
+      'Defaults:      on=' + (s.DEFAULT_ON || '?') + ' off=' + (s.DEFAULT_OFF || '?');
+    if (!silent) say('Status refreshed.', 'ok');
+    return s;
+  } catch (e) {
+    say(String(e.message || e), 'err');
+    return null;
+  } finally {
+    if (!silent) busy(false);
+  }
+}
+
+async function run(action, okText) {
+  busy(true);
+  try {
+    let out = await execRoot(HELPER + ' ' + action);
+    if (action === 'disable' && /CONFIRM/.test(out)) {
+      out = await execRoot(HELPER + ' disable');
+    }
+    if (/ERROR|usage:/.test(out)) throw new Error(out.trim());
+    say(out.trim() || okText, 'ok');
+    await refresh(true);
+  } catch (e) { say(String(e.message || e), 'err'); }
+  finally { busy(false); }
+}
+
+document.getElementById('btnRefresh').onclick = () => refresh(false);
+document.getElementById('btnPrep').onclick = () => run('prepare', 'Folder prepared.');
+document.getElementById('btnDefaults').onclick = () => run('restore', 'Defaults copied.');
+
+document.getElementById('btnDisable').onclick = async () => {
+  if (!disableArmed) {
+    disableArmed = true;
+    document.getElementById('btnDisable').textContent = 'Disable Root — really?';
+    say('Tap again: the stock image will be flashed to the active boot slot. Root will be off after reboot.', 'err');
+    return;
+  }
+  disableArmed = false;
+  document.getElementById('btnDisable').textContent = 'Disable Root';
+  const s = await refresh(true);
+  if (s && s.OFF_OK !== 'yes') {
+    say('No valid boot.img found. Put boot.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".', 'err');
+    return;
+  }
+  if (!await ask('Disable root',
+      'Disable root now? The stock image will be flashed to boot' + (s ? s.SLOT : '') + '.',
+      'Disable')) return;
+  await run('disable', 'Root disabled.');
+};
+
+document.getElementById('btnEnable').onclick = async () => {
+  const s = await refresh(true);
+  if (s && s.ON_OK !== 'yes') {
+    say('No valid apatch*.img found. Put apatch.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".', 'err');
+    return;
+  }
+  if (!await ask('Enable root',
+      'Enable root now? apatch*.img will be flashed to boot' + (s ? s.SLOT : '') + '.',
+      'Enable')) return;
+  await run('enable', 'Root enabled.');
+};
+
+refresh(true);
+</script>
+</body>
+</html>

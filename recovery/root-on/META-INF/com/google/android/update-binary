@@ -1,0 +1,46 @@
+#!/sbin/sh
+#
+# root-on.zip — Auto-Restore in OrangeFox/TWRP
+# update-binary ist bewusst ein Shell-Skript (SuperSU-Methode), damit keine
+# kompilierte Edify-Binary noetig ist. Die updater-script Datei ist nur Dummy.
+#
+# Flasht das erste apatch*.img aus /sdcard/Download/rdes auf den
+# aktiven Boot-Slot. USER-Images haben immer Vorrang.
+
+DIR=/sdcard/Download/rdes
+MDIR=/data/media/0/Download/rdes
+ON=""
+
+for base in "$DIR" "$MDIR"; do
+  for f in "$base"/apatch*.img; do
+    [ -f "$f" ] && ON=$f && break 2
+  done
+done
+[ -n "$ON" ] || ON=/data/adb/rdes/images/boot-on.img
+
+if [ -z "$ON" ] || [ ! -f "$ON" ]; then
+  echo "root-on: kein apatch*.img gefunden" > /dev/console 2>/dev/null
+  exit 1
+fi
+
+if ! dd if="$ON" bs=8 count=1 2>/dev/null | grep -q 'ANDROID!'; then
+  echo "root-on: keine ANDROID!-Magic in $ON" > /dev/console 2>/dev/null
+  exit 1
+fi
+
+SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
+if [ -z "$SLOT" ]; then
+  SLOT=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null \
+    | grep '^androidboot.slot_suffix=' | head -1 | cut -d= -f2)
+fi
+BOOT=/dev/block/by-name/boot$SLOT
+[ -e "$BOOT" ] || BOOT=/dev/block/by-name/boot
+
+if ! dd if="$ON" of="$BOOT" bs=4M 2>/dev/null; then
+  echo "root-on: dd fehlgeschlagen" > /dev/console 2>/dev/null
+  exit 1
+fi
+sync
+
+echo "root-on: $ON -> $BOOT" > /dev/console 2>/dev/null
+exit 0
