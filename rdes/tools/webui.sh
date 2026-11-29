@@ -54,6 +54,35 @@ boot_is_patched() {
   grep -a -m1 -q 'KernelPatch' "$B" 2>/dev/null
 }
 
+# OrangeFox parses ORS lines with a 512-byte limit. Keep the ORS itself short
+# and put the restore logic in a script next to it. The boot block is baked in
+# from Android because ro.boot.slot_suffix is not set in recovery.
+write_ors() {
+  _ON=$1
+  _B=$2
+  _ORS=/cache/recovery/openrecoveryscript
+  _RESTORE=/cache/recovery/rdes-restore.sh
+  # /data/cache is device-encrypted and stays reachable before the user PIN.
+  cp "$_ON" /data/cache/rdes-on.img 2>/dev/null || :
+  cat > "$_RESTORE" <<EOF
+#!/sbin/sh
+F=/data/cache/rdes-on.img
+[ -f "\$F" ] || F=\$(ls /sdcard/Download/rdes/apatch*.img /data/media/0/Download/rdes/apatch*.img 2>/dev/null | head -1)
+[ -f "\$F" ] || F=/data/adb/rdes/images/boot-on.img
+B=$_B
+[ -e "\$B" ] || B=/dev/block/by-name/boot
+if dd if="\$F" of="\$B" bs=4M 2>/dev/null; then
+  sync
+  echo "rdes: restored \$F -> \$B" > /cache/recovery/rdes-restore.log
+else
+  echo "rdes: restore FAILED (\$F -> \$B)" > /cache/recovery/rdes-restore.log
+fi
+EOF
+  chmod 0755 "$_RESTORE" 2>/dev/null
+  printf 'cmd sh %s\nreboot\n' "$_RESTORE" > "$_ORS" 2>/dev/null || return 1
+  chmod 0644 "$_ORS" 2>/dev/null
+}
+
 case "$ACT" in
   status)
     S=$(slot)
@@ -67,9 +96,11 @@ case "$ACT" in
     [ -f /cache/recovery/openrecoveryscript ] && ORS=yes || ORS=no
     [ -f "$ROOT/images/boot-on.img" ] && DON=yes || DON=no
     [ -f "$ROOT/images/boot-off.img" ] && DOFF=yes || DOFF=no
+    ENC=$(getprop ro.crypto.state 2>/dev/null)
+    [ "$ENC" = encrypted ] && ENC=yes || ENC=no
     # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
     # therefore the whole status must fit into a single line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
     ;;
 
   prepare)
@@ -124,16 +155,12 @@ case "$ACT" in
       [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
       [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
     fi
-    # OrangeFox ORS: "cmd" fuehrt die Zeile direkt in /sbin/sh aus. Das umgeht
-    # den Zip-Installer und die Signaturpruefung von root-on.zip.
-    ORS=/cache/recovery/openrecoveryscript
-    ORS_CMD='cmd F=$(ls /sdcard/Download/rdes/apatch*.img /data/media/0/Download/rdes/apatch*.img 2>/dev/null | head -1); [ -n "$F" ] || F=/data/adb/rdes/images/boot-on.img; S=$(getprop ro.boot.slot_suffix 2>/dev/null); [ -n "$S" ] || S=$(grep -o "androidboot.slot_suffix=[^ ]*" /proc/cmdline | head -1 | cut -d= -f2); B=/dev/block/by-name/boot$S; [ -e "$B" ] || B=/dev/block/by-name/boot; dd if="$F" of="$B" bs=4M 2>/dev/null && sync'
-    if ! printf '%s\nreboot\n' "$ORS_CMD" > "$ORS" 2>/dev/null; then
+    # OrangeFox ORS: kurze "cmd"-Zeile, Logik liegt in rdes-restore.sh.
+    if ! write_ors "$ON" "$B"; then
       rm -f "$MARK"
       say "ERROR: ORS nicht schreibbar."
       exit 1
     fi
-    chmod 0644 "$ORS" 2>/dev/null
     if ! dd if="$OFF" of="$B" bs=4M 2>/dev/null; then
       rm -f "$MARK"
       say "ERROR: dd fehlgeschlagen."
@@ -157,7 +184,8 @@ case "$ACT" in
       exit 1
     fi
     sync
-    rm -f /cache/recovery/openrecoveryscript 2>/dev/null
+    rm -f /cache/recovery/openrecoveryscript /cache/recovery/rdes-restore.sh \
+          /cache/recovery/rdes-restore.log /data/cache/rdes-on.img 2>/dev/null
     say "OK: Root-Image geflasht. Nach Reboot ist Root an."
     ;;
 
