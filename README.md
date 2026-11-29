@@ -32,6 +32,11 @@ assets.
   and Czech. It defaults to the system language and remembers a manual choice.
   The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
+- **crDroid keybox handoff:** before disabling root, the current `keybox.xml` is
+  imported into crDroid's `Settings.Secure`. The previous setting **and** the
+  original XML file (including its path) are backed up. As soon as root is back —
+  via **Undo Disable Root** or on the next rooted boot — both are put back, so
+  the original keybox is used again.
 
 ## Requirements
 
@@ -70,6 +75,11 @@ assets.
 | `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** |
 | `root-on.zip` | Manual-install fallback ZIP |
 
+`/data/adb/rdes/keybox/` holds the temporary crDroid handoff backup:
+`keybox.xml`, `source` (original path), `secure-backup` (previous
+`Settings.Secure` value) and `crdroid-applied`. These files are removed after a
+successful restore.
+
 When a disable is pending, the patched image and its restore script are staged
 in `/data/unencrypted/rdes-on.img` and `/data/unencrypted/rdes-restore.sh`.
 Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
@@ -96,7 +106,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
 | **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
-| **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
+| **Keybox → crDroid** | Imports `keybox.xml` into crDroid after backing up the old setting and file |
+| **Disable Root** | Tap twice, then confirm: flashes `boot.img`, stages the restore and imports the keybox |
 | **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
 | **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
@@ -144,6 +155,34 @@ While the running system is still rooted, **Undo Disable Root** flashes the
 patched image back and removes the marker, ORS and staged files. After that, a
 reboot stays rooted and OrangeFox will not restore anything.
 
+### crDroid keybox handoff
+
+crDroid keeps its TrickyStore keybox as base64 in `Settings.Secure`, which can
+only be written while root is active. **Disable Root** therefore imports the
+keybox *before* flashing the stock boot image. The keybox is looked for in this
+order:
+
+1. `/data/adb/tricky_store/keybox.xml`
+2. `/data/adb/teesim/keybox.xml`
+3. `/sdcard/Download/rdes/keybox.xml`
+4. `/sdcard/Download/keybox.xml`
+
+Before writing, rdes saves the previous `Settings.Secure` value and a copy of
+the XML plus its original path under `/data/adb/rdes/keybox/`. The same handoff
+can be triggered at any time with **Keybox → crDroid**.
+
+The restore runs in two places, so it does not depend on which way root came
+back:
+
+- **Undo Disable Root** restores it immediately in the running system.
+- `service.sh` restores it on the next rooted boot, including the OrangeFox
+  auto-restore path where the WebUI was never opened.
+
+Both paths write the old value back to `Settings.Secure` and copy the saved XML
+to its original location (`/data/adb/tricky_store/keybox.xml` in the usual case)
+with mode `0644`. The temporary backups are then deleted. If an import fails,
+the disable is aborted before the boot partition is touched.
+
 ### Manual fallback
 
 If the hook is missing (for example right after an OrangeFox update), tap
@@ -159,7 +198,7 @@ sh build.sh
 This produces:
 
 - `rdes.zip` — module ZIP containing:
-  - `module.prop`, `customize.sh`, `action.sh`
+  - `module.prop`, `customize.sh`, `action.sh`, `service.sh`
   - `tools/webui.sh`
   - `webroot/index.html`
   - `README.md`

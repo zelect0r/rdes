@@ -4,12 +4,22 @@
 # Aktionen: status | prepare | disable | enable | doctor | restore
 # Ausgabe: KEY=value Zeilen (status) oder OK/Fehlermeldung.
 
-ROOT=/data/adb/rdes
+ROOT=${RDES_ROOT:-/data/adb/rdes}
 DIR=/sdcard/Download/rdes
 MDIR=/data/media/0/Download/rdes
 ASSETS=/data/adb/modules/rdes/assets
 MARK=$ROOT/disable-root
 ACT="$1"
+
+# crDroid stores its imported keybox as base64 in Settings.Secure. rdes saves
+# the previous value once, writes the keybox while root is still on and puts
+# the old value back as soon as root is available again.
+SECURE_KEY=spoof_trickystore_keybox
+KBDIR=$ROOT/keybox
+KBFILE=$KBDIR/keybox.xml
+KBSRC=$KBDIR/source
+KBSEC=$KBDIR/secure-backup
+KBSTATE=$KBDIR/crdroid-applied
 
 # Patched-image names we accept, in priority order. `boot.img` stays reserved
 # for the stock/root-off image, so a Magisk-patched boot.img does not need a
@@ -70,6 +80,106 @@ boot_is_patched() {
   grep -a -m1 -q 'KernelPatch' "$B" 2>/dev/null
 }
 
+# ---- crDroid keybox handoff ------------------------------------------------
+# The file crDroid imports is stored in Settings.Secure; the file a root module
+# uses lives on disk. Both are saved once and put back when root returns.
+kb_source() {
+  for f in /data/adb/tricky_store/keybox.xml /data/adb/teesim/keybox.xml \
+           "$MDIR/keybox.xml" "$DIR/keybox.xml"; do
+    [ -s "$f" ] || continue
+    printf '%s' "$f"
+    return 0
+  done
+  return 1
+}
+
+kb_settings_get() {
+  settings get secure "$SECURE_KEY" 2>/dev/null
+}
+
+kb_stop_gms() {
+  for p in com.google.android.gms com.google.android.gms.persistent \
+           com.google.android.vending com.google.android.gsf; do
+    am force-stop "$p" >/dev/null 2>&1 || :
+  done
+}
+
+kb_backup() {
+  _SRC=$1
+  mkdir -p "$KBDIR" 2>/dev/null || return 1
+  chmod 0700 "$KBDIR" 2>/dev/null || :
+  # First handoff wins: never replace a backup with a newer keybox.
+  if [ -f "$KBFILE" ] && [ -f "$KBSEC" ] && [ -f "$KBSRC" ]; then return 0; fi
+  printf '%s\n' "$_SRC" > "$KBSRC" 2>/dev/null || return 1
+  cp "$_SRC" "$KBFILE" 2>/dev/null || return 1
+  _CUR=$(kb_settings_get)
+  if [ -n "$_CUR" ] && [ "$_CUR" != null ]; then
+    printf '%s\n' "$_CUR" > "$KBSEC" 2>/dev/null || return 1
+  else
+    printf 'NONE\n' > "$KBSEC" 2>/dev/null || return 1
+  fi
+  chmod 0600 "$KBSRC" "$KBFILE" "$KBSEC" 2>/dev/null || :
+}
+
+kb_import() {
+  _SRC=$(kb_source) || { say "ERROR: keine keybox.xml gefunden."; return 1; }
+  _XML=$(cat "$_SRC" 2>/dev/null) || { say "ERROR: keybox.xml nicht lesbar."; return 1; }
+  _BOM=$(printf '\357\273\277')
+  case "$_XML" in "$_BOM"*) _XML=${_XML#"$_BOM"};; esac
+  # Trim only leading whitespace; PEM blocks inside the XML keep their newlines.
+  while :; do
+    case "$_XML" in [[:space:]]*) _XML=${_XML#?};; *) break;; esac
+  done
+  case "$_XML" in \<*) ;; *) say "ERROR: keybox.xml ist kein XML."; return 1;; esac
+  printf '%s' "$_XML" | grep -q '<Keybox\|<AndroidAttestation' || {
+    say "ERROR: keybox.xml enthaelt keinen Keybox-Eintrag."
+    return 1
+  }
+  kb_backup "$_SRC" || { say "ERROR: Backup der Keybox fehlgeschlagen."; return 1; }
+  _B64=$(printf '%s' "$_XML" | base64 2>/dev/null | tr -d '\n')
+  [ -n "$_B64" ] || { say "ERROR: Keybox konnte nicht kodiert werden."; return 1; }
+  settings put secure "$SECURE_KEY" "$_B64" 2>/dev/null || {
+    say "ERROR: Settings.Secure nicht schreibbar."
+    return 1
+  }
+  printf '%s\n' "$(date +%s 2>/dev/null)" > "$KBSTATE" 2>/dev/null || :
+  kb_stop_gms
+  say "OK: Keybox nach crDroid importiert; Original gesichert ($_SRC)."
+}
+
+kb_restore() {
+  [ -f "$KBSTATE" ] || { say "OK: Kein rdes-Keybox-Import aktiv."; return 0; }
+  _FAIL=0
+  if [ -f "$KBSEC" ]; then
+    _CUR=$(cat "$KBSEC" 2>/dev/null)
+    if [ "$_CUR" = NONE ]; then
+      settings put secure "$SECURE_KEY" "" 2>/dev/null || _FAIL=1
+    else
+      settings put secure "$SECURE_KEY" "$_CUR" 2>/dev/null || _FAIL=1
+    fi
+  else
+    _FAIL=1
+  fi
+  _SRC=/data/adb/tricky_store/keybox.xml
+  if [ -f "$KBFILE" ]; then
+    [ -f "$KBSRC" ] && _SAVED=$(cat "$KBSRC" 2>/dev/null)
+    [ -n "$_SAVED" ] && _SRC=$_SAVED
+    mkdir -p "$(dirname "$_SRC")" 2>/dev/null || :
+    cp "$KBFILE" "$_SRC" 2>/dev/null || _FAIL=1
+    chmod 0644 "$_SRC" 2>/dev/null || :
+    chown root:root "$_SRC" 2>/dev/null || :
+  else
+    _FAIL=1
+  fi
+  kb_stop_gms
+  if [ "$_FAIL" -ne 0 ]; then
+    say "ERROR: Keybox-Restore unvollstaendig (Original blieb gesichert)."
+    return 1
+  fi
+  rm -f "$KBSTATE" "$KBSEC" "$KBFILE" "$KBSRC" 2>/dev/null || :
+  say "OK: Original-Keybox wiederhergestellt (Settings.Secure und $_SRC)."
+}
+
 # FBE devices skip the ORS before the PIN prompt. The real restore therefore
 # lives in /data/unencrypted and is called by a small hook in OrangeFox's
 # ramdisk (runatboot.sh before decryption, postrecoveryboot.sh after it).
@@ -125,9 +235,12 @@ case "$ACT" in
     [ "$ENC" = encrypted ] && ENC=yes || ENC=no
     [ -f /data/unencrypted/rdes-pending ] && PEND=yes || PEND=no
     [ -x /data/unencrypted/rdes-restore.sh ] && HOOK=yes || HOOK=no
+    kb_source >/dev/null 2>&1 && KBSRCY=yes || KBSRCY=no
+    [ -f "$KBSTATE" ] && KBAP=yes || KBAP=no
+    [ -f "$KBFILE" ] && KBBK=yes || KBBK=no
     # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
     # therefore the whole status must fit into a single line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF KB_SOURCE=$KBSRCY KB_IMPORTED=$KBAP KB_BACKUP=$KBBK"
     ;;
 
   prepare)
@@ -201,6 +314,16 @@ case "$ACT" in
       say "ERROR: ORS nicht schreibbar."
       exit 1
     fi
+    # crDroid reads its keybox from Settings.Secure, which needs root to write.
+    # Do it before flashing the stock boot image; a failed import aborts the
+    # disable so the device is never left in a half-configured state.
+    if kb_source >/dev/null 2>&1; then
+      if ! KBOUT=$(kb_import 2>&1); then
+        rm -f "$MARK"
+        say "ERROR: Keybox-Import fehlgeschlagen: $KBOUT"
+        exit 1
+      fi
+    fi
     if ! dd if="$OFF" of="$B" bs=4M 2>/dev/null; then
       rm -f "$MARK"
       say "ERROR: dd fehlgeschlagen."
@@ -228,7 +351,10 @@ case "$ACT" in
           /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
           /data/unencrypted/rdes-pending /data/unencrypted/rdes-on.img \
           /data/unencrypted/rdes-restore.log 2>/dev/null
-    say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an."
+    if ! KBMSG=$(kb_restore 2>&1); then
+      KBMSG="Keybox-Restore unvollständig: ${KBMSG#ERROR: }"
+    fi
+    say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an. $KBMSG"
     ;;
 
   restore)
@@ -303,8 +429,16 @@ case "$ACT" in
     say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM"
     ;;
 
+  keybox-import)
+    kb_import || exit 1
+    ;;
+
+  keybox-restore)
+    kb_restore || exit 1
+    ;;
+
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore"
     exit 1
     ;;
 esac

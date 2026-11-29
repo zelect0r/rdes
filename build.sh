@@ -35,6 +35,7 @@ build('rdes.zip', [
     ('rdes/module.prop',                  'module.prop',                    0o644),
     ('rdes/customize.sh',                 'customize.sh',                   0o755),
     ('rdes/action.sh',                    'action.sh',                      0o755),
+    ('rdes/service.sh',                   'service.sh',                     0o755),
     ('rdes/tools/webui.sh',               'tools/webui.sh',                 0o755),
     ('rdes/webroot/index.html',           'webroot/index.html',             0o644),
     ('rdes/webroot/i18n.js',              'webroot/i18n.js',                0o644),
