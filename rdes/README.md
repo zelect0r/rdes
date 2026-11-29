@@ -171,6 +171,11 @@ Before writing, rdes saves the previous `Settings.Secure` value and a copy of
 the XML plus its original path under `/data/adb/rdes/keybox/`. The same handoff
 can be triggered at any time with **Keybox → crDroid**.
 
+After the import (and after the restore), rdes stops the GMS family and clears
+the Play Store app data with `pm clear com.android.vending`. crDroid does the
+same after a keybox change: Play Integrity otherwise keeps serving its cached
+verdict, so a keybox change can look ineffective until that cache is gone.
+
 The restore runs in two places, so it does not depend on which way root came
 back:
 
