@@ -104,12 +104,6 @@ kb_stop_gms() {
   done
 }
 
-# Play Integrity caches its verdict in the Play Store app. crDroid also clears
-# it after a keybox change, otherwise the old "no STRONG" result can persist.
-kb_clear_vending() {
-  pm clear com.android.vending >/dev/null 2>&1 || :
-}
-
 kb_backup() {
   _SRC=$1
   mkdir -p "$KBDIR" 2>/dev/null || return 1
@@ -150,7 +144,6 @@ kb_import() {
   }
   printf '%s\n' "$(date +%s 2>/dev/null)" > "$KBSTATE" 2>/dev/null || :
   kb_stop_gms
-  kb_clear_vending
   say "OK: Keybox nach crDroid importiert; Original gesichert ($_SRC)."
 }
 
@@ -179,7 +172,6 @@ kb_restore() {
     _FAIL=1
   fi
   kb_stop_gms
-  kb_clear_vending
   if [ "$_FAIL" -ne 0 ]; then
     say "ERROR: Keybox-Restore unvollstaendig (Original blieb gesichert)."
     return 1
