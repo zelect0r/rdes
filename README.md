@@ -6,7 +6,7 @@ the `rdes` module, an English WebUI, and the auto-restore assets.
 
 - **Module id:** `rdes`
 - **Module name:** `Root Disable Enable Switch`
-- **Tested on:** OnePlus 8T / KB2003, Android 17, APatch, OrangeFox (A/B, active slot `_b`)
+- **Works on:** any A/B Android device with a root manager and OrangeFox — including OnePlus 8T / KB2003 (verified there: Android 17, APatch, active slot `_b`)
 
 ## Features
 
