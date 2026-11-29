@@ -44,9 +44,9 @@ assets.
       (for example with `payload-dumper-go` or another payload dumper).
     - **Patched:** while root is still on, dump the active boot partition, e.g.
       `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
-      (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the by-name target may
-      resolve to something like `/dev/block/sde35`). If you only have the stock
-      image, patch a copy with APatch instead.
+      (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the `by-name` symlink
+      resolves to the real block device). If you only have the stock image,
+      patch a copy with APatch instead.
 
 ## Folder layout
 
