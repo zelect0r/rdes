@@ -35,12 +35,12 @@ assets.
   - `boot.img` — stock image from your ROM build (root off)
   - `apatch*.img` — APatch-patched image (root on)
   - If you do not already have copies:
-    - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
+  - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
       (for example with `payload-dumper-go` or another payload dumper).
-    - **Patched:** while root is still on, dump the active boot partition, e.g.
+  - **Patched:** while root is still on, dump the active boot partition, e.g.
       `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
       (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the by-name target may
-      resolve to something like `/dev/block/sde35`). If you only have the stock
+      resolve to something like `/dev/block/By-Name`). If you only have the stock
       image, patch a copy with APatch instead.
 
 ## Folder layout
