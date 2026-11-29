@@ -88,7 +88,7 @@
   <summary>Instructions — disable root</summary>
   <p>1. Put your own files in <code>/sdcard/Download/rdes/</code>:</p>
   <p> <code>boot.img</code> = stock image from your ROM build (root off)<br>
-     <code>apatch.img</code> (or <code>apatch*.img</code>) = patched image (root on)</p>
+     patched image (root on): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — no rename needed</p>
   <p>2. Tap <b>Prepare folder</b>. This places <code>root-on.zip</code> there and backs up the currently patched boot image as a default.</p>
   <p>3. Tap <b>Disable Root</b>, then confirm. The stock image is flashed to the active slot; the patched image and a small restore script are placed in <code>/data/unencrypted/</code>.</p>
   <p>4. Reboot → no root. Apps no longer see the APatch/Magisk signals.</p>
@@ -97,8 +97,8 @@
 
 <details>
   <summary>Instructions — undo / restore root</summary>
-  <p><b>While root is still active (disable pending):</b> tap <b>Undo Disable Root</b>. It flashes <code>apatch*.img</code> directly, removes the pending restore and cancels the OrangeFox hook.</p>
-  <p><b>When root is already off:</b> boot OrangeFox (key combo or <code>adb reboot recovery</code>). The startup hook flashes <code>apatch*.img</code> back and reboots into the patched system.</p>
+  <p><b>While root is still active (disable pending):</b> tap <b>Undo Disable Root</b>. It flashes the patched image directly, removes the pending restore and cancels the OrangeFox hook.</p>
+  <p><b>When root is already off:</b> boot OrangeFox (key combo or <code>adb reboot recovery</code>). The startup hook flashes the patched image back and reboots into the patched system.</p>
   <p><b>Encrypted device (FBE + PIN):</b> OrangeFox skips the ORS before decryption, but the ramdisk hook reads the image from <code>/data/unencrypted/</code> before the PIN prompt. No manual zip install is needed.</p>
   <p>If the hook is not installed yet, <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> remains the one-tap fallback: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>
 </details>
@@ -297,11 +297,11 @@ document.getElementById('btnDisable').onclick = async () => {
 document.getElementById('btnEnable').onclick = async () => {
   const s = await refresh(true);
   if (s && s.ON_OK !== 'yes') {
-    say('No valid apatch*.img found. Put apatch.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".', 'err');
+    say('No valid patched image found. Put apatch*.img or magisk_patched*.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".', 'err');
     return;
   }
   if (!await ask('Undo disable root',
-      'Cancel the pending disable? apatch*.img will be flashed to boot' + (s ? s.SLOT : '') + '.',
+      'Cancel the pending disable? The patched image will be flashed to boot' + (s ? s.SLOT : '') + '.',
       'Undo')) return;
   await run('enable', 'Pending disable undone.');
 };

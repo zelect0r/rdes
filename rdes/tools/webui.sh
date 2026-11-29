@@ -11,6 +11,11 @@ ASSETS=/data/adb/modules/rdes/assets
 MARK=$ROOT/disable-root
 ACT="$1"
 
+# Patched-image names we accept, in priority order. `boot.img` stays reserved
+# for the stock/root-off image, so a Magisk-patched boot.img does not need a
+# rename: magisk_patched*.img is picked up directly.
+ON_PATTERNS='apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img'
+
 say() { printf '%s\n' "$*"; }
 
 slot() {
@@ -36,11 +41,22 @@ off_image() {
 
 on_image() {
   for base in "$DIR" "$MDIR"; do
-    for f in "$base"/apatch*.img; do
-      [ -f "$f" ] && { printf '%s' "$f"; return; }
+    for pat in $ON_PATTERNS; do
+      for f in "$base"/$pat; do
+        [ -f "$f" ] && { printf '%s' "$f"; return; }
+      done
     done
   done
   [ -f "$ROOT/images/boot-on.img" ] && printf '%s' "$ROOT/images/boot-on.img"
+}
+
+have_on_image() {
+  for base in "$DIR" "$MDIR"; do
+    for pat in $ON_PATTERNS; do
+      for f in "$base"/$pat; do [ -f "$f" ] && return 0; done
+    done
+  done
+  return 1
 }
 
 magic_ok() {
@@ -72,7 +88,7 @@ M=$_U/rdes-pending
 [ -f "\$M" ] || exit 0
 F=$_U/rdes-on.img
 [ -f "\$F" ] || F=/data/cache/rdes-on.img
-[ -f "\$F" ] || F=\$(ls /data/media/0/Download/rdes/apatch*.img 2>/dev/null | head -1)
+[ -f "\$F" ] || for pat in apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img; do for f in /data/media/0/Download/rdes/\$pat; do [ -f "\$f" ] && F=\$f && break 2; done; done
 B=$_B
 [ -e "\$B" ] || B=/dev/block/by-name/boot
 if [ -f "\$F" ] && dd if="\$F" of="\$B" bs=4M 2>/dev/null; then
@@ -153,12 +169,7 @@ case "$ACT" in
     B=$(bootdev) || { rm -f "$MARK"; say "ERROR: Boot-Slot unbekannt."; exit 1; }
     [ -e "$B" ] || { rm -f "$MARK"; say "ERROR: $B fehlt."; exit 1; }
     ON=$(on_image)
-    FOUND=0
-    for base in "$DIR" "$MDIR"; do
-      for f in "$base"/apatch*.img; do [ -f "$f" ] && FOUND=1 && break; done
-      [ "$FOUND" = "1" ] && break
-    done
-    if [ "$FOUND" = "0" ] && [ -f "$ROOT/images/boot-on.img" ]; then
+    if ! have_on_image && [ -f "$ROOT/images/boot-on.img" ]; then
       cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
       [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
     fi
@@ -179,13 +190,13 @@ case "$ACT" in
     fi
     sync
     rm -f "$MARK"
-    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> apatch*.img wird per Startup-Hook automatisch zurueckgespielt."
+    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> gepatchtes Image wird per Startup-Hook automatisch zurueckgespielt."
     ;;
 
   enable)
     ON=$(on_image)
     if ! magic_ok "$ON"; then
-      say "ERROR: kein gueltiges apatch*.img (ANDROID! fehlt)."
+      say "ERROR: kein gueltiges gepatchtes Image (ANDROID! fehlt)."
       exit 1
     fi
     B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
@@ -209,12 +220,7 @@ case "$ACT" in
       [ -e "$MDIR/boot.img" ] || cp "$ROOT/images/boot-off.img" "$MDIR/boot.img" 2>/dev/null
     fi
     if [ -f "$ROOT/images/boot-on.img" ]; then
-      FOUND=0
-      for base in "$DIR" "$MDIR"; do
-        for f in "$base"/apatch*.img; do [ -f "$f" ] && FOUND=1 && break; done
-        [ "$FOUND" = "1" ] && break
-      done
-      if [ "$FOUND" = "0" ]; then
+      if ! have_on_image; then
         cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
         [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
       fi

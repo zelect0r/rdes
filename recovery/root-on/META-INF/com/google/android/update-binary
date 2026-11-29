@@ -4,22 +4,27 @@
 # update-binary ist bewusst ein Shell-Skript (SuperSU-Methode), damit keine
 # kompilierte Edify-Binary noetig ist. Die updater-script Datei ist nur Dummy.
 #
-# Flasht das erste apatch*.img aus /sdcard/Download/rdes auf den
+# Flasht das erste gepatchte Image aus /sdcard/Download/rdes auf den
 # aktiven Boot-Slot. USER-Images haben immer Vorrang.
+# Erkannte Namen: apatch*, magisk_patched*, magisk*, kernelsu*, ksu*,
+# rooted*, boot-patched*, boot_patched*, patched*. boot.img bleibt das Stock-Image.
 
 DIR=/sdcard/Download/rdes
 MDIR=/data/media/0/Download/rdes
+PATTERNS='apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img'
 ON=""
 
 for base in "$DIR" "$MDIR"; do
-  for f in "$base"/apatch*.img; do
-    [ -f "$f" ] && ON=$f && break 2
+  for pat in $PATTERNS; do
+    for f in "$base"/$pat; do
+      [ -f "$f" ] && ON=$f && break 3
+    done
   done
 done
 [ -n "$ON" ] || ON=/data/adb/rdes/images/boot-on.img
 
 if [ -z "$ON" ] || [ ! -f "$ON" ]; then
-  echo "root-on: kein apatch*.img gefunden" > /dev/console 2>/dev/null
+  echo "root-on: kein gepatchtes Image gefunden" > /dev/console 2>/dev/null
   exit 1
 fi
 

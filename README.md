@@ -13,7 +13,7 @@ assets.
 ## Features
 
 - `boot.img` is the **stock / root-off** image.
-- `apatch*.img` is the **patched / root-on** image.
+- `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
 - User-supplied images always take priority over the built-in defaults.
 - One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
 - OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
@@ -34,6 +34,11 @@ assets.
 - Two boot images in the download folder:
   - `boot.img` — stock image from your ROM build (root off)
   - `apatch*.img` — APatch-patched image (root on)
+  - Patched images do **not** need to be renamed: `apatch*.img`,
+    `magisk_patched*.img`, `magisk*.img`, `kernelsu*.img`, `ksu*.img`,
+    `rooted*.img`, `boot-patched*.img`, `boot_patched*.img` and `patched*.img`
+    are all detected, in that order. `boot.img` stays reserved for the stock
+    image.
   - If you do not already have copies:
   - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
       (for example with `payload-dumper-go` or another payload dumper).
@@ -50,7 +55,7 @@ assets.
 | File | Purpose |
 |---|---|
 | `boot.img` | Stock image, flashed by **Disable Root** |
-| `apatch*.img` | Patched image, first match is used for restore |
+| `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
 | `root-on.zip` | Manual-install fallback ZIP |
 
 When a disable is pending, the patched image and its restore script are staged
@@ -64,7 +69,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
-4. Place your `boot.img` and `apatch*.img` in `/sdcard/Download/rdes/`.
+4. Place your `boot.img` and patched image (for example `apatch*.img` or
+   `magisk_patched*.img`) in `/sdcard/Download/rdes/`.
 5. Tap **Prepare folder** once to stage `root-on.zip` and back up the current
    patched boot image.
 6. On FBE devices, run `tools/patch-orangefox.sh` once from a root shell to add
@@ -78,7 +84,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Prepare folder** | Stages `root-on.zip` and backs up the patched boot image |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
-| **Undo Disable Root** | Flashes `apatch*.img` and cancels a pending disable (only while root is on) |
+| **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |
 
 The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
 Status is emitted as one `KEY=value` line because WebUI bridges such as
@@ -110,23 +116,23 @@ reboot
 Boot OrangeFox (key combo or `adb reboot recovery`). The patched ramdisk calls
 `/data/unencrypted/rdes-restore.sh` from `system/bin/runatboot.sh` *before* the
 FBE decryption prompt, and again from `system/bin/postrecoveryboot.sh` after
-decryption as a fallback. The script flashes `apatch*.img` to the active boot
-slot, clears the pending marker and reboots into the patched system.
+decryption as a fallback. The script flashes the staged patched image to the
+active boot slot, clears the pending marker and reboots into the patched system.
 
 > While a disable is pending, booting OrangeFox for any reason restores root.
 > This is the intended trigger.
 
 ### Undo a pending disable
 
-While the running system is still rooted, **Undo Disable Root** flashes
-`apatch*.img` back and removes the marker, ORS and staged files. After that, a
+While the running system is still rooted, **Undo Disable Root** flashes the
+patched image back and removes the marker, ORS and staged files. After that, a
 reboot stays rooted and OrangeFox will not restore anything.
 
 ### Manual fallback
 
 If the hook is missing (for example right after an OrangeFox update), tap
 **Install → `/sdcard/Download/rdes/root-on.zip` → Reboot System** in OrangeFox.
-The ZIP flashes `apatch*.img` itself; no image selection is needed.
+The ZIP flashes the recognized patched image itself; no image selection is needed.
 
 ## Build from source
 
