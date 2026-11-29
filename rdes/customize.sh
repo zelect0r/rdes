@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # Wird vom APatch-Installer gesourct. Keine `exit`-Anweisung verwenden.
 
-for script in "$MODPATH/action.sh" "$MODPATH/service.sh" "$MODPATH/tools/webui.sh"; do
+for script in "$MODPATH/action.sh" "$MODPATH/tools/webui.sh"; do
     [ -f "$script" ] && chmod 0755 "$script"
 done
 
