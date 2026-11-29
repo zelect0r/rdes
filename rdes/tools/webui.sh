@@ -54,32 +54,41 @@ boot_is_patched() {
   grep -a -m1 -q 'KernelPatch' "$B" 2>/dev/null
 }
 
-# OrangeFox parses ORS lines with a 512-byte limit. Keep the ORS itself short
-# and put the restore logic in a script next to it. The boot block is baked in
-# from Android because ro.boot.slot_suffix is not set in recovery.
+# FBE devices skip the ORS before the PIN prompt. The real restore therefore
+# lives in /data/unencrypted and is called by a small hook in OrangeFox's
+# ramdisk (runatboot.sh before decryption, postrecoveryboot.sh after it).
+# The boot block is baked in from Android because recovery has no slot prop.
 write_ors() {
   _ON=$1
   _B=$2
   _ORS=/cache/recovery/openrecoveryscript
-  _RESTORE=/cache/recovery/rdes-restore.sh
-  # /data/cache is device-encrypted and stays reachable before the user PIN.
-  cp "$_ON" /data/cache/rdes-on.img 2>/dev/null || :
-  cat > "$_RESTORE" <<EOF
+  _U=/data/unencrypted
+  mkdir -p "$_U" 2>/dev/null
+  cp "$_ON" "$_U/rdes-on.img" 2>/dev/null || cp "$_ON" /data/cache/rdes-on.img 2>/dev/null || :
+  cat > "$_U/rdes-restore.sh" <<EOF
 #!/sbin/sh
-F=/data/cache/rdes-on.img
-[ -f "\$F" ] || F=\$(ls /sdcard/Download/rdes/apatch*.img /data/media/0/Download/rdes/apatch*.img 2>/dev/null | head -1)
-[ -f "\$F" ] || F=/data/adb/rdes/images/boot-on.img
+# rdes: OrangeFox startup hook. Restores root before the FBE prompt.
+M=$_U/rdes-pending
+[ -f "\$M" ] || exit 0
+F=$_U/rdes-on.img
+[ -f "\$F" ] || F=/data/cache/rdes-on.img
+[ -f "\$F" ] || F=\$(ls /data/media/0/Download/rdes/apatch*.img 2>/dev/null | head -1)
 B=$_B
 [ -e "\$B" ] || B=/dev/block/by-name/boot
-if dd if="\$F" of="\$B" bs=4M 2>/dev/null; then
+if [ -f "\$F" ] && dd if="\$F" of="\$B" bs=4M 2>/dev/null; then
   sync
-  echo "rdes: restored \$F -> \$B" > /cache/recovery/rdes-restore.log
+  echo "rdes: restored \$F -> \$B" > $_U/rdes-restore.log
 else
-  echo "rdes: restore FAILED (\$F -> \$B)" > /cache/recovery/rdes-restore.log
+  echo "rdes: FAILED (\$F -> \$B)" > $_U/rdes-restore.log
 fi
+rm -f "\$M" "$_ORS" /cache/recovery/rdes-restore.sh /data/cache/rdes-on.img 2>/dev/null
+sleep 1
+/system/bin/reboot system
 EOF
-  chmod 0755 "$_RESTORE" 2>/dev/null
-  printf 'cmd sh %s\nreboot\n' "$_RESTORE" > "$_ORS" 2>/dev/null || return 1
+  chmod 0755 "$_U/rdes-restore.sh" 2>/dev/null || return 1
+  : > "$_U/rdes-pending" 2>/dev/null || return 1
+  # ORS fallback for unencrypted devices; the line stays well below 512 bytes.
+  printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || return 1
   chmod 0644 "$_ORS" 2>/dev/null
 }
 
@@ -98,9 +107,11 @@ case "$ACT" in
     [ -f "$ROOT/images/boot-off.img" ] && DOFF=yes || DOFF=no
     ENC=$(getprop ro.crypto.state 2>/dev/null)
     [ "$ENC" = encrypted ] && ENC=yes || ENC=no
+    [ -f /data/unencrypted/rdes-pending ] && PEND=yes || PEND=no
+    [ -x /data/unencrypted/rdes-restore.sh ] && HOOK=yes || HOOK=no
     # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
     # therefore the whole status must fit into a single line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
     ;;
 
   prepare)
@@ -168,7 +179,7 @@ case "$ACT" in
     fi
     sync
     rm -f "$MARK"
-    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> apatch*.img wird automatisch geflasht."
+    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> apatch*.img wird per Startup-Hook automatisch zurueckgespielt."
     ;;
 
   enable)
@@ -185,8 +196,10 @@ case "$ACT" in
     fi
     sync
     rm -f /cache/recovery/openrecoveryscript /cache/recovery/rdes-restore.sh \
-          /cache/recovery/rdes-restore.log /data/cache/rdes-on.img 2>/dev/null
-    say "OK: Root-Image geflasht. Nach Reboot ist Root an."
+          /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
+          /data/unencrypted/rdes-pending /data/unencrypted/rdes-on.img \
+          /data/unencrypted/rdes-restore.log 2>/dev/null
+    say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an."
     ;;
 
   restore)

@@ -1,10 +1,10 @@
 # Root Disable Enable Switch
 
-Root off for daily use, root back on by booting OrangeFox. On unencrypted
-devices the restore is fully automatic; on FBE/PIN-protected devices it takes
-one tap in OrangeFox (`root-on.zip`). No manual "Flash image to boot" step is
-needed. Everything ships in one module ZIP: the `rdes` module, an English WebUI,
-and the restore assets.
+Root off for daily use, root back on by booting OrangeFox. A small one-time
+hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
+protected devices; the ORS and `root-on.zip` remain as fallbacks. Everything
+ships in one module ZIP: the `rdes` module, an English WebUI and the restore
+assets.
 
 - **Module id:** `rdes`
 - **Module name:** `Root Disable Enable Switch`
@@ -15,17 +15,20 @@ and the restore assets.
 - `boot.img` is the **stock / root-off** image.
 - `apatch*.img` is the **patched / root-on** image.
 - User-supplied images always take priority over the built-in defaults.
-- One-tap **Disable Root** / **Enable Root** in the WebUI.
-- OrangeFox restores root via `openrecoveryscript` (ORS) on unencrypted devices;
-  on FBE/PIN devices one tap installs `root-on.zip` after unlocking recovery.
-- WebUI status reports slot, boot state, image paths, magic checks, ZIP, ORS and
-  encryption state, and its layout adapts to narrow WebView widths.
+- One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
+- OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
+  `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
+- WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
+  encryption, hook and pending state. The layout adapts to narrow and 1080p
+  WebView widths, with a large confirmation button.
 
 ## Requirements
 
 - A rooted device with an A/B boot layout (active slot detected automatically).
 - APatch, KernelSU, Magisk or MMRL with a root WebUI bridge.
-- OrangeFox recovery with OpenRecoveryScript support. For the OnePlus 8T use
+- OrangeFox recovery. For automatic restore on an encrypted device, apply the
+  one-time ramdisk hook with [`tools/patch-orangefox.sh`](tools/patch-orangefox.sh)
+  (reapply after every OrangeFox update). For the OnePlus 8T use
   [OrangeFox R11.3 V33](https://github.com/Wishmasterflo/device_oneplus_opkona/releases/tag/R11.3_V33)
   (`OrangeFox-R11.3-OPKONA-V33.img`).
 - Two boot images in the download folder:
@@ -42,6 +45,8 @@ and the restore assets.
 | `apatch*.img` | Patched image, first match is used for restore |
 | `root-on.zip` | Manual-install fallback ZIP |
 
+When a disable is pending, the patched image and its restore script are staged
+in `/data/unencrypted/rdes-on.img` and `/data/unencrypted/rdes-restore.sh`.
 Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 `boot-on.img`. **Copy defaults to folder** never overwrites your own files.
 
@@ -54,16 +59,18 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 4. Place your `boot.img` and `apatch*.img` in `/sdcard/Download/rdes/`.
 5. Tap **Prepare folder** once to stage `root-on.zip` and back up the current
    patched boot image.
+6. On FBE devices, run `tools/patch-orangefox.sh` once from a root shell to add
+   the restore hook to both recovery slots.
 
 ## WebUI
 
 | Button | Action |
 |---|---|
-| **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS and encryption state |
+| **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
 | **Prepare folder** | Stages `root-on.zip` and backs up the patched boot image |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
-| **Disable Root** | Tap twice, then confirm: writes the ORS and flashes `boot.img` |
-| **Enable Root** | Flashes `apatch*.img` directly and removes the ORS (only while root is on) |
+| **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
+| **Undo Disable Root** | Flashes `apatch*.img` and cancels a pending disable (only while root is on) |
 
 The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
 Status is emitted as one `KEY=value` line because WebUI bridges such as
@@ -75,39 +82,43 @@ Status is emitted as one `KEY=value` line because WebUI bridges such as
 
 ### Disable root
 
-**Disable Root** checks the `ANDROID!` magic, detects the active slot, writes the
-ORS, then flashes `boot.img` to `boot_<slot>`. After the reboot, APatch/Magisk
-signals are gone.
+**Disable Root** checks the `ANDROID!` magic, detects the active slot, copies the
+patched image plus a restore script to `/data/unencrypted/`, writes a short ORS
+for unencrypted devices and flashes `boot.img` to `boot_<slot>`. After the
+reboot, APatch/Magisk signals are gone.
 
 <details>
-<summary>ORS written by Disable Root</summary>
+<summary>ORS written by Disable Root (fallback for unencrypted devices)</summary>
 
 ```sh
-cmd sh /cache/recovery/rdes-restore.sh
+cmd sh /data/unencrypted/rdes-restore.sh
 reboot
 ```
 
 </details>
 
-OrangeFox limits an ORS line to 512 bytes, so the logic lives in
-`/cache/recovery/rdes-restore.sh` with the boot block baked in from Android
-(`ro.boot.slot_suffix` is not available in recovery). The restore writes
-`/cache/recovery/rdes-restore.log` so a failure can be diagnosed. `root-on.zip`
-is still shipped as the one-tap fallback.
+### Re-enable root automatically
 
-### Re-enable root
+Boot OrangeFox (key combo or `adb reboot recovery`). The patched ramdisk calls
+`/data/unencrypted/rdes-restore.sh` from `system/bin/runatboot.sh` *before* the
+FBE decryption prompt, and again from `system/bin/postrecoveryboot.sh` after
+decryption as a fallback. The script flashes `apatch*.img` to the active boot
+slot, clears the pending marker and reboots into the patched system.
 
-Boot OrangeFox (key combo or `adb reboot recovery`).
+> While a disable is pending, booting OrangeFox for any reason restores root.
+> This is the intended trigger.
 
-- **Unencrypted device:** OrangeFox runs the ORS automatically, flashes
-  `apatch*.img` back to the active boot slot and reboots into the patched system.
-- **Encrypted device (FBE + PIN):** OrangeFox checks the ORS *before* it asks for
-  the PIN, so the automatic restore is skipped. Unlock once in recovery, then tap
-  **Install → `/sdcard/Download/rdes/root-on.zip` → Reboot System**. The ZIP
-  flashes `apatch*.img` itself; no image selection is needed.
+### Undo a pending disable
 
-> The ORS is consumed on **every** recovery start. On unencrypted devices,
-> booting OrangeFox for any other reason while root is off will bring root back.
+While the running system is still rooted, **Undo Disable Root** flashes
+`apatch*.img` back and removes the marker, ORS and staged files. After that, a
+reboot stays rooted and OrangeFox will not restore anything.
+
+### Manual fallback
+
+If the hook is missing (for example right after an OrangeFox update), tap
+**Install → `/sdcard/Download/rdes/root-on.zip` → Reboot System** in OrangeFox.
+The ZIP flashes `apatch*.img` itself; no image selection is needed.
 
 ## Build from source
 
@@ -122,7 +133,7 @@ This produces:
   - `tools/webui.sh`
   - `webroot/index.html`
   - `README.md`
-  - `assets/root-on.zip` (the auto-restore ZIP, as in previous builds)
+  - `assets/root-on.zip` (the fallback ZIP, as in previous builds)
 - `root-on.zip` — standalone OrangeFox recovery ZIP
 
 `Prepare folder` copies `assets/root-on.zip` to `/sdcard/Download/rdes/root-on.zip`.
@@ -132,9 +143,11 @@ This produces:
 - The `ANDROID!` magic is checked before every flash.
 - The slot comes from `ro.boot.slot_suffix` or `androidboot.slot_suffix` in `/proc/cmdline`
   and is baked into the recovery restore script.
-- `/cache` is a symlink to `/data/cache` on many A/B devices. OrangeFox only runs
-  the ORS before decryption when the device is not encrypted; the WebUI shows
-  `Encrypted: yes` so this case is visible.
+- `/cache` is a symlink to `/data/cache` on many A/B devices. OrangeFox checks
+  the ORS before decryption, so FBE devices need the ramdisk hook. The WebUI
+  shows `Encrypted: yes`, `Restore hook` and `Pending undo` for diagnosis.
+- The ramdisk hook is device-specific and must be reapplied after updating
+  OrangeFox. Original recovery images are backed up by the patch script.
 - Flashing the wrong image can make the system unbootable. In an emergency,
   manually flash the other image to `boot` in OrangeFox.
 - The ROM SELinux rule `shell → su` comes from the ROM, not from APatch. It stays

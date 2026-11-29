@@ -35,17 +35,29 @@
          align-items:center;justify-content:center;padding:14px;z-index:10}
   .modal.show{display:flex}
   .card{background:#1e2126;border:1px solid #3c4043;border-radius:10px;
-        padding:16px;max-width:min(94vw,400px);width:100%}
-  .card h3{font-size:15px;margin:0 0 8px;overflow-wrap:anywhere}
+        padding:18px;max-width:min(94vw,440px);width:100%}
+  .card h3{font-size:17px;margin:0 0 8px;overflow-wrap:anywhere}
   .card p{margin:0;color:#bdc1c6;overflow-wrap:anywhere;word-break:break-word}
-  .card .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:stretch;margin-top:14px}
-  .card .row button{flex:1 1 110px;min-width:0;padding:11px 8px}
-  #confirmOk{background:#3b82f6;flex:2 1 160px}
+  .card .row{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+  .card .row button{width:100%;min-width:0;padding:14px 12px;font-size:16px}
+  #confirmOk{background:#3b82f6;min-height:54px;font-weight:600;font-size:17px}
+  @media (min-width:600px){
+    body{max-width:820px;margin:0 auto;padding:20px;font-size:16px;line-height:1.55}
+    h1{font-size:22px}
+    h2{font-size:17px}
+    button{font-size:16px;padding:12px 18px}
+    #status{font-size:14px;padding:12px}
+    .card{max-width:640px;padding:24px}
+    .card h3{font-size:20px}
+    .card p{font-size:16px}
+    .card .row button{padding:16px;font-size:17px}
+    #confirmOk{min-height:58px}
+  }
   @media (max-width:420px){
     body{padding:10px}
     #status{font-size:11px}
     .card{padding:12px;max-width:96vw}
-    .card .row button{flex:1 1 100%}
+    .card .row button{font-size:15px}
   }
 </style>
 </head>
@@ -68,7 +80,7 @@
 <h2>Actions</h2>
 <div class="row">
   <button id="btnDisable">Disable Root</button>
-  <button id="btnEnable">Enable Root</button>
+  <button id="btnEnable">Undo Disable Root</button>
 </div>
 <div id="msg"></div>
 
@@ -78,23 +90,24 @@
   <p> <code>boot.img</code> = stock image from your ROM build (root off)<br>
      <code>apatch.img</code> (or <code>apatch*.img</code>) = patched image (root on)</p>
   <p>2. Tap <b>Prepare folder</b>. This places <code>root-on.zip</code> there and backs up the currently patched boot image as a default.</p>
-  <p>3. Tap <b>Disable Root</b>, then confirm. The stock image is flashed to the active slot and an OrangeFox ORS is written.</p>
+  <p>3. Tap <b>Disable Root</b>, then confirm. The stock image is flashed to the active slot; the patched image and a small restore script are placed in <code>/data/unencrypted/</code>.</p>
   <p>4. Reboot → no root. Apps no longer see the APatch/Magisk signals.</p>
-  <p class="err">Note: the ORS is consumed on <em>every</em> recovery start. If you boot OrangeFox for another reason, root comes back automatically.</p>
+  <p class="err">Booting OrangeFox while a disable is pending restores root automatically and reboots — even with FBE + PIN (the hook runs before the decryption prompt).</p>
 </details>
 
 <details>
-  <summary>Instructions — enable root</summary>
-  <p><b>While root is still active:</b> tap <b>Enable Root</b>. It flashes <code>apatch*.img</code> directly and removes the ORS.</p>
-  <p><b>When root is already off:</b> boot OrangeFox (key combo or <code>adb reboot recovery</code>). On an unencrypted device OrangeFox runs the ORS automatically, flashes <code>apatch*.img</code> back and boots into the patched system.</p>
-  <p class="err"><b>Encrypted device (FBE + PIN):</b> OrangeFox checks the ORS <em>before</em> asking for the PIN, so the automatic restore is skipped. Unlock the device once in recovery, then tap <b>Install</b> → <code>/sdcard/Download/rdes/root-on.zip</code> → <b>Reboot System</b>. One tap, no image selection needed.</p>
-  <p>If the image is not found: <code>root-on.zip</code> and <code>apatch*.img</code> must be in the same folder. As a fallback, manually flash <code>apatch.img</code> to <code>boot</code> in OrangeFox.</p>
+  <summary>Instructions — undo / restore root</summary>
+  <p><b>While root is still active (disable pending):</b> tap <b>Undo Disable Root</b>. It flashes <code>apatch*.img</code> directly, removes the pending restore and cancels the OrangeFox hook.</p>
+  <p><b>When root is already off:</b> boot OrangeFox (key combo or <code>adb reboot recovery</code>). The startup hook flashes <code>apatch*.img</code> back and reboots into the patched system.</p>
+  <p><b>Encrypted device (FBE + PIN):</b> OrangeFox skips the ORS before decryption, but the ramdisk hook reads the image from <code>/data/unencrypted/</code> before the PIN prompt. No manual zip install is needed.</p>
+  <p>If the hook is not installed yet, <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> remains the one-tap fallback: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>
 </details>
 
 <details>
   <summary>Safety & notes</summary>
   <p>The <code>ANDROID!</code> magic is checked before every flash. The slot comes from <code>ro.boot.slot_suffix</code> or <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p>
   <p><code>Copy defaults to folder</code> never overwrites existing files.</p>
+  <p>The FBE restore needs a one-time hook in the OrangeFox ramdisk. Reapply it after updating OrangeFox; <code>root-on.zip</code> still works as a manual fallback.</p>
   <p>The ROM SELinux rule <code>shell → su</code> comes from the ROM, not from APatch. It stays visible even when root is off; this switch only removes the APatch/Magisk signals.</p>
   <p class="err">Flashing the wrong image to the boot partition can make the system unbootable. OrangeFox can always flash the other image to <code>boot</code>.</p>
 </details>
@@ -229,7 +242,9 @@ async function refresh(silent) {
       'On image:      ' + (s.ON_IMG || '?') + '  [' + (s.ON_OK === 'yes' ? 'OK' : 'MISSING') + ']\n' +
       'root-on.zip:   ' + (s.ZIP === 'yes' ? 'present' : 'missing') + '\n' +
       'Recovery ORS:  ' + (s.ORS === 'yes' ? 'set' : 'none') + '\n' +
-      'Encrypted:     ' + (s.ENCRYPTED === 'yes' ? 'yes (unlock recovery once)' : 'no') + '\n' +
+      'Encrypted:     ' + (s.ENCRYPTED === 'yes' ? 'yes (FBE)' : 'no') + '\n' +
+      'Restore hook:  ' + (s.HOOK === 'yes' ? 'installed' : 'not prepared') + '\n' +
+      'Pending undo:  ' + (s.PENDING === 'yes' ? 'yes (OrangeFox will restore)' : 'no') + '\n' +
       'Defaults:      on=' + (s.DEFAULT_ON || '?') + ' off=' + (s.DEFAULT_OFF || '?');
     if (!silent) say('Status refreshed.', 'ok');
     return s;
@@ -285,10 +300,10 @@ document.getElementById('btnEnable').onclick = async () => {
     say('No valid apatch*.img found. Put apatch.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".', 'err');
     return;
   }
-  if (!await ask('Enable root',
-      'Enable root now? apatch*.img will be flashed to boot' + (s ? s.SLOT : '') + '.',
-      'Enable')) return;
-  await run('enable', 'Root enabled.');
+  if (!await ask('Undo disable root',
+      'Cancel the pending disable? apatch*.img will be flashed to boot' + (s ? s.SLOT : '') + '.',
+      'Undo')) return;
+  await run('enable', 'Pending disable undone.');
 };
 
 refresh(true);
