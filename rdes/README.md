@@ -21,7 +21,9 @@ the `rdes` module, an English WebUI, and the auto-restore assets.
 
 - A rooted device with an A/B boot layout (active slot detected automatically).
 - APatch, KernelSU, Magisk or MMRL with a root WebUI bridge.
-- OrangeFox recovery with OpenRecoveryScript support.
+- OrangeFox recovery with OpenRecoveryScript support. For the OnePlus 8T use
+  [OrangeFox R11.3 V33](https://github.com/Wishmasterflo/device_oneplus_opkona/releases/tag/R11.3_V33)
+  (`OrangeFox-R11.3-OPKONA-V33.img`).
 - Two boot images in the download folder:
   - `boot.img` — stock image from your ROM build (root off)
   - `apatch*.img` — APatch-patched image (root on)
@@ -121,6 +123,14 @@ This produces:
 - The ROM SELinux rule `shell → su` comes from the ROM, not from APatch. It stays
   visible even with root off; this switch only removes the APatch/Magisk signals.
 
+## Support
+
+If this project helped you, you can support it on [Ko-fi](https://ko-fi.com/zelect0r).
+
 ## License
 
 Use at your own risk. Adapt and redistribute freely with attribution.
+
+---
+
+Copyright © 2026 zelect0r.
