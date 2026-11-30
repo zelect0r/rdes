@@ -191,6 +191,7 @@ the last output line.
 <p align="center">
   <img src="Screenshot_20261130-083305_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
   <img src="Screenshot_20261130-083307_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
+  <img src="photo_2026-11-30_09-00-20.jpg" alt="rdes WebUI - screenshot 3" width="240">
 </p>
 
 ### Disable root
