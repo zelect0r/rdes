@@ -1,6 +1,6 @@
 id=rdes
 name=Root Disable Enable Switch
-version=v1.6.2
-versionCode=110
+version=v1.7.0
+versionCode=111
 author=zelect0r
 description=Enable/disable root via WebUI; OrangeFox auto-restores apatch*.img without manual flashing.

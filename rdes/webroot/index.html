@@ -24,6 +24,17 @@
   #btnEnable{background:#2e7d32}
   #btnEnable:hover{background:#388e3c}
   button:disabled{opacity:.5;cursor:default}
+  .payload-tools select,.payload-tools input{background:#2a2d31;color:#e8eaed;
+           border:1px solid #5f6368;border-radius:6px;padding:9px 10px;
+           font-size:14px;max-width:100%;min-width:0}
+  .payload-tools select{flex:1 1 260px}
+  .payload-tools input{flex:1 1 180px}
+  .payload-checks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
+  .payload-checks label{display:inline-flex;align-items:center;gap:5px;
+           font-size:14px;white-space:nowrap}
+  .payload-checks input{flex:0 0 auto;min-width:0}
+  body[data-theme="light"] .payload-tools select,
+  body[data-theme="light"] .payload-tools input{background:#fff;color:#202124;border-color:#bdc1c6}
   .langbar{position:relative;flex:0 0 auto;margin-left:auto;
            display:flex;flex-direction:column;align-items:flex-end;gap:6px}
   .langwrap,.themewrap{position:relative}
@@ -232,7 +243,7 @@
 </div>
 
 <div id="status">Loading status…</div>
-<details open>
+<details>
   <summary data-i18n="raw">Raw helper output</summary>
   <pre id="raw" style="font-size:11px;white-space:pre-wrap;margin:6px 0 0">—</pre>
 </details>
@@ -244,22 +255,105 @@
 </details>
 
 <h2 data-i18n="actions">Actions</h2>
-<div class="row">
-  <button class="sec" id="btnKeybox" data-i18n="keybox">Keybox → crDroid</button>
-  <button class="sec" id="btnPlayReset" data-i18n="playReset">Reset Play Store</button>
-</div>
-<div class="row">
-  <button class="sec" id="btnDumpOn" data-i18n="dumpOn">Update root-on image</button>
-  <button class="sec" id="btnExport" data-i18n="exportState">Export state report</button>
-</div>
-<div class="row">
-  <button id="btnDisable" data-i18n="disable">Disable Root</button>
-  <button id="btnEnable" data-i18n="enable">Undo Disable Root</button>
-  <button class="sec" id="btnReboot" data-i18n="reboot">Reboot</button>
-</div>
+<details class="payload-tools">
+  <summary data-i18n="integrityTitle">Integrity — keybox and Play Store</summary>
+  <div class="row">
+    <button class="sec" id="btnKeybox" data-i18n="keybox">Keybox → crDroid</button>
+    <button class="sec" id="btnPlayReset" data-i18n="playReset">Reset Play Store</button>
+  </div>
+</details>
+<details class="payload-tools">
+  <summary data-i18n="rootActionsTitle">Disable/Enable Root</summary>
+  <div class="row">
+    <button id="btnDisable" data-i18n="disable">Disable Root</button>
+    <button id="btnEnable" data-i18n="enable">Undo Disable Root</button>
+    <button class="sec" id="btnReboot" data-i18n="reboot">Reboot</button>
+  </div>
+  <div class="row">
+    <button class="sec" id="btnDumpOn" data-i18n="dumpOn">Update root-on image</button>
+    <button class="sec" id="btnExport" data-i18n="exportState">Export state report</button>
+  </div>
+</details>
+
+<details class="payload-tools">
+  <summary data-i18n="otaTitle">crDroid OTA — download ZIP (up to 16 ranges, verified)</summary>
+  <div class="row">
+    <span data-i18n="otaDeviceLabel">Device</span>
+    <select id="otaDevice" aria-label="Device"></select>
+    <button class="sec" id="btnOtaDevices" type="button" data-i18n="otaDevicesBtn">Load devices</button>
+  </div>
+  <div class="row">
+    <span data-i18n="otaAndroidVersion">Android version</span>
+    <select id="otaBranch" aria-label="Android version"></select>
+    <button class="sec" id="btnOtaFetch" type="button" data-i18n="otaFetch">Fetch OTA list</button>
+    <select id="otaEntry" aria-label="OTA build"></select>
+  </div>
+  <div class="row">
+    <span data-i18n="otaThreads">Threads (1–16)</span>
+    <input id="otaThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
+    <button class="sec" id="btnOtaDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
+    <button class="sec" id="btnOtaCancel" type="button" data-i18n="otaCancel">Cancel</button>
+  </div>
+  <div class="row">
+    <span data-i18n="otaTarget">Target folder</span>
+    <input id="otaTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
+  </div>
+  <div id="otaProgress" data-i18n="otaIdle">No OTA list loaded.</div>
+  <div data-i18n="otaHint"></div>
+</details>
+
+<details class="payload-tools">
+  <summary data-i18n="losTitle">LineageOS OTA — download ZIP (up to 16 ranges, verified)</summary>
+  <div class="row">
+    <span data-i18n="otaDeviceLabel">Device</span>
+    <select id="losDevice" aria-label="Device"></select>
+    <button class="sec" id="btnLosDevices" type="button" data-i18n="otaDevicesBtn">Load devices</button>
+  </div>
+  <div class="row">
+    <span data-i18n="otaAndroidVersion">Android version</span>
+    <select id="losBranch" aria-label="Android version"></select>
+    <button class="sec" id="btnLosFetch" type="button" data-i18n="otaFetch">Fetch OTA list</button>
+    <select id="losEntry" aria-label="LineageOS build"></select>
+  </div>
+  <div class="row">
+    <span data-i18n="otaThreads">Threads (1–16)</span>
+    <input id="losThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
+    <button class="sec" id="btnLosDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
+    <button class="sec" id="btnLosCancel" type="button" data-i18n="otaCancel">Cancel</button>
+  </div>
+  <div class="row">
+    <span data-i18n="otaTarget">Target folder</span>
+    <input id="losTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
+  </div>
+  <div id="losProgress" data-i18n="otaIdle">No OTA list loaded.</div>
+  <div data-i18n="losHint"></div>
+</details>
+
+<details class="payload-tools">
+  <summary data-i18n="payloadTitle">Payload tools — extract images (read-only)</summary>
+  <div class="row">
+    <select id="payloadSource" aria-label="Source"></select>
+    <button class="sec" id="btnPayloadScan" type="button" data-i18n="payloadScan">Scan downloads</button>
+  </div>
+  <div class="row">
+    <button class="sec" id="btnPayloadList" type="button" data-i18n="payloadListBtn">List images</button>
+    <button class="sec" id="btnPayloadAll" type="button" data-i18n="payloadSelectAll">Select all</button>
+    <button class="sec" id="btnPayloadNone" type="button" data-i18n="payloadClear">Clear selection</button>
+    <button class="sec" id="btnPayloadDump" type="button" data-i18n="payloadDumpBtn">Extract images</button>
+  </div>
+  <div id="payloadChecks" class="payload-checks"></div>
+  <div class="row">
+    <span data-i18n="payloadTarget">Target folder</span>
+    <input id="payloadTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
+  </div>
+  <div id="payloadParts" data-i18n="payloadIdle">No image list loaded.</div>
+  <div id="payloadTargetNote" data-i18n="payloadDestHint"></div>
+  <div data-i18n="payloadHint"></div>
+</details>
+
 <div id="msg"></div>
 
-<details open>
+<details>
   <summary data-i18n="instrDisable">Instructions — disable root</summary>
   <div data-i18n="helpDisable">
     <p>1. Put your own files in <code>/sdcard/Download/rdes/</code>:</p>
@@ -387,6 +481,56 @@ en:{
  dPifCfg:`PIF config:`,
  dCrdroid:`crDroid detected:`,
  dHint:`The check is read-only. Nothing is flashed or changed.`,
+payloadTitle:`Payload tools — extract images (read-only)`,
+payloadScan:`Scan downloads`,
+payloadListBtn:`List images`,
+payloadDumpBtn:`Extract images`,
+payloadIdle:`No image list loaded.`,
+payloadHint:`<p>Select a crDroid/OTA ZIP or a <code>payload.bin</code> from Downloads, then list or extract partitions. Images are written to <code>/sdcard/Download/rdes/</code> and verified against the manifest SHA-256. Nothing is flashed and the device is not rebooted.</p>`,
+payloadFound:`%s source(s) found.`,
+payloadNoSrc:`No ZIP or payload.bin found in Downloads.`,
+payloadParts:`Available images: %s`,
+payloadListed:`%s image(s) listed.`,
+payloadConfirm:`Extract the selected images from the payload into %s? Existing files with the same names will be overwritten. No partition will be flashed.`,
+payloadBad:`Hash check failed for %s image(s).`,
+payloadDone:`Written: %s`,
+msgPayloadDump:`Extracted %s image(s) — hash check passed.`,
+otaTitle:`crDroid OTA — download ZIP (up to 16 ranges, verified)`,
+otaIdle:`No OTA list loaded.`,
+otaHint:`<p>Fetches the official crDroid OTA JSON for this device. The ZIP is downloaded with up to 16 ranges into <code>/sdcard/Download/rdes/</code> and verified against the SHA-256 from the JSON. Nothing is flashed and the device is not rebooted.</p>`,
+otaFetch:`Fetch OTA list`,
+otaThreads:`Threads (1–16)`,
+otaDownload:`Download ZIP`,
+otaCancel:`Cancel`,
+otaFound:`%s OTA build(s) found.`,
+otaNoEntries:`No downloadable OTA build found.`,
+otaFetchFail:`Could not read the OTA JSON.`,
+otaConfirm:`Download the selected OTA ZIP with the chosen number of threads? The file is written to %s and checked against the SHA-256 from the official JSON. No partition will be flashed.`,
+otaStarted:`Download started: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Download complete and verified: %s`,
+otaFailed:`OTA download failed: %s`,
+otaCancelled:`OTA download cancelled.`,
+otaBadThreads:`Enter a thread count between 1 and %s.`,
+otaErr:`OTA error: %s`,
+otaDeviceLabel:`Device`,
+otaDevicesBtn:`Load devices`,
+otaDevicesFound:`%s crDroid device(s) available.`,
+otaNoDevices:`No crDroid device list available.`,
+otaTarget:`Target folder`,
+otaBadTarget:`Choose a folder under /sdcard/Download/.`,
+payloadTarget:`Target folder`,
+payloadNoSel:`Select at least one image first.`,
+payloadSelectAll:`Select all`,
+payloadClear:`Clear selection`,
+payloadDestHint:`Allowed under /sdcard/Download/. Images are written there and verified against the payload manifest.`,
+otaAndroidVersion:`Android version`,
+otaAllVersions:`All versions`,
+otaFetching:`Fetching OTA list…`,
+losTitle:`LineageOS OTA — download ZIP (up to 16 ranges, verified)`,
+losHint:`Official LineageOS builds. Download only, no flash and no reboot.`,
+integrityTitle:`Integrity — keybox and Play Store`,
+rootActionsTitle:`Disable/Enable Root`,
 },
 de:{
  sub:`Root aus für den Alltag — OrangeFox stellt es automatisch wieder her.`,
@@ -455,6 +599,56 @@ de:{
  dPifCfg:`PIF-Konfiguration:`,
  dCrdroid:`crDroid erkannt:`,
  dHint:`Die Prüfung ist rein lesend. Es wird nichts geflasht oder geändert.`,
+payloadTitle:`Payload-Werkzeuge — Images extrahieren (lesend)`,
+payloadScan:`Downloads scannen`,
+payloadListBtn:`Images auflisten`,
+payloadDumpBtn:`Images extrahieren`,
+payloadIdle:`Noch keine Image-Liste geladen.`,
+payloadHint:`<p>Eine crDroid-/OTA-ZIP oder eine <code>payload.bin</code> aus Downloads auswählen, dann Partitionen auflisten oder extrahieren. Die Images landen in <code>/sdcard/Download/rdes/</code> und werden gegen den SHA-256 aus dem Manifest geprüft. Es wird nichts geflasht und kein Neustart ausgelöst.</p>`,
+payloadFound:`%s Quelle(n) gefunden.`,
+payloadNoSrc:`Keine ZIP oder payload.bin in Downloads gefunden.`,
+payloadParts:`Verfügbare Images: %s`,
+payloadListed:`%s Image(s) aufgelistet.`,
+payloadConfirm:`Ausgewählte Images aus dem Payload nach %s extrahieren? Vorhandene Dateien mit gleichen Namen werden überschrieben. Es wird keine Partition geflasht.`,
+payloadBad:`Hash-Prüfung bei %s Image(s) fehlgeschlagen.`,
+payloadDone:`Geschrieben: %s`,
+msgPayloadDump:`%s Image(s) extrahiert — Hash-Prüfung bestanden.`,
+otaTitle:`crDroid OTA — ZIP herunterladen (bis zu 16 Bereiche, geprüft)`,
+otaIdle:`Keine OTA-Liste geladen.`,
+otaHint:`<p>Holt das offizielle crDroid-OTA-JSON für dieses Gerät. Das ZIP wird mit bis zu 16 Bereichen nach <code>/sdcard/Download/rdes/</code> geladen und gegen den SHA-256 aus dem JSON geprüft. Es wird nichts geflasht und kein Neustart ausgelöst.</p>`,
+otaFetch:`OTA-Liste holen`,
+otaThreads:`Threads (1–16)`,
+otaDownload:`ZIP herunterladen`,
+otaCancel:`Abbrechen`,
+otaFound:`%s OTA-Build(s) gefunden.`,
+otaNoEntries:`Kein herunterladbarer OTA-Build gefunden.`,
+otaFetchFail:`OTA-JSON konnte nicht gelesen werden.`,
+otaConfirm:`Ausgewähltes OTA-ZIP mit der gewählten Thread-Anzahl herunterladen? Die Datei wird nach %s geschrieben und gegen den SHA-256 aus dem offiziellen JSON geprüft. Es wird keine Partition geflasht.`,
+otaStarted:`Download gestartet: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Download abgeschlossen und geprüft: %s`,
+otaFailed:`OTA-Download fehlgeschlagen: %s`,
+otaCancelled:`OTA-Download abgebrochen.`,
+otaBadThreads:`Thread-Anzahl zwischen 1 und %s eingeben.`,
+otaErr:`OTA-Fehler: %s`,
+otaDeviceLabel:`Gerät`,
+otaDevicesBtn:`Geräte laden`,
+otaDevicesFound:`%s crDroid-Gerät(e) verfügbar.`,
+otaNoDevices:`Keine crDroid-Geräteliste verfügbar.`,
+otaTarget:`Zielordner`,
+otaBadTarget:`Bitte einen Ordner unter /sdcard/Download/ wählen.`,
+payloadTarget:`Zielordner`,
+payloadNoSel:`Zuerst mindestens ein Image auswählen.`,
+payloadSelectAll:`Alle auswählen`,
+payloadClear:`Auswahl leeren`,
+payloadDestHint:`Erlaubt unter /sdcard/Download/. Die Images werden dorthin geschrieben und gegen das Payload-Manifest geprüft.`,
+otaAndroidVersion:`Android-Version`,
+otaAllVersions:`Alle Versionen`,
+otaFetching:`OTA-Liste wird geladen…`,
+losTitle:`LineageOS OTA — ZIP herunterladen (bis zu 16 Bereiche, verifiziert)`,
+losHint:`Offizielle LineageOS-Builds. Nur Download, kein Flash und kein Reboot.`,
+integrityTitle:`Integrität — Keybox und Play Store`,
+rootActionsTitle:`Root deaktivieren/aktivieren`,
 },
 fr:{
  sub:`Root désactivé au quotidien — OrangeFox le réactive automatiquement.`,
@@ -523,6 +717,56 @@ fr:{
  dPifCfg:`Config PIF :`,
  dCrdroid:`crDroid détecté :`,
  dHint:`La vérification est en lecture seule. Rien n’est flashé ni modifié.`,
+payloadTitle:`Outils payload — extraire les images (lecture seule)`,
+payloadScan:`Scanner les téléchargements`,
+payloadListBtn:`Lister les images`,
+payloadDumpBtn:`Extraire les images`,
+payloadIdle:`Aucune liste d'images chargée.`,
+payloadHint:`<p>Choisissez une ZIP crDroid/OTA ou un <code>payload.bin</code> dans Téléchargements, puis listez ou extrayez les partitions. Les images sont écrites dans <code>/sdcard/Download/rdes/</code> et vérifiées avec le SHA-256 du manifeste. Rien n'est flashé et l'appareil n'est pas redémarré.</p>`,
+payloadFound:`%s source(s) trouvée(s).`,
+payloadNoSrc:`Aucune ZIP ni payload.bin trouvée dans Téléchargements.`,
+payloadParts:`Images disponibles : %s`,
+payloadListed:`%s image(s) listée(s).`,
+payloadConfirm:`Extraire les images sélectionnées du payload vers %s ? Les fichiers existants portant les mêmes noms seront remplacés. Aucune partition ne sera flashée.`,
+payloadBad:`Vérification d'empreinte échouée pour %s image(s).`,
+payloadDone:`Écrit : %s`,
+msgPayloadDump:`%s image(s) extraite(s) — vérification d'empreinte réussie.`,
+otaTitle:`OTA crDroid — télécharger le ZIP (jusqu’à 16 plages, vérifié)`,
+otaIdle:`Aucune liste OTA chargée.`,
+otaHint:`<p>Récupère le JSON OTA officiel de crDroid pour cet appareil. Le ZIP est téléchargé en jusqu’à 16 plages vers <code>/sdcard/Download/rdes/</code> et vérifié avec le SHA-256 du JSON. Rien n'est flashé et l'appareil n'est pas redémarré.</p>`,
+otaFetch:`Récupérer la liste OTA`,
+otaThreads:`Threads (1–16)`,
+otaDownload:`Télécharger le ZIP`,
+otaCancel:`Annuler`,
+otaFound:`%s build(s) OTA trouvé(s).`,
+otaNoEntries:`Aucun build OTA téléchargeable trouvé.`,
+otaFetchFail:`Impossible de lire le JSON OTA.`,
+otaConfirm:`Télécharger le ZIP OTA sélectionné avec le nombre de threads choisi ? Le fichier est écrit dans %s et vérifié avec le SHA-256 du JSON officiel. Aucune partition ne sera flashée.`,
+otaStarted:`Téléchargement démarré : %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Téléchargement terminé et vérifié : %s`,
+otaFailed:`Échec du téléchargement OTA : %s`,
+otaCancelled:`Téléchargement OTA annulé.`,
+otaBadThreads:`Saisissez un nombre de threads entre 1 et %s.`,
+otaErr:`Erreur OTA : %s`,
+otaDeviceLabel:`Appareil`,
+otaDevicesBtn:`Charger les appareils`,
+otaDevicesFound:`%s appareil(s) crDroid disponible(s).`,
+otaNoDevices:`Aucune liste d’appareils crDroid disponible.`,
+otaTarget:`Dossier cible`,
+otaBadTarget:`Choisissez un dossier sous /sdcard/Download/.`,
+payloadTarget:`Dossier cible`,
+payloadNoSel:`Sélectionnez au moins une image.`,
+payloadSelectAll:`Tout sélectionner`,
+payloadClear:`Effacer la sélection`,
+payloadDestHint:`Autorisé sous /sdcard/Download/. Les images y sont écrites et vérifiées avec le manifeste du payload.`,
+otaAndroidVersion:`Version Android`,
+otaAllVersions:`Toutes les versions`,
+otaFetching:`Récupération de la liste OTA…`,
+losTitle:`OTA LineageOS — télécharger le ZIP (jusqu’à 16 plages, vérifié)`,
+losHint:`Builds LineageOS officiels. Téléchargement uniquement, pas de flash ni de reboot.`,
+integrityTitle:`Intégrité — keybox et Play Store`,
+rootActionsTitle:`Désactiver/Activer le root`,
 },
 es:{
  sub:`Root desactivado para el día a día — OrangeFox lo restaura automáticamente.`,
@@ -591,6 +835,56 @@ es:{
  dPifCfg:`Configuración PIF:`,
  dCrdroid:`crDroid detectado:`,
  dHint:`La comprobación es solo de lectura. No se flashea ni cambia nada.`,
+payloadTitle:`Herramientas de payload — extraer imágenes (solo lectura)`,
+payloadScan:`Escanear descargas`,
+payloadListBtn:`Listar imágenes`,
+payloadDumpBtn:`Extraer imágenes`,
+payloadIdle:`Aún no se cargó la lista de imágenes.`,
+payloadHint:`<p>Elige un ZIP de crDroid/OTA o un <code>payload.bin</code> en Descargas y luego lista o extrae particiones. Las imágenes se escriben en <code>/sdcard/Download/rdes/</code> y se verifican con el SHA-256 del manifiesto. No se flashea nada y el dispositivo no se reinicia.</p>`,
+payloadFound:`%s fuente(s) encontrada(s).`,
+payloadNoSrc:`No se encontró ningún ZIP ni payload.bin en Descargas.`,
+payloadParts:`Imágenes disponibles: %s`,
+payloadListed:`%s imagen(es) listadas.`,
+payloadConfirm:`¿Extraer las imágenes seleccionadas del payload a %s? Los archivos existentes con los mismos nombres se sobrescribirán. No se flasheará ninguna partición.`,
+payloadBad:`La comprobación de hash falló para %s imagen(es).`,
+payloadDone:`Escrito: %s`,
+msgPayloadDump:`%s imagen(es) extraída(s): comprobación de hash correcta.`,
+otaTitle:`OTA de crDroid — descargar ZIP (hasta 16 rangos, verificado)`,
+otaIdle:`No se cargó la lista OTA.`,
+otaHint:`<p>Obtiene el JSON oficial de OTA de crDroid para este dispositivo. El ZIP se descarga en hasta 16 rangos a <code>/sdcard/Download/rdes/</code> y se verifica con el SHA-256 del JSON. No se flashea nada y el dispositivo no se reinicia.</p>`,
+otaFetch:`Obtener lista OTA`,
+otaThreads:`Hilos (1–16)`,
+otaDownload:`Descargar ZIP`,
+otaCancel:`Cancelar`,
+otaFound:`%s compilación(es) OTA encontrada(s).`,
+otaNoEntries:`No se encontró ninguna compilación OTA descargable.`,
+otaFetchFail:`No se pudo leer el JSON de OTA.`,
+otaConfirm:`¿Descargar el ZIP OTA seleccionado con el número de hilos elegido? El archivo se escribe en %s y se comprueba con el SHA-256 del JSON oficial. No se flasheará ninguna partición.`,
+otaStarted:`Descarga iniciada: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Descarga completada y verificada: %s`,
+otaFailed:`Falló la descarga OTA: %s`,
+otaCancelled:`Descarga OTA cancelada.`,
+otaBadThreads:`Introduce un número de hilos entre 1 y %s.`,
+otaErr:`Error OTA: %s`,
+otaDeviceLabel:`Dispositivo`,
+otaDevicesBtn:`Cargar dispositivos`,
+otaDevicesFound:`%s dispositivo(s) crDroid disponibles.`,
+otaNoDevices:`No hay lista de dispositivos crDroid disponible.`,
+otaTarget:`Carpeta de destino`,
+otaBadTarget:`Elige una carpeta dentro de /sdcard/Download/.`,
+payloadTarget:`Carpeta de destino`,
+payloadNoSel:`Selecciona al menos una imagen.`,
+payloadSelectAll:`Seleccionar todo`,
+payloadClear:`Limpiar selección`,
+payloadDestHint:`Permitido dentro de /sdcard/Download/. Las imágenes se escriben allí y se verifican con el manifiesto del payload.`,
+otaAndroidVersion:`Versión de Android`,
+otaAllVersions:`Todas las versiones`,
+otaFetching:`Cargando lista OTA…`,
+losTitle:`OTA de LineageOS — descargar ZIP (hasta 16 rangos, verificado)`,
+losHint:`Compilaciones oficiales de LineageOS. Solo descarga, sin flashear ni reiniciar.`,
+integrityTitle:`Integridad — keybox y Play Store`,
+rootActionsTitle:`Desactivar/Activar root`,
 },
 ru:{
  sub:`Root выключен в повседневном использовании — OrangeFox включает его автоматически.`,
@@ -659,6 +953,56 @@ ru:{
  dPifCfg:`Конфигурация PIF:`,
  dCrdroid:`crDroid обнаружен:`,
  dHint:`Проверка только читает данные. Ничего не прошивается и не меняется.`,
+payloadTitle:`Инструменты payload — извлечение образов (только чтение)`,
+payloadScan:`Сканировать загрузки`,
+payloadListBtn:`Список образов`,
+payloadDumpBtn:`Извлечь образы`,
+payloadIdle:`Список образов ещё не загружен.`,
+payloadHint:`<p>Выберите ZIP crDroid/OTA или <code>payload.bin</code> в «Загрузках», затем выведите список или извлеките разделы. Образы пишутся в <code>/sdcard/Download/rdes/</code> и проверяются по SHA-256 из манифеста. Ничего не прошивается, устройство не перезагружается.</p>`,
+payloadFound:`Найдено источников: %s.`,
+payloadNoSrc:`В «Загрузках» не найдено ZIP или payload.bin.`,
+payloadParts:`Доступные образы: %s`,
+payloadListed:`Выведено образов: %s.`,
+payloadConfirm:`Извлечь выбранные образы из payload в %s? Существующие файлы с теми же именами будут перезаписаны. Ни один раздел не будет прошит.`,
+payloadBad:`Проверка хэша не прошла для %s образ(ов).`,
+payloadDone:`Записано: %s`,
+msgPayloadDump:`Извлечено образов: %s — проверка хэша пройдена.`,
+otaTitle:`OTA crDroid — скачать ZIP (до 16 диапазонов, с проверкой)`,
+otaIdle:`Список OTA не загружен.`,
+otaHint:`<p>Получает официальный JSON OTA crDroid для этого устройства. ZIP скачивается до 16 диапазонами в <code>/sdcard/Download/rdes/</code> и проверяется по SHA-256 из JSON. Ничего не прошивается, устройство не перезагружается.</p>`,
+otaFetch:`Получить список OTA`,
+otaThreads:`Потоки (1–16)`,
+otaDownload:`Скачать ZIP`,
+otaCancel:`Отмена`,
+otaFound:`Найдено сборок OTA: %s.`,
+otaNoEntries:`Доступных для скачивания сборок OTA не найдено.`,
+otaFetchFail:`Не удалось прочитать JSON OTA.`,
+otaConfirm:`Скачать выбранный ZIP OTA с указанным числом потоков? Файл будет записан в %s и проверен по SHA-256 из официального JSON. Ни один раздел не будет прошит.`,
+otaStarted:`Загрузка начата: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Загрузка завершена и проверена: %s`,
+otaFailed:`Ошибка загрузки OTA: %s`,
+otaCancelled:`Загрузка OTA отменена.`,
+otaBadThreads:`Укажите число потоков от 1 до %s.`,
+otaErr:`Ошибка OTA: %s`,
+otaDeviceLabel:`Устройство`,
+otaDevicesBtn:`Загрузить устройства`,
+otaDevicesFound:`Доступно устройств crDroid: %s.`,
+otaNoDevices:`Список устройств crDroid недоступен.`,
+otaTarget:`Папка назначения`,
+otaBadTarget:`Выберите папку внутри /sdcard/Download/.`,
+payloadTarget:`Папка назначения`,
+payloadNoSel:`Сначала выберите хотя бы один образ.`,
+payloadSelectAll:`Выбрать все`,
+payloadClear:`Сбросить выбор`,
+payloadDestHint:`Разрешено внутри /sdcard/Download/. Образы пишутся туда и проверяются по манифесту payload.`,
+otaAndroidVersion:`Версия Android`,
+otaAllVersions:`Все версии`,
+otaFetching:`Загрузка списка OTA…`,
+losTitle:`OTA LineageOS — загрузка ZIP (до 16 диапазонов, проверено)`,
+losHint:`Официальные сборки LineageOS. Только загрузка, без прошивки и перезагрузки.`,
+integrityTitle:`Целостность — keybox и Play Store`,
+rootActionsTitle:`Отключить/Включить root`,
 },
 pl:{
  sub:`Root wyłączony na co dzień — OrangeFox przywraca go automatycznie.`,
@@ -727,6 +1071,56 @@ pl:{
  dPifCfg:`Konfiguracja PIF:`,
  dCrdroid:`Wykryto crDroid:`,
  dHint:`Sprawdzenie tylko odczytuje dane. Nic nie jest wgrywane ani zmieniane.`,
+payloadTitle:`Narzędzia payload — wyciąganie obrazów (tylko do odczytu)`,
+payloadScan:`Skanuj pobrane`,
+payloadListBtn:`Lista obrazów`,
+payloadDumpBtn:`Wyciągnij obrazy`,
+payloadIdle:`Nie wczytano jeszcze listy obrazów.`,
+payloadHint:`<p>Wybierz ZIP crDroid/OTA lub <code>payload.bin</code> z Pobrań, a następnie wyświetl listę lub wyciągnij partycje. Obrazy trafiają do <code>/sdcard/Download/rdes/</code> i są sprawdzane według SHA-256 z manifestu. Nic nie jest flashowane i urządzenie nie jest restartowane.</p>`,
+payloadFound:`Znaleziono źródeł: %s.`,
+payloadNoSrc:`Nie znaleziono ZIP ani payload.bin w Pobraniach.`,
+payloadParts:`Dostępne obrazy: %s`,
+payloadListed:`Wyświetlono obrazów: %s.`,
+payloadConfirm:`Wyciągnąć wybrane obrazy z payload do %s? Istniejące pliki o tych samych nazwach zostaną nadpisane. Żadna partycja nie zostanie sflashowana.`,
+payloadBad:`Sprawdzanie hasha nie powiodło się dla %s obraz(ów).`,
+payloadDone:`Zapisano: %s`,
+msgPayloadDump:`Wyciągnięto obrazów: %s — sprawdzanie hasha zakończone pomyślnie.`,
+otaTitle:`OTA crDroid — pobierz ZIP (do 16 zakresów, zweryfikowany)`,
+otaIdle:`Nie wczytano listy OTA.`,
+otaHint:`<p>Pobiera oficjalny JSON OTA crDroid dla tego urządzenia. ZIP jest pobierany w maks. 16 zakresach do <code>/sdcard/Download/rdes/</code> i sprawdzany według SHA-256 z JSON. Nic nie jest flashowane i urządzenie nie jest restartowane.</p>`,
+otaFetch:`Pobierz listę OTA`,
+otaThreads:`Wątki (1–16)`,
+otaDownload:`Pobierz ZIP`,
+otaCancel:`Anuluj`,
+otaFound:`Znaleziono kompilacji OTA: %s.`,
+otaNoEntries:`Nie znaleziono kompilacji OTA do pobrania.`,
+otaFetchFail:`Nie udało się odczytać JSON OTA.`,
+otaConfirm:`Pobrać wybrany ZIP OTA z wybraną liczbą wątków? Plik trafi do %s i zostanie sprawdzony według SHA-256 z oficjalnego JSON. Żadna partycja nie zostanie sflashowana.`,
+otaStarted:`Pobieranie rozpoczęte: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Pobieranie zakończone i zweryfikowane: %s`,
+otaFailed:`Pobieranie OTA nie powiodło się: %s`,
+otaCancelled:`Pobieranie OTA anulowane.`,
+otaBadThreads:`Podaj liczbę wątków od 1 do %s.`,
+otaErr:`Błąd OTA: %s`,
+otaDeviceLabel:`Urządzenie`,
+otaDevicesBtn:`Wczytaj urządzenia`,
+otaDevicesFound:`Dostępnych urządzeń crDroid: %s.`,
+otaNoDevices:`Lista urządzeń crDroid niedostępna.`,
+otaTarget:`Folder docelowy`,
+otaBadTarget:`Wybierz folder w /sdcard/Download/.`,
+payloadTarget:`Folder docelowy`,
+payloadNoSel:`Najpierw wybierz co najmniej jeden obraz.`,
+payloadSelectAll:`Wybierz wszystkie`,
+payloadClear:`Wyczyść wybór`,
+payloadDestHint:`Dozwolone w /sdcard/Download/. Obrazy są tam zapisywane i sprawdzane według manifestu payload.`,
+otaAndroidVersion:`Wersja Androida`,
+otaAllVersions:`Wszystkie wersje`,
+otaFetching:`Pobieranie listy OTA…`,
+losTitle:`OTA LineageOS — pobierz ZIP (do 16 zakresów, zweryfikowane)`,
+losHint:`Oficjalne buildy LineageOS. Tylko pobieranie, bez flashowania i restartu.`,
+integrityTitle:`Integralność — keybox i Play Store`,
+rootActionsTitle:`Wyłącz/Włącz root`,
 },
 zh:{
  sub:`日常使用关闭 Root — OrangeFox 会自动恢复它。`,
@@ -795,6 +1189,56 @@ zh:{
  dPifCfg:`PIF 配置：`,
  dCrdroid:`检测到 crDroid：`,
  dHint:`检查为只读，不会刷入或更改任何内容。`,
+payloadTitle:`Payload 工具 — 提取镜像（只读）`,
+payloadScan:`扫描下载目录`,
+payloadListBtn:`列出镜像`,
+payloadDumpBtn:`提取镜像`,
+payloadIdle:`尚未加载镜像列表。`,
+payloadHint:`<p>从“下载”目录选择 crDroid/OTA 的 ZIP 或 <code>payload.bin</code>，然后列出或提取分区。镜像写入 <code>/sdcard/Download/rdes/</code>，并按清单中的 SHA-256 校验。不会刷写任何分区，也不会重启设备。</p>`,
+payloadFound:`找到 %s 个来源。`,
+payloadNoSrc:`下载目录中未找到 ZIP 或 payload.bin。`,
+payloadParts:`可用镜像：%s`,
+payloadListed:`已列出 %s 个镜像。`,
+payloadConfirm:`将所选镜像从 payload 提取到 %s？同名现有文件将被覆盖。不会刷写任何分区。`,
+payloadBad:`%s 个镜像的哈希校验失败。`,
+payloadDone:`已写入：%s`,
+msgPayloadDump:`已提取 %s 个镜像 — 哈希校验通过。`,
+otaTitle:`crDroid OTA — 下载 ZIP（最多 16 段，已校验）`,
+otaIdle:`尚未加载 OTA 列表。`,
+otaHint:`<p>获取本机官方 crDroid OTA JSON。ZIP 会以最多 16 个分段下载到 <code>/sdcard/Download/rdes/</code>，并按 JSON 中的 SHA-256 校验。不会刷写任何分区，也不会重启设备。</p>`,
+otaFetch:`获取 OTA 列表`,
+otaThreads:`线程数（1–16）`,
+otaDownload:`下载 ZIP`,
+otaCancel:`取消`,
+otaFound:`找到 %s 个 OTA 版本。`,
+otaNoEntries:`未找到可下载的 OTA 版本。`,
+otaFetchFail:`无法读取 OTA JSON。`,
+otaConfirm:`按所选线程数下载选定的 OTA ZIP？文件会写入 %s，并按官方 JSON 中的 SHA-256 校验。不会刷写任何分区。`,
+otaStarted:`下载已开始：%s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`下载完成且校验通过：%s`,
+otaFailed:`OTA 下载失败：%s`,
+otaCancelled:`OTA 下载已取消。`,
+otaBadThreads:`请输入 1 到 %s 之间的线程数。`,
+otaErr:`OTA 错误：%s`,
+otaDeviceLabel:`设备`,
+otaDevicesBtn:`加载设备`,
+otaDevicesFound:`有 %s 个 crDroid 设备可用。`,
+otaNoDevices:`无法获取 crDroid 设备列表。`,
+otaTarget:`目标文件夹`,
+otaBadTarget:`请选择 /sdcard/Download/ 下的文件夹。`,
+payloadTarget:`目标文件夹`,
+payloadNoSel:`请先至少选择一个镜像。`,
+payloadSelectAll:`全选`,
+payloadClear:`清空选择`,
+payloadDestHint:`仅允许 /sdcard/Download/ 下的路径。镜像会写入那里并按 payload 清单校验。`,
+otaAndroidVersion:`Android 版本`,
+otaAllVersions:`所有版本`,
+otaFetching:`正在获取 OTA 列表…`,
+losTitle:`LineageOS OTA — 下载 ZIP（最多 16 个分段，已校验）`,
+losHint:`官方 LineageOS 构建。仅下载，不刷机也不重启。`,
+integrityTitle:`完整性 — keybox 与 Play 商店`,
+rootActionsTitle:`关闭/开启 Root`,
 },
 da:{
  sub:`Root fra i daglig brug — OrangeFox gendanner det automatisk.`,
@@ -863,6 +1307,56 @@ da:{
  dPifCfg:`PIF-konfiguration:`,
  dCrdroid:`crDroid fundet:`,
  dHint:`Tjekket er kun læsende. Intet flashes eller ændres.`,
+payloadTitle:`Payload-værktøjer — udtræk images (skrivningsbeskyttet)`,
+payloadScan:`Scan downloads`,
+payloadListBtn:`Vis images`,
+payloadDumpBtn:`Udtræk images`,
+payloadIdle:`Ingen imageliste indlæst endnu.`,
+payloadHint:`<p>Vælg en crDroid/OTA ZIP eller en <code>payload.bin</code> fra Downloads, og vis eller udtræk partitioner. Images skrives til <code>/sdcard/Download/rdes/</code> og kontrolleres mod SHA-256 fra manifestet. Intet flasher, og enheden genstartes ikke.</p>`,
+payloadFound:`%s kilde(r) fundet.`,
+payloadNoSrc:`Ingen ZIP eller payload.bin fundet i Downloads.`,
+payloadParts:`Tilgængelige images: %s`,
+payloadListed:`%s image(s) vist.`,
+payloadConfirm:`Udtræk valgte images fra payload til %s? Eksisterende filer med samme navn overskrives. Ingen partition flasher.`,
+payloadBad:`Hash-kontrol fejlede for %s image(s).`,
+payloadDone:`Skrevet: %s`,
+msgPayloadDump:`%s image(s) udtrukket — hash-kontrol bestået.`,
+otaTitle:`crDroid OTA — download ZIP (op til 16 områder, verificeret)`,
+otaIdle:`Ingen OTA-liste indlæst.`,
+otaHint:`<p>Henter den officielle crDroid OTA-JSON til denne enhed. ZIP’en downloades i op til 16 områder til <code>/sdcard/Download/rdes/</code> og kontrolleres mod SHA-256 fra JSON’en. Intet flasher, og enheden genstartes ikke.</p>`,
+otaFetch:`Hent OTA-liste`,
+otaThreads:`Tråde (1–16)`,
+otaDownload:`Download ZIP`,
+otaCancel:`Annuller`,
+otaFound:`%s OTA-build(s) fundet.`,
+otaNoEntries:`Ingen downloadbar OTA-build fundet.`,
+otaFetchFail:`Kunne ikke læse OTA-JSON.`,
+otaConfirm:`Download den valgte OTA-ZIP med det valgte antal tråde? Filen skrives til %s og kontrolleres mod SHA-256 fra den officielle JSON. Ingen partition flasher.`,
+otaStarted:`Download startet: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Download afsluttet og verificeret: %s`,
+otaFailed:`OTA-download mislykkedes: %s`,
+otaCancelled:`OTA-download annulleret.`,
+otaBadThreads:`Angiv et antal tråde mellem 1 og %s.`,
+otaErr:`OTA-fejl: %s`,
+otaDeviceLabel:`Enhed`,
+otaDevicesBtn:`Indlæs enheder`,
+otaDevicesFound:`%s crDroid-enhed(er) tilgængelige.`,
+otaNoDevices:`Ingen crDroid-enhedsliste tilgængelig.`,
+otaTarget:`Målmappe`,
+otaBadTarget:`Vælg en mappe under /sdcard/Download/.`,
+payloadTarget:`Målmappe`,
+payloadNoSel:`Vælg mindst ét image først.`,
+payloadSelectAll:`Vælg alle`,
+payloadClear:`Ryd valg`,
+payloadDestHint:`Tilladt under /sdcard/Download/. Images skrives dertil og kontrolleres mod payload-manifestet.`,
+otaAndroidVersion:`Android-version`,
+otaAllVersions:`Alle versioner`,
+otaFetching:`Henter OTA-liste…`,
+losTitle:`LineageOS OTA — download ZIP (op til 16 områder, verificeret)`,
+losHint:`Officielle LineageOS-builds. Kun download, ingen flash og ingen genstart.`,
+integrityTitle:`Integritet — keybox og Play Store`,
+rootActionsTitle:`Deaktiver/Aktiver root`,
 },
 fi:{
  sub:`Root pois päältä arjessa — OrangeFox palauttaa sen automaattisesti.`,
@@ -931,6 +1425,56 @@ fi:{
  dPifCfg:`PIF-asetukset:`,
  dCrdroid:`crDroid havaittu:`,
  dHint:`Tarkistus on vain luku. Mitään ei kirjoiteta eikä muuteta.`,
+payloadTitle:`Payload-työkalut — pura kuvat (vain luku)`,
+payloadScan:`Tarkista lataukset`,
+payloadListBtn:`Näytä kuvat`,
+payloadDumpBtn:`Pura kuvat`,
+payloadIdle:`Kuvien luetteloa ei ole vielä ladattu.`,
+payloadHint:`<p>Valitse crDroid/OTA-ZIP tai <code>payload.bin</code> Latauksista, sitten näytä tai pura osiot. Kuvat kirjoitetaan kohtaan <code>/sdcard/Download/rdes/</code> ja tarkistetaan manifestin SHA-256:lla. Mitään ei flashata eikä laitetta käynnistetä uudelleen.</p>`,
+payloadFound:`Löytyi %s lähdettä.`,
+payloadNoSrc:`Latauksista ei löytynyt ZIP- tai payload.bin-tiedostoa.`,
+payloadParts:`Käytettävissä olevat kuvat: %s`,
+payloadListed:`Näytettiin %s kuvaa.`,
+payloadConfirm:`Puretaanko valitut kuvat payloadista kohtaan %s? Samannimiset olemassa olevat tiedostot korvataan. Mitään osiota ei flashata.`,
+payloadBad:`Tiivistetarkistus epäonnistui %s kuvalla.`,
+payloadDone:`Kirjoitettu: %s`,
+msgPayloadDump:`Purettu %s kuvaa — tiivistetarkistus läpäisi.`,
+otaTitle:`crDroid OTA — lataa ZIP (enintään 16 osaa, vahvistettu)`,
+otaIdle:`OTA-luetteloa ei ole ladattu.`,
+otaHint:`<p>Hakee tämän laitteen virallisen crDroid OTA -JSONin. ZIP ladataan enintään 16 osassa kohtaan <code>/sdcard/Download/rdes/</code> ja tarkistetaan JSONin SHA-256:lla. Mitään ei flashata eikä laitetta käynnistetä uudelleen.</p>`,
+otaFetch:`Hae OTA-luettelo`,
+otaThreads:`Säikeet (1–16)`,
+otaDownload:`Lataa ZIP`,
+otaCancel:`Peruuta`,
+otaFound:`Löytyi %s OTA-versiota.`,
+otaNoEntries:`Ladattavia OTA-versioita ei löytynyt.`,
+otaFetchFail:`OTA-JSONia ei voitu lukea.`,
+otaConfirm:`Ladataanko valittu OTA-ZIP valitulla säikeiden määrällä? Tiedosto kirjoitetaan kohtaan %s ja tarkistetaan virallisen JSONin SHA-256:lla. Mitään osiota ei flashata.`,
+otaStarted:`Lataus aloitettu: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Lataus valmis ja vahvistettu: %s`,
+otaFailed:`OTA-lataus epäonnistui: %s`,
+otaCancelled:`OTA-lataus peruutettu.`,
+otaBadThreads:`Anna säikeiden määrä väliltä 1–%s.`,
+otaErr:`OTA-virhe: %s`,
+otaDeviceLabel:`Laite`,
+otaDevicesBtn:`Lataa laitteet`,
+otaDevicesFound:`%s crDroid-laitetta saatavilla.`,
+otaNoDevices:`crDroid-laiteluetteloa ei ole saatavilla.`,
+otaTarget:`Kohdekansio`,
+otaBadTarget:`Valitse kansio polun /sdcard/Download/ alle.`,
+payloadTarget:`Kohdekansio`,
+payloadNoSel:`Valitse ensin vähintään yksi kuva.`,
+payloadSelectAll:`Valitse kaikki`,
+payloadClear:`Tyhjennä valinta`,
+payloadDestHint:`Sallittu polun /sdcard/Download/ alle. Kuvat kirjoitetaan sinne ja tarkistetaan payload-manifestilla.`,
+otaAndroidVersion:`Android-versio`,
+otaAllVersions:`Kaikki versiot`,
+otaFetching:`Haetaan OTA-luetteloa…`,
+losTitle:`LineageOS OTA — lataa ZIP (jopa 16 osaa, vahvistettu)`,
+losHint:`Viralliset LineageOS-versiot. Vain lataus, ei flashausta eikä uudelleenkäynnistystä.`,
+integrityTitle:`Eheys — keybox ja Play Store`,
+rootActionsTitle:`Poista/ota root käyttöön`,
 },
 el:{
  sub:`Root ανενεργό στην καθημερινή χρήση — το OrangeFox το επαναφέρει αυτόματα.`,
@@ -999,6 +1543,56 @@ el:{
  dPifCfg:`Ρυθμίσεις PIF:`,
  dCrdroid:`Εντοπίστηκε crDroid:`,
  dHint:`Ο έλεγχος είναι μόνο ανάγνωση. Δεν γράφεται ή αλλάζεται τίποτα.`,
+payloadTitle:`Εργαλεία payload — εξαγωγή εικόνων (μόνο για ανάγνωση)`,
+payloadScan:`Σάρωση λήψεων`,
+payloadListBtn:`Λίστα εικόνων`,
+payloadDumpBtn:`Εξαγωγή εικόνων`,
+payloadIdle:`Δεν έχει φορτωθεί ακόμη λίστα εικόνων.`,
+payloadHint:`<p>Επιλέξτε ένα ZIP crDroid/OTA ή ένα <code>payload.bin</code> από τις Λήψεις και μετά εμφανίστε ή εξαγάγετε τα διαμερίσματα. Οι εικόνες γράφονται στο <code>/sdcard/Download/rdes/</code> και ελέγχονται με το SHA-256 του manifest. Δεν γίνεται flash και δεν επανεκκινείται η συσκευή.</p>`,
+payloadFound:`Βρέθηκαν %s πηγές.`,
+payloadNoSrc:`Δεν βρέθηκε ZIP ή payload.bin στις Λήψεις.`,
+payloadParts:`Διαθέσιμες εικόνες: %s`,
+payloadListed:`Εμφανίστηκαν %s εικόνες.`,
+payloadConfirm:`Εξαγωγή των επιλεγμένων εικόνων από το payload στο %s; Τα υπάρχοντα αρχεία με τα ίδια ονόματα θα αντικατασταθούν. Δεν θα γίνει flash σε κανένα διαμέρισμα.`,
+payloadBad:`Ο έλεγχος hash απέτυχε για %s εικόνες.`,
+payloadDone:`Γράφτηκαν: %s`,
+msgPayloadDump:`Εξήχθησαν %s εικόνες — ο έλεγχος hash πέρασε.`,
+otaTitle:`OTA crDroid — λήψη ZIP (έως 16 τμήματα, ελεγμένο)`,
+otaIdle:`Δεν έχει φορτωθεί λίστα OTA.`,
+otaHint:`<p>Ανακτά το επίσημο JSON OTA crDroid για αυτή τη συσκευή. Το ZIP κατεβαίνει σε έως 16 τμήματα στο <code>/sdcard/Download/rdes/</code> και ελέγχεται με το SHA-256 από το JSON. Δεν γίνεται flash και δεν επανεκκινείται η συσκευή.</p>`,
+otaFetch:`Λήψη λίστας OTA`,
+otaThreads:`Νήματα (1–16)`,
+otaDownload:`Λήψη ZIP`,
+otaCancel:`Ακύρωση`,
+otaFound:`Βρέθηκαν %s εκδόσεις OTA.`,
+otaNoEntries:`Δεν βρέθηκε έκδοση OTA για λήψη.`,
+otaFetchFail:`Δεν ήταν δυνατή η ανάγνωση του JSON OTA.`,
+otaConfirm:`Λήψη του επιλεγμένου ZIP OTA με τον επιλεγμένο αριθμό νημάτων; Το αρχείο γράφεται στο %s και ελέγχεται με το SHA-256 από το επίσημο JSON. Δεν θα γίνει flash σε κανένα διαμέρισμα.`,
+otaStarted:`Η λήψη ξεκίνησε: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Η λήψη ολοκληρώθηκε και ελεγχθεί: %s`,
+otaFailed:`Η λήψη OTA απέτυχε: %s`,
+otaCancelled:`Η λήψη OTA ακυρώθηκε.`,
+otaBadThreads:`Εισαγάγετε αριθμό νημάτων από 1 έως %s.`,
+otaErr:`Σφάλμα OTA: %s`,
+otaDeviceLabel:`Συσκευή`,
+otaDevicesBtn:`Φόρτωση συσκευών`,
+otaDevicesFound:`Διαθέσιμες συσκευές crDroid: %s.`,
+otaNoDevices:`Δεν είναι διαθέσιμη η λίστα συσκευών crDroid.`,
+otaTarget:`Φάκελος προορισμού`,
+otaBadTarget:`Επιλέξτε φάκελο μέσα στο /sdcard/Download/.`,
+payloadTarget:`Φάκελος προορισμού`,
+payloadNoSel:`Επιλέξτε πρώτα τουλάχιστον μία εικόνα.`,
+payloadSelectAll:`Επιλογή όλων`,
+payloadClear:`Καθαρισμός επιλογής`,
+payloadDestHint:`Επιτρέπεται μέσα στο /sdcard/Download/. Οι εικόνες γράφονται εκεί και ελέγχονται με το manifest του payload.`,
+otaAndroidVersion:`Έκδοση Android`,
+otaAllVersions:`Όλες οι εκδόσεις`,
+otaFetching:`Λήψη λίστας OTA…`,
+losTitle:`OTA LineageOS — λήψη ZIP (έως 16 τμήματα, επαληθευμένο)`,
+losHint:`Επίσημες εκδόσεις LineageOS. Μόνο λήψη, χωρίς εγκατάσταση ή επανεκκίνηση.`,
+integrityTitle:`Ακεραιότητα — keybox και Play Store`,
+rootActionsTitle:`Απενεργοποίηση/Ενεργοποίηση root`,
 },
 it:{
  sub:`Root disattivato per l'uso quotidiano — OrangeFox lo ripristina automaticamente.`,
@@ -1067,6 +1661,56 @@ it:{
  dPifCfg:`Configurazione PIF:`,
  dCrdroid:`crDroid rilevato:`,
  dHint:`Il controllo è di sola lettura. Non viene flashato o modificato nulla.`,
+payloadTitle:`Strumenti payload — estrai immagini (sola lettura)`,
+payloadScan:`Scansiona download`,
+payloadListBtn:`Elenca immagini`,
+payloadDumpBtn:`Estrai immagini`,
+payloadIdle:`Nessun elenco immagini caricato.`,
+payloadHint:`<p>Scegli uno ZIP crDroid/OTA o un <code>payload.bin</code> dai Download, poi elenca o estrai le partizioni. Le immagini vengono scritte in <code>/sdcard/Download/rdes/</code> e verificate con lo SHA-256 del manifest. Non viene flashato nulla e il dispositivo non viene riavviato.</p>`,
+payloadFound:`Trovate %s sorgenti.`,
+payloadNoSrc:`Nessuno ZIP o payload.bin trovato nei Download.`,
+payloadParts:`Immagini disponibili: %s`,
+payloadListed:`Elencate %s immagini.`,
+payloadConfirm:`Estrarre le immagini selezionate dal payload in %s? I file esistenti con gli stessi nomi verranno sovrascritti. Nessuna partizione verrà flashat.`,
+payloadBad:`Controllo hash fallito per %s immagini.`,
+payloadDone:`Scritti: %s`,
+msgPayloadDump:`Estratte %s immagini — controllo hash superato.`,
+otaTitle:`OTA crDroid — scarica ZIP (fino a 16 intervalli, verificato)`,
+otaIdle:`Nessuna lista OTA caricata.`,
+otaHint:`<p>Recupera il JSON OTA ufficiale di crDroid per questo dispositivo. Lo ZIP viene scaricato in fino a 16 intervalli in <code>/sdcard/Download/rdes/</code> e verificato con lo SHA-256 del JSON. Non viene flashato nulla e il dispositivo non viene riavviato.</p>`,
+otaFetch:`Recupera lista OTA`,
+otaThreads:`Thread (1–16)`,
+otaDownload:`Scarica ZIP`,
+otaCancel:`Annulla`,
+otaFound:`Trovate %s build OTA.`,
+otaNoEntries:`Nessuna build OTA scaricabile trovata.`,
+otaFetchFail:`Impossibile leggere il JSON OTA.`,
+otaConfirm:`Scaricare lo ZIP OTA selezionato con il numero di thread scelto? Il file viene scritto in %s e controllato con lo SHA-256 del JSON ufficiale. Nessuna partizione verrà flashat.`,
+otaStarted:`Download avviato: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Download completato e verificato: %s`,
+otaFailed:`Download OTA non riuscito: %s`,
+otaCancelled:`Download OTA annullato.`,
+otaBadThreads:`Inserisci un numero di thread tra 1 e %s.`,
+otaErr:`Errore OTA: %s`,
+otaDeviceLabel:`Dispositivo`,
+otaDevicesBtn:`Carica dispositivi`,
+otaDevicesFound:`%s dispositivo/i crDroid disponibili.`,
+otaNoDevices:`Elenco dispositivi crDroid non disponibile.`,
+otaTarget:`Cartella di destinazione`,
+otaBadTarget:`Scegli una cartella sotto /sdcard/Download/.`,
+payloadTarget:`Cartella di destinazione`,
+payloadNoSel:`Seleziona prima almeno un’immagine.`,
+payloadSelectAll:`Seleziona tutto`,
+payloadClear:`Cancella selezione`,
+payloadDestHint:`Consentito sotto /sdcard/Download/. Le immagini vengono scritte lì e verificate con il manifest del payload.`,
+otaAndroidVersion:`Versione Android`,
+otaAllVersions:`Tutte le versioni`,
+otaFetching:`Recupero elenco OTA…`,
+losTitle:`OTA LineageOS — scarica ZIP (fino a 16 intervalli, verificato)`,
+losHint:`Build ufficiali LineageOS. Solo download, nessun flash e nessun reboot.`,
+integrityTitle:`Integrità — keybox e Play Store`,
+rootActionsTitle:`Disattiva/Attiva root`,
 },
 ja:{
  sub:`普段使いでは Root をオフ — OrangeFox が自動で戻します。`,
@@ -1135,6 +1779,56 @@ ja:{
  dPifCfg:`PIF 設定:`,
  dCrdroid:`crDroid を検出:`,
  dHint:`チェックは読み取り専用です。書き込みや変更は行われません。`,
+payloadTitle:`ペイロードツール — イメージを抽出（読み取り専用）`,
+payloadScan:`ダウンロードをスキャン`,
+payloadListBtn:`イメージ一覧`,
+payloadDumpBtn:`イメージを抽出`,
+payloadIdle:`イメージ一覧はまだ読み込まれていません。`,
+payloadHint:`<p>ダウンロードから crDroid/OTA の ZIP または <code>payload.bin</code> を選び、パーティションを一覧表示または抽出します。イメージは <code>/sdcard/Download/rdes/</code> に書き出され、マニフェストの SHA-256 で検証されます。フラッシュも再起動も行われません。</p>`,
+payloadFound:`%s 件のソースが見つかりました。`,
+payloadNoSrc:`ダウンロードに ZIP または payload.bin が見つかりません。`,
+payloadParts:`利用可能なイメージ: %s`,
+payloadListed:`%s 件のイメージを表示しました。`,
+payloadConfirm:`選択したイメージをペイロードから %s に抽出しますか？同名の既存ファイルは上書きされます。パーティションへのフラッシュは行われません。`,
+payloadBad:`%s 件のイメージでハッシュ検証に失敗しました。`,
+payloadDone:`書き込み: %s`,
+msgPayloadDump:`%s 件のイメージを抽出しました — ハッシュ検証は成功しました。`,
+otaTitle:`crDroid OTA — ZIP をダウンロード（最大 16 分割・検証付き）`,
+otaIdle:`OTA 一覧はまだ読み込まれていません。`,
+otaHint:`<p>この端末の公式 crDroid OTA JSON を取得します。ZIP は最大 16 分割で <code>/sdcard/Download/rdes/</code> にダウンロードされ、JSON の SHA-256 で検証されます。フラッシュも再起動も行われません。</p>`,
+otaFetch:`OTA 一覧を取得`,
+otaThreads:`スレッド数（1–16）`,
+otaDownload:`ZIP をダウンロード`,
+otaCancel:`キャンセル`,
+otaFound:`%s 件の OTA ビルドが見つかりました。`,
+otaNoEntries:`ダウンロード可能な OTA ビルドが見つかりません。`,
+otaFetchFail:`OTA JSON を読み込めませんでした。`,
+otaConfirm:`選択した OTA ZIP を指定したスレッド数でダウンロードしますか？ファイルは %s に書き出され、公式 JSON の SHA-256 で検証されます。パーティションへのフラッシュは行われません。`,
+otaStarted:`ダウンロードを開始しました：%s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`ダウンロード完了・検証成功：%s`,
+otaFailed:`OTA ダウンロードに失敗しました：%s`,
+otaCancelled:`OTA ダウンロードをキャンセルしました。`,
+otaBadThreads:`1 から %s までのスレッド数を入力してください。`,
+otaErr:`OTA エラー：%s`,
+otaDeviceLabel:`デバイス`,
+otaDevicesBtn:`デバイスを読み込む`,
+otaDevicesFound:`%s 台の crDroid デバイスが利用可能です。`,
+otaNoDevices:`crDroid デバイス一覧を取得できません。`,
+otaTarget:`保存先フォルダー`,
+otaBadTarget:`/sdcard/Download/ 以下のフォルダーを選択してください。`,
+payloadTarget:`保存先フォルダー`,
+payloadNoSel:`先に少なくとも 1 つのイメージを選択してください。`,
+payloadSelectAll:`すべて選択`,
+payloadClear:`選択を解除`,
+payloadDestHint:`/sdcard/Download/ 以下のみ指定できます。イメージはそこに書き出され、ペイロードのマニフェストで検証されます。`,
+otaAndroidVersion:`Android バージョン`,
+otaAllVersions:`すべてのバージョン`,
+otaFetching:`OTA リストを取得中…`,
+losTitle:`LineageOS OTA — ZIP をダウンロード（最大 16 分割、検証済み）`,
+losHint:`公式 LineageOS ビルド。ダウンロードのみ、フラッシュや再起動は行いません。`,
+integrityTitle:`整合性 — keybox と Play ストア`,
+rootActionsTitle:`Root を無効/有効にする`,
 },
 nl:{
  sub:`Root uit in dagelijks gebruik — OrangeFox zet het automatisch weer aan.`,
@@ -1203,6 +1897,56 @@ nl:{
  dPifCfg:`PIF-configuratie:`,
  dCrdroid:`crDroid gedetecteerd:`,
  dHint:`De controle is alleen-lezen. Er wordt niets geflasht of gewijzigd.`,
+payloadTitle:`Payload-tools — images uitpakken (alleen lezen)`,
+payloadScan:`Downloads scannen`,
+payloadListBtn:`Images tonen`,
+payloadDumpBtn:`Images uitpakken`,
+payloadIdle:`Nog geen imagelijst geladen.`,
+payloadHint:`<p>Kies een crDroid/OTA-ZIP of een <code>payload.bin</code> uit Downloads en toon of pak partities uit. Images worden naar <code>/sdcard/Download/rdes/</code> geschreven en gecontroleerd met de SHA-256 uit het manifest. Er wordt niets geflasht en het apparaat wordt niet herstart.</p>`,
+payloadFound:`%s bron(nen) gevonden.`,
+payloadNoSrc:`Geen ZIP of payload.bin gevonden in Downloads.`,
+payloadParts:`Beschikbare images: %s`,
+payloadListed:`%s image(s) getoond.`,
+payloadConfirm:`Geselecteerde images uit de payload uitpakken naar %s? Bestaande bestanden met dezelfde naam worden overschreven. Er wordt geen partitie geflasht.`,
+payloadBad:`Hashcontrole mislukt voor %s image(s).`,
+payloadDone:`Geschreven: %s`,
+msgPayloadDump:`%s image(s) uitgepakt — hashcontrole geslaagd.`,
+otaTitle:`crDroid OTA — ZIP downloaden (max. 16 bereiken, gecontroleerd)`,
+otaIdle:`Geen OTA-lijst geladen.`,
+otaHint:`<p>Haalt de officiële crDroid OTA-JSON voor dit apparaat op. De ZIP wordt in maximaal 16 bereiken naar <code>/sdcard/Download/rdes/</code> gedownload en gecontroleerd met de SHA-256 uit de JSON. Er wordt niets geflasht en het apparaat wordt niet herstart.</p>`,
+otaFetch:`OTA-lijst ophalen`,
+otaThreads:`Threads (1–16)`,
+otaDownload:`ZIP downloaden`,
+otaCancel:`Annuleren`,
+otaFound:`%s OTA-build(s) gevonden.`,
+otaNoEntries:`Geen downloadbare OTA-build gevonden.`,
+otaFetchFail:`OTA-JSON kon niet worden gelezen.`,
+otaConfirm:`Geselecteerde OTA-ZIP downloaden met het gekozen aantal threads? Het bestand wordt naar %s geschreven en gecontroleerd met de SHA-256 uit de officiële JSON. Er wordt geen partitie geflasht.`,
+otaStarted:`Download gestart: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Download voltooid en gecontroleerd: %s`,
+otaFailed:`OTA-download mislukt: %s`,
+otaCancelled:`OTA-download geannuleerd.`,
+otaBadThreads:`Voer een aantal threads in tussen 1 en %s.`,
+otaErr:`OTA-fout: %s`,
+otaDeviceLabel:`Apparaat`,
+otaDevicesBtn:`Apparaten laden`,
+otaDevicesFound:`%s crDroid-appara(a)t(en) beschikbaar.`,
+otaNoDevices:`Geen crDroid-apparatenlijst beschikbaar.`,
+otaTarget:`Doelmap`,
+otaBadTarget:`Kies een map onder /sdcard/Download/.`,
+payloadTarget:`Doelmap`,
+payloadNoSel:`Selecteer eerst minimaal één image.`,
+payloadSelectAll:`Alles selecteren`,
+payloadClear:`Selectie wissen`,
+payloadDestHint:`Toegestaan onder /sdcard/Download/. Images worden daar geschreven en gecontroleerd met het payload-manifest.`,
+otaAndroidVersion:`Android-versie`,
+otaAllVersions:`Alle versies`,
+otaFetching:`OTA-lijst ophalen…`,
+losTitle:`LineageOS OTA — ZIP downloaden (tot 16 bereiken, geverifieerd)`,
+losHint:`Officiële LineageOS-builds. Alleen downloaden, geen flash en geen reboot.`,
+integrityTitle:`Integriteit — keybox en Play Store`,
+rootActionsTitle:`Root uitschakelen/inschakelen`,
 },
 cs:{
  sub:`Root vypnutý pro běžné použití — OrangeFox ho automaticky obnoví.`,
@@ -1271,6 +2015,56 @@ cs:{
  dPifCfg:`Konfigurace PIF:`,
  dCrdroid:`crDroid zjištěn:`,
  dHint:`Kontrola je pouze pro čtení. Nic se nevypaluje ani nemění.`,
+payloadTitle:`Nástroje payload — extrahovat obrazy (jen pro čtení)`,
+payloadScan:`Skenovat stažené soubory`,
+payloadListBtn:`Seznam obrazů`,
+payloadDumpBtn:`Extrahovat obrazy`,
+payloadIdle:`Seznam obrazů zatím nebyl načten.`,
+payloadHint:`<p>Vyberte ZIP crDroid/OTA nebo <code>payload.bin</code> ve Stažených souborech a poté zobrazte nebo extrahujte oddíly. Obrazy se zapisují do <code>/sdcard/Download/rdes/</code> a kontrolují podle SHA-256 z manifestu. Nic se neflashuje a zařízení se nerestartuje.</p>`,
+payloadFound:`Nalezeno zdrojů: %s.`,
+payloadNoSrc:`Ve Stažených souborech nebyl nalezen ZIP ani payload.bin.`,
+payloadParts:`Dostupné obrazy: %s`,
+payloadListed:`Zobrazeno obrazů: %s.`,
+payloadConfirm:`Extrahovat vybrané obrazy z payloadu do %s? Stávající soubory se stejnými názvy budou přepsány. Žádný oddíl nebude flashován.`,
+payloadBad:`Kontrola hashe selhala u %s obraz(ů).`,
+payloadDone:`Zapsáno: %s`,
+msgPayloadDump:`Extrahováno obrazů: %s — kontrola hashe prošla.`,
+otaTitle:`OTA crDroid — stáhnout ZIP (až 16 úseků, ověřené)`,
+otaIdle:`Seznam OTA nebyl načten.`,
+otaHint:`<p>Získá oficiální JSON OTA crDroid pro toto zařízení. ZIP se stahuje v maximálně 16 úsecích do <code>/sdcard/Download/rdes/</code> a kontroluje se podle SHA-256 z JSON. Nic se neflashuje a zařízení se nerestartuje.</p>`,
+otaFetch:`Získat seznam OTA`,
+otaThreads:`Vlákna (1–16)`,
+otaDownload:`Stáhnout ZIP`,
+otaCancel:`Zrušit`,
+otaFound:`Nalezeno sestavení OTA: %s.`,
+otaNoEntries:`Nebyla nalezena žádná stáhnutelná sestavení OTA.`,
+otaFetchFail:`JSON OTA se nepodařilo přečíst.`,
+otaConfirm:`Stáhnout vybraný ZIP OTA se zvoleným počtem vláken? Soubor se zapíše do %s a zkontroluje podle SHA-256 z oficiálního JSON. Žádný oddíl nebude flashován.`,
+otaStarted:`Stahování spuštěno: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Stahování dokončeno a ověřeno: %s`,
+otaFailed:`Stahování OTA selhalo: %s`,
+otaCancelled:`Stahování OTA zrušeno.`,
+otaBadThreads:`Zadejte počet vláken od 1 do %s.`,
+otaErr:`Chyba OTA: %s`,
+otaDeviceLabel:`Zařízení`,
+otaDevicesBtn:`Načíst zařízení`,
+otaDevicesFound:`Dostupných zařízení crDroid: %s.`,
+otaNoDevices:`Seznam zařízení crDroid není dostupný.`,
+otaTarget:`Cílová složka`,
+otaBadTarget:`Vyberte složku v /sdcard/Download/.`,
+payloadTarget:`Cílová složka`,
+payloadNoSel:`Nejprve vyberte alespoň jeden obraz.`,
+payloadSelectAll:`Vybrat vše`,
+payloadClear:`Vymazat výběr`,
+payloadDestHint:`Povoleno v /sdcard/Download/. Obrazy se tam zapisují a kontrolují podle manifestu payloadu.`,
+otaAndroidVersion:`Verze Androidu`,
+otaAllVersions:`Všechny verze`,
+otaFetching:`Načítání seznamu OTA…`,
+losTitle:`OTA LineageOS — stáhnout ZIP (až 16 rozsahů, ověřeno)`,
+losHint:`Oficiální buildy LineageOS. Pouze stažení, bez flashování a restartu.`,
+integrityTitle:`Integrita — keybox a Play Store`,
+rootActionsTitle:`Vypnout/Zapnout root`,
 },
 hi:{
  sub:`रोज़मर्रा के लिए रूट बंद — OrangeFox इसे स्वतः ही वापस कर देता है।`,
@@ -1424,6 +2218,56 @@ hi:{
  dPifCfg:`PIF कॉन्फ़िग:`,
  dCrdroid:`crDroid मिला:`,
  dHint:`यह जाँच केवल पढ़ने के लिए है। कुछ भी फ़्लैश या बदला नहीं जाता।`,
+payloadTitle:`पेलोड टूल — छवियाँ निकालें (केवल पढ़ने के लिए)`,
+payloadScan:`डाउनलोड स्कैन करें`,
+payloadListBtn:`छवियाँ सूचीबद्ध करें`,
+payloadDumpBtn:`छवियाँ निकालें`,
+payloadIdle:`अभी कोई छवि सूची लोड नहीं हुई।`,
+payloadHint:`<p>डाउनलोड से crDroid/OTA ZIP या <code>payload.bin</code> चुनें, फिर विभाजन सूचीबद्ध करें या निकालें। छवियाँ <code>/sdcard/Download/rdes/</code> में लिखी जाती हैं और मैनिफेस्ट के SHA-256 से जाँची जाती हैं। कुछ भी फ़्लैश नहीं होता और डिवाइस रीबूट नहीं होता।</p>`,
+payloadFound:`%s स्रोत मिले।`,
+payloadNoSrc:`डाउनलोड में कोई ZIP या payload.bin नहीं मिला।`,
+payloadParts:`उपलब्ध छवियाँ: %s`,
+payloadListed:`%s छवियाँ सूचीबद्ध की गईं।`,
+payloadConfirm:`चुनी हुई छवियाँ पेलोड से %s में निकालें? समान नाम वाली मौजूदा फ़ाइलें अधिलेखित होंगी। किसी विभाजन को फ़्लैश नहीं किया जाएगा।`,
+payloadBad:`%s छवियों का हैश जाँच विफल रही।`,
+payloadDone:`लिखा गया: %s`,
+msgPayloadDump:`%s छवियाँ निकाली गईं — हैश जाँच सफल रही।`,
+otaTitle:`crDroid OTA — ZIP डाउनलोड करें (अधिकतम 16 खंड, सत्यापित)`,
+otaIdle:`कोई OTA सूची लोड नहीं हुई।`,
+otaHint:`<p>इस डिवाइस के लिए आधिकारिक crDroid OTA JSON प्राप्त करता है। ZIP को अधिकतम 16 खंडों में <code>/sdcard/Download/rdes/</code> में डाउनलोड किया जाता है और JSON के SHA-256 से जाँचा जाता है। कुछ भी फ़्लैश नहीं होता और डिवाइस रीबूट नहीं होता।</p>`,
+otaFetch:`OTA सूची प्राप्त करें`,
+otaThreads:`थ्रेड (1–16)`,
+otaDownload:`ZIP डाउनलोड करें`,
+otaCancel:`रद्द करें`,
+otaFound:`%s OTA बिल्ड मिले।`,
+otaNoEntries:`कोई डाउनलोड करने योग्य OTA बिल्ड नहीं मिला।`,
+otaFetchFail:`OTA JSON नहीं पढ़ा जा सका।`,
+otaConfirm:`चुने हुए थ्रेडों से चयनित OTA ZIP डाउनलोड करें? फ़ाइल %s में लिखी जाएगी और आधिकारिक JSON के SHA-256 से जाँची जाएगी। किसी विभाजन को फ़्लैश नहीं किया जाएगा।`,
+otaStarted:`डाउनलोड शुरू हुआ: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`डाउनलोड पूरा और सत्यापित: %s`,
+otaFailed:`OTA डाउनलोड विफल: %s`,
+otaCancelled:`OTA डाउनलोड रद्द किया गया।`,
+otaBadThreads:`1 से %s के बीच थ्रेड काउंट दर्ज करें।`,
+otaErr:`OTA त्रुटि: %s`,
+otaDeviceLabel:`डिवाइस`,
+otaDevicesBtn:`डिवाइस लोड करें`,
+otaDevicesFound:`%s crDroid डिवाइस उपलब्ध हैं।`,
+otaNoDevices:`crDroid डिवाइस सूची उपलब्ध नहीं है।`,
+otaTarget:`लक्ष्य फ़ोल्डर`,
+otaBadTarget:`/sdcard/Download/ के अंदर एक फ़ोल्डर चुनें।`,
+payloadTarget:`लक्ष्य फ़ोल्डर`,
+payloadNoSel:`पहले कम से कम एक छवि चुनें।`,
+payloadSelectAll:`सभी चुनें`,
+payloadClear:`चयन साफ़ करें`,
+payloadDestHint:`/sdcard/Download/ के अंदर ही अनुमत है। छवियाँ वहीं लिखी जाती हैं और पेलोड मैनिफेस्ट से जाँची जाती हैं।`,
+otaAndroidVersion:`Android संस्करण`,
+otaAllVersions:`सभी संस्करण`,
+otaFetching:`OTA सूची ली जा रही है…`,
+losTitle:`LineageOS OTA — ZIP डाउनलोड करें (16 तक खंड, सत्यापित)`,
+losHint:`आधिकारिक LineageOS बिल्ड। केवल डाउनलोड, न फ़्लैश और न रीबूट।`,
+integrityTitle:`अखंडता — कीबॉक्स और Play Store`,
+rootActionsTitle:`Root बंद/चालू करें`,
 },
 ar:{
  sub:`إيقاف الروت للاستخدام اليومي — OrangeFox يعيده تلقائيًا.`,
@@ -1577,6 +2421,56 @@ ar:{
  dPifCfg:`إعدادات PIF:`,
  dCrdroid:`تم اكتشاف crDroid:`,
  dHint:`هذا الفحص للقراءة فقط. لا يُفلاش ولا يُغيّر أي شيء.`,
+payloadTitle:`أدوات الحمولة — استخراج الصور (للقراءة فقط)`,
+payloadScan:`فحص التنزيلات`,
+payloadListBtn:`قائمة الصور`,
+payloadDumpBtn:`استخراج الصور`,
+payloadIdle:`لم يتم تحميل قائمة الصور بعد.`,
+payloadHint:`<p>اختر ملف ZIP لـ crDroid/OTA أو <code>payload.bin</code> من التنزيلات، ثم اعرض الأقسام أو استخرجها. تُكتب الصور إلى <code>/sdcard/Download/rdes/</code> ويتم التحقق منها عبر SHA-256 من الملف الوصفي. لا يتم وميض أي شيء ولا يُعاد تشغيل الجهاز.</p>`,
+payloadFound:`تم العثور على %s مصدر.`,
+payloadNoSrc:`لم يتم العثور على ZIP أو payload.bin في التنزيلات.`,
+payloadParts:`الصور المتاحة: %s`,
+payloadListed:`تم عرض %s صورة.`,
+payloadConfirm:`هل استخراج الصور المحددة من الحمولة إلى %s؟ سيتم استبدال الملفات الموجودة بالأسماء نفسها. لن يتم وميض أي قسم.`,
+payloadBad:`فشل التحقق من التجزئة لـ %s صورة.`,
+payloadDone:`تمت الكتابة: %s`,
+msgPayloadDump:`تم استخراج %s صورة — نجح التحقق من التجزئة.`,
+otaTitle:`OTA crDroid — تنزيل ZIP (حتى 16 نطاقاً، مُتحقق منه)`,
+otaIdle:`لم يتم تحميل قائمة OTA بعد.`,
+otaHint:`<p>يجلب ملف OTA JSON الرسمي لـ crDroid لهذا الجهاز. يتم تنزيل الملف ZIP في حتى 16 نطاقاً إلى <code>/sdcard/Download/rdes/</code> والتحقق منه عبر SHA-256 من ملف JSON. لا يتم وميض أي شيء ولا يُعاد تشغيل الجهاز.</p>`,
+otaFetch:`جلب قائمة OTA`,
+otaThreads:`الخيوط (1–16)`,
+otaDownload:`تنزيل ZIP`,
+otaCancel:`إلغاء`,
+otaFound:`تم العثور على %s من إصدارات OTA.`,
+otaNoEntries:`لم يتم العثور على إصدار OTA قابل للتنزيل.`,
+otaFetchFail:`تعذر قراءة ملف OTA JSON.`,
+otaConfirm:`تنزيل ملف OTA ZIP المحدد بعدد الخيوط المختار؟ ستتم كتابة الملف إلى %s والتحقق منه عبر SHA-256 من ملف JSON الرسمي. لن يتم وميض أي قسم.`,
+otaStarted:`بدأ التنزيل: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`اكتمل التنزيل وتحقق منه: %s`,
+otaFailed:`فشل تنزيل OTA: %s`,
+otaCancelled:`تم إلغاء تنزيل OTA.`,
+otaBadThreads:`أدخل عدد خيوط بين 1 و %s.`,
+otaErr:`خطأ OTA: %s`,
+otaDeviceLabel:`الجهاز`,
+otaDevicesBtn:`تحميل الأجهزة`,
+otaDevicesFound:`%s من أجهزة crDroid متاحة.`,
+otaNoDevices:`قائمة أجهزة crDroid غير متاحة.`,
+otaTarget:`المجلد الهدف`,
+otaBadTarget:`اختر مجلداً داخل /sdcard/Download/.`,
+payloadTarget:`المجلد الهدف`,
+payloadNoSel:`اختر صورة واحدة على الأقل أولاً.`,
+payloadSelectAll:`تحديد الكل`,
+payloadClear:`مسح التحديد`,
+payloadDestHint:`مسموح داخل /sdcard/Download/. تُكتب الصور هناك ويتم التحقق منها عبر ملف manifest للحزمة.`,
+otaAndroidVersion:`إصدار Android`,
+otaAllVersions:`جميع الإصدارات`,
+otaFetching:`جارٍ تحميل قائمة OTA…`,
+losTitle:`OTA لـ LineageOS — تنزيل ZIP (حتى 16 نطاقًا، تم التحقق)`,
+losHint:`إصدارات LineageOS الرسمية. تنزيل فقط، بدون تفليش أو إعادة تشغيل.`,
+integrityTitle:`السلامة — keybox و Play Store`,
+rootActionsTitle:`تعطيل/تفعيل الروت`,
 },
 pt:{
  sub:`Root desligado para uso diário — o OrangeFox restaura automaticamente.`,
@@ -1730,6 +2624,56 @@ pt:{
  dPifCfg:`Config do PIF:`,
  dCrdroid:`crDroid detectado:`,
  dHint:`Esta verificação é somente leitura. Nada é gravado ou alterado.`,
+payloadTitle:`Ferramentas de payload — extrair imagens (somente leitura)`,
+payloadScan:`Escanear downloads`,
+payloadListBtn:`Listar imagens`,
+payloadDumpBtn:`Extrair imagens`,
+payloadIdle:`Nenhuma lista de imagens carregada.`,
+payloadHint:`<p>Escolha um ZIP do crDroid/OTA ou um <code>payload.bin</code> em Downloads e depois liste ou extraia as partições. As imagens são gravadas em <code>/sdcard/Download/rdes/</code> e verificadas com o SHA-256 do manifesto. Nada é gravado na partição e o dispositivo não é reiniciado.</p>`,
+payloadFound:`%s fonte(s) encontrada(s).`,
+payloadNoSrc:`Nenhum ZIP ou payload.bin encontrado em Downloads.`,
+payloadParts:`Imagens disponíveis: %s`,
+payloadListed:`%s imagem(ns) listada(s).`,
+payloadConfirm:`Extrair as imagens selecionadas do payload para %s? Arquivos existentes com os mesmos nomes serão sobrescritos. Nenhuma partição será gravada.`,
+payloadBad:`A verificação de hash falhou para %s imagem(ns).`,
+payloadDone:`Gravado: %s`,
+msgPayloadDump:`%s imagem(ns) extraída(s) — verificação de hash concluída.`,
+otaTitle:`OTA crDroid — baixar ZIP (até 16 faixas, verificado)`,
+otaIdle:`Nenhuma lista OTA carregada.`,
+otaHint:`<p>Busca o JSON oficial de OTA do crDroid para este dispositivo. O ZIP é baixado em até 16 faixas para <code>/sdcard/Download/rdes/</code> e verificado com o SHA-256 do JSON. Nada é gravado na partição e o dispositivo não é reiniciado.</p>`,
+otaFetch:`Buscar lista OTA`,
+otaThreads:`Threads (1–16)`,
+otaDownload:`Baixar ZIP`,
+otaCancel:`Cancelar`,
+otaFound:`%s build(s) OTA encontrado(s).`,
+otaNoEntries:`Nenhum build OTA para download encontrado.`,
+otaFetchFail:`Não foi possível ler o JSON de OTA.`,
+otaConfirm:`Baixar o ZIP OTA selecionado com o número de threads escolhido? O arquivo será gravado em %s e verificado com o SHA-256 do JSON oficial. Nenhuma partição será gravada.`,
+otaStarted:`Download iniciado: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Download concluído e verificado: %s`,
+otaFailed:`Falha no download OTA: %s`,
+otaCancelled:`Download OTA cancelado.`,
+otaBadThreads:`Informe um número de threads entre 1 e %s.`,
+otaErr:`Erro OTA: %s`,
+otaDeviceLabel:`Dispositivo`,
+otaDevicesBtn:`Carregar dispositivos`,
+otaDevicesFound:`%s dispositivo(s) crDroid disponível(is).`,
+otaNoDevices:`Lista de dispositivos crDroid indisponível.`,
+otaTarget:`Pasta de destino`,
+otaBadTarget:`Escolha uma pasta dentro de /sdcard/Download/.`,
+payloadTarget:`Pasta de destino`,
+payloadNoSel:`Selecione pelo menos uma imagem primeiro.`,
+payloadSelectAll:`Selecionar tudo`,
+payloadClear:`Limpar seleção`,
+payloadDestHint:`Permitido dentro de /sdcard/Download/. As imagens são gravadas lá e verificadas com o manifest do payload.`,
+otaAndroidVersion:`Versão do Android`,
+otaAllVersions:`Todas as versões`,
+otaFetching:`Buscando lista OTA…`,
+losTitle:`OTA LineageOS — baixar ZIP (até 16 intervalos, verificado)`,
+losHint:`Builds oficiais do LineageOS. Apenas download, sem flash e sem reboot.`,
+integrityTitle:`Integridade — keybox e Play Store`,
+rootActionsTitle:`Desativar/Ativar root`,
 },
 id:{
  sub:`Matikan root untuk penggunaan sehari-hari — OrangeFox memulihkannya otomatis.`,
@@ -1883,6 +2827,56 @@ id:{
  dPifCfg:`Konfigurasi PIF:`,
  dCrdroid:`crDroid terdeteksi:`,
  dHint:`Pemeriksaan ini hanya baca. Tidak ada yang ditulis atau diubah.`,
+payloadTitle:`Alat payload — ekstrak image (hanya baca)`,
+payloadScan:`Pindai unduhan`,
+payloadListBtn:`Daftar image`,
+payloadDumpBtn:`Ekstrak image`,
+payloadIdle:`Daftar image belum dimuat.`,
+payloadHint:`<p>Pilih ZIP crDroid/OTA atau <code>payload.bin</code> dari Download, lalu daftarkan atau ekstrak partisi. Image ditulis ke <code>/sdcard/Download/rdes/</code> dan diverifikasi dengan SHA-256 dari manifest. Tidak ada yang di-flash dan perangkat tidak di-reboot.</p>`,
+payloadFound:`%s sumber ditemukan.`,
+payloadNoSrc:`Tidak ada ZIP atau payload.bin ditemukan di Download.`,
+payloadParts:`Image tersedia: %s`,
+payloadListed:`%s image terdaftar.`,
+payloadConfirm:`Ekstrak image yang dipilih dari payload ke %s? File yang sudah ada dengan nama sama akan ditimpa. Tidak ada partisi yang di-flash.`,
+payloadBad:`Pemeriksaan hash gagal untuk %s image.`,
+payloadDone:`Ditulis: %s`,
+msgPayloadDump:`%s image diekstrak — pemeriksaan hash berhasil.`,
+otaTitle:`OTA crDroid — unduh ZIP (hingga 16 rentang, terverifikasi)`,
+otaIdle:`Daftar OTA belum dimuat.`,
+otaHint:`<p>Mengambil JSON OTA resmi crDroid untuk perangkat ini. ZIP diunduh dalam hingga 16 rentang ke <code>/sdcard/Download/rdes/</code> dan diverifikasi dengan SHA-256 dari JSON. Tidak ada yang di-flash dan perangkat tidak di-reboot.</p>`,
+otaFetch:`Ambil daftar OTA`,
+otaThreads:`Thread (1–16)`,
+otaDownload:`Unduh ZIP`,
+otaCancel:`Batal`,
+otaFound:`%s build OTA ditemukan.`,
+otaNoEntries:`Tidak ada build OTA yang dapat diunduh.`,
+otaFetchFail:`Gagal membaca JSON OTA.`,
+otaConfirm:`Unduh ZIP OTA yang dipilih dengan jumlah thread yang dipilih? File akan ditulis ke %s dan diverifikasi dengan SHA-256 dari JSON resmi. Tidak ada partisi yang di-flash.`,
+otaStarted:`Unduhan dimulai: %s`,
+otaProgress:`%s% · %s / %s MiB · %s`,
+otaDone:`Unduhan selesai dan terverifikasi: %s`,
+otaFailed:`Unduhan OTA gagal: %s`,
+otaCancelled:`Unduhan OTA dibatalkan.`,
+otaBadThreads:`Masukkan jumlah thread antara 1 dan %s.`,
+otaErr:`Kesalahan OTA: %s`,
+otaDeviceLabel:`Perangkat`,
+otaDevicesBtn:`Muat perangkat`,
+otaDevicesFound:`%s perangkat crDroid tersedia.`,
+otaNoDevices:`Daftar perangkat crDroid tidak tersedia.`,
+otaTarget:`Folder tujuan`,
+otaBadTarget:`Pilih folder di dalam /sdcard/Download/.`,
+payloadTarget:`Folder tujuan`,
+payloadNoSel:`Pilih setidaknya satu image terlebih dahulu.`,
+payloadSelectAll:`Pilih semua`,
+payloadClear:`Hapus pilihan`,
+payloadDestHint:`Diizinkan di dalam /sdcard/Download/. Image ditulis ke sana dan diverifikasi dengan manifest payload.`,
+otaAndroidVersion:`Versi Android`,
+otaAllVersions:`Semua versi`,
+otaFetching:`Mengambil daftar OTA…`,
+losTitle:`OTA LineageOS — unduh ZIP (hingga 16 rentang, terverifikasi)`,
+losHint:`Build LineageOS resmi. Hanya unduh, tidak flash dan tidak reboot.`,
+integrityTitle:`Integritas — keybox dan Play Store`,
+rootActionsTitle:`Nonaktifkan/Aktifkan root`,
 }
 };
 
@@ -2152,6 +3146,10 @@ function localizeOut(raw) {
   if (dump) return t('msgDumpOn', dump[1]);
   const exp = s.match(/^OK_EXPORT:(.*)$/);
   if (exp) return t('msgExport', exp[1]);
+  if (s === 'SELECTION_MISSING') return t('payloadNoSel');
+  if (s === 'BAD_TARGET') return t('otaBadTarget');
+  if (/^(OTA_[A-Z_]+|BAD_ENTRY|BAD_THREADS|DIR_FAILED|PART_SIZE|SIZE_HASH|HTTP_[0-9]+)$/.test(s))
+    return t('otaErr', s);
   if (/CRDROID=no/.test(s) && /Keybox nach crDroid importiert/.test(s)) {
     return t('msgKbIn') + ' ' + t('kbWarn');
   }
@@ -2210,7 +3208,7 @@ document.addEventListener('keydown', e => {
 });
 
 function busy(on) {
-  ['btnRefresh','btnDoctor','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot']
+  ['btnRefresh','btnDoctor','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot','btnOtaDevices','btnOtaFetch','btnOtaDownload','btnOtaCancel','btnLosDevices','btnLosFetch','btnLosDownload','btnLosCancel','btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump']
     .forEach(id => document.getElementById(id).disabled = on);
 }
 
@@ -2350,6 +3348,464 @@ document.getElementById('btnDumpOn').onclick = async () => {
 
 document.getElementById('btnExport').onclick = () => run('export', 'msgExport');
 
+// --- OTA payload tools: source discovery, partition list, extraction -------
+const payloadSource = document.getElementById('payloadSource');
+const payloadChecks = document.getElementById('payloadChecks');
+const payloadParts = document.getElementById('payloadParts');
+const payloadTarget = document.getElementById('payloadTarget');
+let payloadNames = [];
+
+function shQuote(s) {
+  return "'" + String(s).replace(/'/g, "'\\''") + "'";
+}
+
+function payloadMsg(raw) {
+  const m = raw.match(/ERROR=(.*)/);
+  if (m) throw new Error(localizeOut(m[1]));
+  return raw;
+}
+
+async function scanPayload(silent) {
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' payload-src'));
+    const m = raw.match(/SOURCES=(.*)/);
+    const sources = m ? m[1].split('|').filter(Boolean) : [];
+    payloadSource.innerHTML = '';
+    sources.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p;
+      o.textContent = p;
+      payloadSource.appendChild(o);
+    });
+    const inRdes = sources.find(p => p.indexOf('/sdcard/Download/rdes/') === 0);
+    if (inRdes) payloadSource.value = inRdes;
+    if (!silent) sayT(sources.length ? 'payloadFound' : 'payloadNoSrc',
+                      sources.length ? 'ok' : 'err', String(sources.length));
+    return sources;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return [];
+  } finally { busy(false); }
+}
+
+function renderPayloadChecks() {
+  payloadChecks.innerHTML = '';
+  payloadNames.forEach(name => {
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = name;
+    cb.checked = false;
+    const text = document.createElement('span');
+    text.textContent = name;
+    label.append(cb, text);
+    payloadChecks.append(label);
+  });
+}
+
+function setPayloadChecks(on) {
+  payloadChecks.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.checked = on;
+  });
+}
+
+async function listPayload() {
+  const src = payloadSource.value;
+  if (!src) { sayT('payloadNoSrc', 'err'); return; }
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' payload-list ' + shQuote(src)));
+    const m = raw.match(/PARTITIONS=(.*)/);
+    payloadNames = m && m[1] ? m[1].split(',').filter(Boolean) : [];
+    renderPayloadChecks();
+    payloadParts.textContent = t('payloadParts', payloadNames.join(', '));
+    sayT('payloadListed', 'ok', String(payloadNames.length));
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+async function dumpPayload() {
+  const src = payloadSource.value;
+  if (!src) { sayT('payloadNoSrc', 'err'); return; }
+  const sel = Array.from(payloadChecks.querySelectorAll('input:checked'))
+    .map(cb => cb.value).join(',');
+  if (!sel) { sayT('payloadNoSel', 'err'); return; }
+  const target = payloadTarget.value.trim() || '/sdcard/Download/rdes';
+  if (!await ask(t('payloadDumpBtn'), t('payloadConfirm', target), t('confirm'))) return;
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(
+      HELPER + ' payload-dump ' + shQuote(src) + ' ' + shQuote(sel) +
+      ' ' + shQuote(target)));
+    const dumped = (raw.match(/DUMPED=(\d+)/) || [])[1] || '0';
+    const bad = (raw.match(/BAD=(\d+)/) || [])[1] || '0';
+    const files = (raw.match(/FILES=(.*)/) || [])[1] || '';
+    const dest = (raw.match(/TARGET=(.*?)(?:\s|$)/) || [])[1] || target;
+    if (bad !== '0') throw new Error(t('payloadBad', bad));
+    payloadParts.textContent = t('payloadDone', files.trim());
+    sayT('msgPayloadDump', 'ok', dumped + ' → ' + dest);
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+document.getElementById('btnPayloadScan').onclick = () => scanPayload(false);
+document.getElementById('btnPayloadList').onclick = () => listPayload();
+document.getElementById('btnPayloadAll').onclick = () => setPayloadChecks(true);
+document.getElementById('btnPayloadNone').onclick = () => setPayloadChecks(false);
+document.getElementById('btnPayloadDump').onclick = () => dumpPayload();
+
+// --- crDroid OTA downloader: fetch JSON, ranged download, verify SHA-256 ----
+const otaDevice = document.getElementById('otaDevice');
+const otaBranch = document.getElementById('otaBranch');
+const otaEntry = document.getElementById('otaEntry');
+const otaThreads = document.getElementById('otaThreads');
+const otaTarget = document.getElementById('otaTarget');
+const otaProgress = document.getElementById('otaProgress');
+let otaTimer = null;
+
+// --- LineageOS OTA downloader: same engine, official updater API -----------
+const losDevice = document.getElementById('losDevice');
+const losBranch = document.getElementById('losBranch');
+const losEntry = document.getElementById('losEntry');
+const losThreads = document.getElementById('losThreads');
+const losTarget = document.getElementById('losTarget');
+const losProgress = document.getElementById('losProgress');
+let losTimer = null;
+
+function otaMiB(bytes) {
+  const n = Number(bytes || 0);
+  return (n / 1048576).toFixed(n >= 1048576 ? 0 : 1);
+}
+
+function decodeB64(text) {
+  const bin = atob(text);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  try { return new TextDecoder().decode(bytes); }
+  catch (e) { return decodeURIComponent(escape(bin)); }
+}
+
+async function fetchOtaDevices(silent) {
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' ota-devices'));
+    const b64 = (raw.match(/JSON=([A-Za-z0-9+/=]+)/) || [])[1];
+    if (!b64) throw new Error(t('otaFetchFail'));
+    const data = JSON.parse(decodeB64(b64));
+    const names = (Array.isArray(data) ? data : [])
+      .map(e => String(e.name || ''))
+      .filter(n => /\.json$/i.test(n))
+      .map(n => n.replace(/\.json$/i, ''))
+      .sort();
+    otaDevice.innerHTML = '';
+    names.forEach(n => {
+      const o = document.createElement('option');
+      o.value = n;
+      o.textContent = n;
+      otaDevice.appendChild(o);
+    });
+    const current = (raw.match(/CURRENT=([^\s]+)/) || [])[1] || '';
+    if (current && names.indexOf(current) >= 0) otaDevice.value = current;
+    if (!silent) sayT(names.length ? 'otaDevicesFound' : 'otaNoDevices',
+                      names.length ? 'ok' : 'err', String(names.length));
+    return names;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return [];
+  } finally { busy(false); }
+}
+
+async function fetchOtaBranches() {
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' ota-branches'));
+    const list = ((raw.match(/BRANCHES=(.*)/) || [])[1] || '')
+      .split(',').filter(Boolean);
+    otaBranch.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = t('otaAllVersions');
+    otaBranch.appendChild(all);
+    list.forEach(v => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = 'Android ' + v;
+      otaBranch.appendChild(o);
+    });
+    const cur = (raw.match(/CURRENT=([^\s]+)/) || [])[1] || '';
+    if (cur && list.indexOf(cur) >= 0) otaBranch.value = cur;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+
+async function waitOtaFetch() {
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    const st = parseKv(payloadMsg(await execRoot(HELPER + ' ota-fetch-status')));
+    if (st.STATE === 'done') return;
+    if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
+  }
+  throw new Error(t('otaFetchFail'));
+}
+
+async function fetchOta(silent) {
+  busy(true);
+  try {
+    const dev = otaDevice.value || '';
+    const br = otaBranch.value || '';
+    otaProgress.textContent = t('otaFetching');
+    payloadMsg(await execRoot(
+      HELPER + ' ota-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
+    await waitOtaFetch();
+    const cmd = HELPER + ' ota-list ' + shQuote(dev) + ' ' + shQuote(br);
+    const raw = payloadMsg(await execRoot(cmd));
+    const b64 = (raw.match(/JSON=([A-Za-z0-9+/=]+)/) || [])[1];
+    if (!b64) throw new Error(t('otaFetchFail'));
+    const data = JSON.parse(decodeB64(b64));
+    const list = (data.response || []).filter(e =>
+      e.filename && e.download && e.sha256 && e.size);
+    otaEntry.innerHTML = '';
+    list.forEach((e, i) => {
+      const o = document.createElement('option');
+      o.value = String(i + 1);
+      o.textContent = e.filename + ' · v' + (e.version || '?') +
+                      ' · ' + otaMiB(e.size) + ' MB' +
+                      (e.buildtype === 'SourceForge' ? ' · [SF]' : '');
+      otaEntry.appendChild(o);
+    });
+    const ch = (raw.match(/CHANNEL=([^\s]+)/) || [])[1] || '';
+    const shown = (raw.match(/DEVICE=([^\s]+)/) || [])[1] || dev;
+    const filter = (raw.match(/FILTER=([^\s]+)/) || [])[1] || '';
+    otaProgress.textContent = shown + ' · ' + (filter || t('otaAllVersions')) +
+                              ' · ' + t('otaFound', String(list.length));
+    if (!silent) sayT(list.length ? 'otaFound' : 'otaNoEntries',
+                      list.length ? 'ok' : 'err', String(list.length));
+    return list;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return [];
+  } finally { busy(false); }
+}
+
+async function showOtaProgress(arg) {
+  if (otaTimer) { clearTimeout(otaTimer); otaTimer = null; }
+  let raw;
+  try { raw = payloadMsg(await execRoot(HELPER + ' ota-status')); }
+  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  const s = parseKv(raw);
+  const name = s.NAME || (arg && arg.name) || '';
+  otaProgress.textContent = t('otaProgress', s.PCT || '0',
+    otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name);
+  if (s.STATE === 'running') {
+    otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
+  } else if (s.STATE === 'done') {
+    sayT('otaDone', 'ok', name);
+  } else if (s.STATE === 'cancelled') {
+    sayT('otaCancelled', 'ok', name);
+  } else if (s.STATE === 'idle') {
+    if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
+  } else {
+    sayT('otaFailed', 'err', s.DETAIL || 'failed');
+  }
+}
+
+async function downloadOta() {
+  const entry = otaEntry.value || '1';
+  const threads = parseInt(otaThreads.value, 10);
+  if (!threads || threads < 1 || threads > 16) {
+    sayT('otaBadThreads', 'err', '16');
+    return;
+  }
+  const target = otaTarget.value.trim() || '/sdcard/Download/rdes';
+  if (!await ask(t('otaDownload'), t('otaConfirm', target), t('confirm'))) return;
+  busy(true);
+  try {
+    const dev = otaDevice.value || '';
+    const cmd = HELPER + ' ota-download ' + entry + ' ' + threads +
+                ' ' + shQuote(dev) + ' ' + shQuote(target) +
+                ' ' + shQuote(otaBranch.value || '');
+    const raw = payloadMsg(await execRoot(cmd));
+    const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
+    sayT('otaStarted', 'ok', name);
+    showOtaProgress({ name, size });
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+async function cancelOta() {
+  if (otaTimer) { clearTimeout(otaTimer); otaTimer = null; }
+  try {
+    payloadMsg(await execRoot(HELPER + ' ota-cancel'));
+    sayT('otaCancelled', 'ok');
+    otaProgress.textContent = t('otaIdle');
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+}
+
+async function fetchLosVersions() {
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' los-devices'));
+    const versions = ((raw.match(/VERSIONS=([^\s]*)/) || [])[1] || '')
+      .split(',').filter(Boolean);
+    losBranch.innerHTML = '';
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = t('otaAllVersions');
+    losBranch.appendChild(all);
+    versions.forEach(v => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = 'Android ' + v;
+      losBranch.appendChild(o);
+    });
+    if (versions.length) losBranch.value = versions[0];
+    await fetchLosDevices();
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+
+async function fetchLosDevices() {
+  try {
+    const ver = losBranch.value || '';
+    const raw = payloadMsg(await execRoot(
+      HELPER + ' los-device-list ' + shQuote(ver)));
+    const names = ((raw.match(/DEVICES=([^\s]*)/) || [])[1] || '')
+      .split(',').filter(Boolean).sort();
+    const prev = losDevice.value || '';
+    losDevice.innerHTML = '';
+    names.forEach(n => {
+      const o = document.createElement('option');
+      o.value = n;
+      o.textContent = n;
+      losDevice.appendChild(o);
+    });
+    const current = ((raw.match(/CURRENT=([^\s]+)/) || [])[1] ||
+                     (otaDevice.value || ''));
+    if (prev && names.indexOf(prev) >= 0) losDevice.value = prev;
+    else if (current && names.indexOf(current) >= 0) losDevice.value = current;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+
+async function waitLosFetch() {
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    const st = parseKv(payloadMsg(await execRoot(HELPER + ' los-fetch-status')));
+    if (st.STATE === 'done') return;
+    if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
+  }
+  throw new Error(t('otaFetchFail'));
+}
+
+async function fetchLos(silent) {
+  busy(true);
+  try {
+    const dev = losDevice.value || '';
+    const br = losBranch.value || '';
+    losProgress.textContent = t('otaFetching');
+    payloadMsg(await execRoot(
+      HELPER + ' los-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
+    await waitLosFetch();
+    const raw = payloadMsg(await execRoot(
+      HELPER + ' los-list ' + shQuote(dev) + ' ' + shQuote(br)));
+    const b64 = (raw.match(/JSON=([A-Za-z0-9+/=]+)/) || [])[1];
+    if (!b64) throw new Error(t('otaFetchFail'));
+    const data = JSON.parse(decodeB64(b64));
+    const list = (data.response || []).filter(e =>
+      e.filename && e.download && e.sha256 && e.size);
+    losEntry.innerHTML = '';
+    list.forEach((e, i) => {
+      const o = document.createElement('option');
+      o.value = String(i + 1);
+      o.textContent = e.filename + ' · Android ' + (e.version || '?') +
+                      ' · ' + otaMiB(e.size) + ' MB';
+      losEntry.appendChild(o);
+    });
+    const shown = (raw.match(/DEVICE=([^\s]+)/) || [])[1] || dev;
+    const filter = (raw.match(/FILTER=([^\s]+)/) || [])[1] || '';
+    losProgress.textContent = shown + ' · ' + (filter || t('otaAllVersions')) +
+                              ' · ' + t('otaFound', String(list.length));
+    if (!silent) sayT(list.length ? 'otaFound' : 'otaNoEntries',
+                      list.length ? 'ok' : 'err', String(list.length));
+    return list;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return [];
+  } finally { busy(false); }
+}
+
+async function showLosProgress(arg) {
+  if (losTimer) { clearTimeout(losTimer); losTimer = null; }
+  let raw;
+  try { raw = payloadMsg(await execRoot(HELPER + ' los-status')); }
+  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  const s = parseKv(raw);
+  const name = s.NAME || (arg && arg.name) || '';
+  losProgress.textContent = t('otaProgress', s.PCT || '0',
+    otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name);
+  if (s.STATE === 'running') {
+    losTimer = setTimeout(() => showLosProgress(arg), 1000);
+  } else if (s.STATE === 'done') {
+    sayT('otaDone', 'ok', name);
+  } else if (s.STATE === 'cancelled') {
+    sayT('otaCancelled', 'ok', name);
+  } else if (s.STATE === 'idle') {
+    if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
+  } else {
+    sayT('otaFailed', 'err', s.DETAIL || 'failed');
+  }
+}
+
+async function downloadLos() {
+  const entry = losEntry.value || '1';
+  const threads = parseInt(losThreads.value, 10);
+  if (!threads || threads < 1 || threads > 16) {
+    sayT('otaBadThreads', 'err', '16');
+    return;
+  }
+  const target = losTarget.value.trim() || '/sdcard/Download/rdes';
+  if (!await ask(t('otaDownload'), t('otaConfirm', target), t('confirm'))) return;
+  busy(true);
+  try {
+    const dev = losDevice.value || '';
+    const cmd = HELPER + ' los-download ' + entry + ' ' + threads +
+                ' ' + shQuote(dev) + ' ' + shQuote(target) +
+                ' ' + shQuote(losBranch.value || '');
+    const raw = payloadMsg(await execRoot(cmd));
+    const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
+    sayT('otaStarted', 'ok', name);
+    showLosProgress({ name, size });
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+async function cancelLos() {
+  if (losTimer) { clearTimeout(losTimer); losTimer = null; }
+  try {
+    payloadMsg(await execRoot(HELPER + ' los-cancel'));
+    sayT('otaCancelled', 'ok');
+    losProgress.textContent = t('otaIdle');
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+}
+
+document.getElementById('btnOtaDevices').onclick = () => fetchOtaDevices(false);
+otaDevice.onchange = () => fetchOta(false);
+otaBranch.onchange = () => fetchOta(false);
+document.getElementById('btnOtaFetch').onclick = () => fetchOta(false);
+document.getElementById('btnOtaDownload').onclick = () => downloadOta();
+document.getElementById('btnOtaCancel').onclick = () => cancelOta();
+
+document.getElementById('btnLosDevices').onclick = () => fetchLosDevices();
+losBranch.onchange = () => fetchLosDevices();
+losDevice.onchange = () => fetchLos(false);
+document.getElementById('btnLosFetch').onclick = () => fetchLos(false);
+document.getElementById('btnLosDownload').onclick = () => downloadLos();
+document.getElementById('btnLosCancel').onclick = () => cancelLos();
+
 document.getElementById('btnDisable').onclick = async () => {
   if (!disableArmed) {
     disableArmed = true;
@@ -2399,6 +3855,8 @@ async function applyIntegrityVisibility() {
 applyLang();
 applyIntegrityVisibility();
 refresh(true);
+scanPayload(true);
+Promise.all([fetchOtaBranches(), fetchOtaDevices(true), fetchLosVersions()]);
 </script>
 </body>
 </html>

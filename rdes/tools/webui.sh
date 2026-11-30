@@ -576,6 +576,563 @@ export_report() {
   printf '%s' "$F"
 }
 
+# --- OTA payload tools (read-only; never flashes or reboots) -----------------
+PD="$(dirname "$0")/payload_dump"
+PAYLOAD_CACHE="$DIR/payload-dump.bin"
+PAYLOAD_MARK="$DIR/.payload-source"
+
+payload_sources() {
+  {
+    find /sdcard/Download -type f \( -iname '*.zip' -o -iname 'payload.bin' \) 2>/dev/null
+    [ -f "$PAYLOAD_CACHE" ] && printf '%s\n' "$PAYLOAD_CACHE"
+  } | sort -u | while IFS= read -r f; do
+    case "$f" in
+      /sdcard/Download/rdes/*) printf '0%s\n' "$f" ;;
+      *) printf '1%s\n' "$f" ;;
+    esac
+  done | sort | sed 's/^[01]//' | while IFS= read -r f; do
+    printf '%s|' "$f"
+  done
+}
+
+payload_resolve() {
+  _S="$1"
+  [ -n "$_S" ] && [ -e "$_S" ] || return 1
+  case "$_S" in
+    *.zip)
+      [ -x "$PD" ] || return 1
+      _SIZE=$(stat -c %s "$_S" 2>/dev/null)
+      _MARK="$_S $_SIZE"
+      if [ -s "$PAYLOAD_CACHE" ] && [ -f "$PAYLOAD_MARK" ] &&
+         [ "$(cat "$PAYLOAD_MARK" 2>/dev/null)" = "$_MARK" ]; then
+        printf '%s' "$PAYLOAD_CACHE"
+        return 0
+      fi
+      mkdir -p "$DIR" 2>/dev/null || return 1
+      rm -f "$PAYLOAD_CACHE.tmp" 2>/dev/null
+      unzip -p "$_S" payload.bin > "$PAYLOAD_CACHE.tmp" 2>/dev/null || return 1
+      [ -s "$PAYLOAD_CACHE.tmp" ] || { rm -f "$PAYLOAD_CACHE.tmp"; return 1; }
+      mv -f "$PAYLOAD_CACHE.tmp" "$PAYLOAD_CACHE" 2>/dev/null || return 1
+      printf '%s' "$_MARK" > "$PAYLOAD_MARK" 2>/dev/null
+      printf '%s' "$PAYLOAD_CACHE"
+      ;;
+    *)
+      printf '%s' "$_S"
+      ;;
+  esac
+}
+
+payload_fail() {
+  printf 'ERROR=%s\n' "$1"
+  exit 1
+}
+
+# --- crDroid OTA downloader (16 ranges, verified; never flashes/reboots) ----
+OTA_CACHE="$ROOT/ota.json"
+OTA_SOURCE="$ROOT/ota-source"
+OTA_DEVICES="$ROOT/ota-devices.json"
+OTA_BRANCHES="$ROOT/ota-branches.json"
+OTA_BRANCH_TMP="$ROOT/.ota-branch.json"
+OTA_SELECTED="$ROOT/ota-device"
+OTA_BRANCH_SEL="$ROOT/ota-branch-sel"
+OTA_STATE="$DIR/.ota-status"
+OTA_FETCH_STATE="$DIR/.ota-fetch-status"
+OTA_PARTS="$DIR/.ota-parts"
+
+ota_fail() {
+  printf 'ERROR=%s\n' "$1"
+  exit 1
+}
+
+ota_fail_status() {
+  ota_status failed 0 0 "${3:-0}" "${2:-none}" "$1"
+}
+
+ota_safe() {
+  printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]/_/g'
+}
+
+ota_target() {
+  T="$1"
+  [ -n "$T" ] || T="$DIR"
+  case "$T" in
+    /sdcard/Download|/sdcard/Download/*) ;;
+    *) return 1 ;;
+  esac
+  case "$T" in
+    *..*|*'~'*|*';'*|*'|'*|*'&'*) return 1 ;;
+  esac
+  while [ "$T" != "${T%/}" ]; do T="${T%/}"; done
+  printf '%s' "$T"
+}
+
+ota_device() {
+  D=$(getprop ro.crdroid.device 2>/dev/null)
+  [ -n "$D" ] || return 1
+  printf '%s' "$(ota_safe "$(printf '%s' "$D" | tr 'A-Z' 'a-z')")"
+}
+
+los_device() {
+  D=$(getprop ro.crdroid.device 2>/dev/null)
+  [ -n "$D" ] || D=$(getprop ro.product.device 2>/dev/null)
+  [ -n "$D" ] || return 1
+  printf '%s' "$(ota_safe "$D")"
+}
+
+ota_channel() {
+  V=$(getprop ro.crdroid.version 2>/dev/null)
+  [ -n "$V" ] || V=$(getprop ro.build.version.release 2>/dev/null)
+  [ -n "$V" ] || return 1
+  case "$V" in *.*) ;; *) V="$V.0" ;; esac
+  printf '%s' "$(ota_safe "$V")"
+}
+
+ota_branches_fetch() {
+  URL="https://api.github.com/repos/crdroidandroid/android_vendor_crDroidOTA/branches?per_page=100"
+  mkdir -p "$ROOT" || return 1
+  rm -f "$OTA_BRANCHES.tmp" 2>/dev/null
+  curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
+    --max-time 90 -o "$OTA_BRANCHES.tmp" "$URL" || return 1
+  [ -s "$OTA_BRANCHES.tmp" ] || return 1
+  grep -q '"name"' "$OTA_BRANCHES.tmp" || return 1
+  mv -f "$OTA_BRANCHES.tmp" "$OTA_BRANCHES" || return 1
+}
+
+ota_branches() {
+  if [ ! -s "$OTA_BRANCHES" ] || [ -n "$(find "$OTA_BRANCHES" -mmin +1440 2>/dev/null)" ]; then
+    ota_branches_fetch || return 1
+  fi
+  sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$OTA_BRANCHES" |
+    grep -E '^[0-9]+\.[0-9]+$' | sort -t. -k1,1nr -k2,2nr
+}
+
+ota_sf_branch_dir() {
+  case "$1" in
+    11.*) printf '7.x' ;;
+    12.0) printf '8.x' ;;
+    12.*) printf '8.x' ;;
+    13.*) printf '9.x' ;;
+    14.*) printf '10.x' ;;
+    15.*) printf '11.x' ;;
+    16.*) printf '12.x' ;;
+    17.*) printf '13.x' ;;
+    *) return 1 ;;
+  esac
+}
+
+ota_sf_size() {
+  curl -fsSIL --connect-timeout 10 --max-time 40 "$1" 2>/dev/null |
+    awk 'BEGIN{IGNORECASE=1} /^[Cc]ontent-[Ll]ength:/ {v=$2} END{gsub(/[^0-9]/,"",v); printf "%s", v}'
+}
+
+ota_sf_entries() {
+  DEV="$1"
+  BR="$2"
+  DIRSF=$(ota_sf_branch_dir "$BR") || return 0
+  URL="https://sourceforge.net/projects/crdroid/files/$DEV/$DIRSF/"
+  curl -fLsS --connect-timeout 10 --max-time 40 "$URL" 2>/dev/null || return 0
+}
+
+ota_fetch() {
+  DEV="$1"
+  WANT="${2:-}"
+  [ -n "$DEV" ] || DEV=$(ota_device) || return 1
+  DEV=$(ota_safe "$(printf '%s' "$DEV" | tr 'A-Z' 'a-z')")
+  [ -n "$DEV" ] || return 1
+  mkdir -p "$ROOT" || return 1
+  ALL_BRS=$(ota_branches) || return 1
+  [ -n "$ALL_BRS" ] || return 1
+  if [ -n "$WANT" ]; then
+    WANT=$(ota_safe "$WANT")
+    case "$WANT" in
+      *.*) BRS=$(printf '%s\n' "$ALL_BRS" | grep -x "$WANT") ;;
+      *) BRS="$ALL_BRS" ;;
+    esac
+    [ -n "$BRS" ] || BRS="$ALL_BRS"
+  else
+    BRS="$ALL_BRS"
+  fi
+  rm -f "$OTA_CACHE.tmp" "$OTA_BRANCH_TMP" 2>/dev/null
+  printf '{\n  "response": [\n' > "$OTA_CACHE.tmp" || return 1
+  FIRST=1
+  FOUND=0
+  for BR in $BRS; do
+    URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
+    curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP" "$URL" 2>/dev/null || continue
+    [ -s "$OTA_BRANCH_TMP" ] || continue
+    grep -q '"response"' "$OTA_BRANCH_TMP" || continue
+    ENTRIES=$(awk '
+      /"response"[[:space:]]*:/ { inside=1; next }
+      inside && /^[[:space:]]*\]/ { exit }
+      inside { print }
+    ' "$OTA_BRANCH_TMP")
+    [ -n "$ENTRIES" ] || continue
+    if [ "$FIRST" -eq 0 ]; then printf ',\n' >> "$OTA_CACHE.tmp"; fi
+    printf '%s\n' "$ENTRIES" >> "$OTA_CACHE.tmp"
+    FIRST=0
+    FOUND=$((FOUND + 1))
+  done
+  [ "$FOUND" -gt 0 ] || { rm -f "$OTA_CACHE.tmp"; return 1; }
+  # --- add SourceForge-only builds not announced in the official JSON -------
+  for BR in $BRS; do
+    HTML=$(ota_sf_entries "$DEV" "$BR") || continue
+    [ -n "$HTML" ] || continue
+    printf '%s' "$HTML" | awk '
+      function clean(s) { gsub(/\\"/, "\"", s); return s }
+      {
+        line = $0
+        while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
+          t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
+          rest = substr(line, RSTART+RLENGTH)
+          if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
+            h = substr(rest, RSTART+10, RLENGTH-11)
+            printf "%s|%s\n", t, h
+          }
+          line = rest
+        }
+      }
+    ' | while IFS='|' read -r SF_NAME SF_HASH; do
+      [ -n "$SF_NAME" ] && [ -n "$SF_HASH" ] || continue
+      grep -q "\"$SF_NAME\"" "$OTA_CACHE.tmp" && continue
+      SF_DIR=$(ota_sf_branch_dir "$BR") || continue
+      SF_URL="https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download"
+      SZ=$(ota_sf_size "$SF_URL")
+      case "$SZ" in ''|*[!0-9]*) continue ;; esac
+      VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
+      printf ',\n' >> "$OTA_CACHE.tmp"
+      printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
+        "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
+      FOUND=$((FOUND + 1))
+    done
+  done
+  printf '  ]\n}\n' >> "$OTA_CACHE.tmp" || return 1
+  mv -f "$OTA_CACHE.tmp" "$OTA_CACHE" || return 1
+  printf '%s' "$WANT" > "$OTA_BRANCH_SEL" 2>/dev/null
+  printf '%s' "$DEV" > "$OTA_SELECTED" 2>/dev/null
+}
+
+ota_fetch_busy() {
+  ST="$1"
+  [ -f "$ST" ] || return 1
+  grep -q '^STATE=running' "$ST" 2>/dev/null || return 1
+  PID=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$ST" 2>/dev/null)
+  [ -n "$PID" ] || return 1
+  kill -0 "$PID" 2>/dev/null
+}
+
+ota_fetch_state() {
+  ST="$1"
+  [ -f "$ST" ] || { printf 'STATE=idle DETAIL=idle\n'; return 0; }
+  if ota_fetch_busy "$ST"; then
+    cat "$ST"
+  elif grep -q '^STATE=running' "$ST" 2>/dev/null; then
+    printf 'STATE=failed DETAIL=STALE\n'
+  else
+    cat "$ST"
+  fi
+}
+
+ota_fetch_worker() {
+  DEV="$1"
+  WANT="$2"
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+  if ota_fetch "$DEV" "$WANT"; then
+    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+  else
+    printf 'STATE=failed DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+  fi
+}
+
+ota_devices_fetch() {
+  CH=$(ota_channel) || return 1
+  URL="https://api.github.com/repos/crdroidandroid/android_vendor_crDroidOTA/contents/?ref=$CH"
+  mkdir -p "$ROOT" || return 1
+  rm -f "$OTA_DEVICES.tmp" 2>/dev/null
+  curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
+    --max-time 90 -o "$OTA_DEVICES.tmp" "$URL" || return 1
+  [ -s "$OTA_DEVICES.tmp" ] || return 1
+  grep -q '"name"' "$OTA_DEVICES.tmp" || return 1
+  mv -f "$OTA_DEVICES.tmp" "$OTA_DEVICES" || return 1
+}
+
+ota_count() {
+  [ -f "$OTA_CACHE" ] || return 1
+  grep -c '"filename"' "$OTA_CACHE" 2>/dev/null
+}
+
+ota_str() {
+  sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$OTA_CACHE" \
+    | sed -n "${1}p"
+}
+
+ota_num() {
+  sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p" "$OTA_CACHE" \
+    | sed -n "${1}p"
+}
+
+ota_busy() {
+  [ -f "$OTA_STATE" ] || return 1
+  grep -q '^STATE=running' "$OTA_STATE" || return 1
+  [ -f "$OTA_PARTS/worker.pid" ] || return 1
+  kill -0 "$(cat "$OTA_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+}
+
+ota_status() {
+  [ -n "$DIR" ] || return 1
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  printf 'STATE=%s PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s\n' \
+    "$1" "${2:-0}" "${3:-0}" "${4:-0}" "$(ota_safe "${5:-none}")" \
+    "$(ota_safe "${6:-idle}")" > "$OTA_STATE.tmp" 2>/dev/null || return 1
+  mv -f "$OTA_STATE.tmp" "$OTA_STATE" 2>/dev/null
+}
+
+ota_worker() {
+  U="$1" F="$2" H="$3" Z="$4" T="$5" N="$6"
+  mkdir -p "$OTA_PARTS" 2>/dev/null || return 1
+  printf '%s\n' "$$" > "$OTA_PARTS/worker.pid"
+  rm -f "$OTA_PARTS"/* 2>/dev/null
+  printf '%s\n' "$$" > "$OTA_PARTS/worker.pid"
+  ota_status running 0 0 "$Z" "$N" starting || return 1
+  case "$T" in ''|*[!0-9]*) T=4 ;; esac
+  [ "$T" -ge 1 ] 2>/dev/null && [ "$T" -le 16 ] 2>/dev/null || T=4
+  CHUNK=$(((Z + T - 1) / T))
+  I=0
+  START=0
+  while [ "$I" -lt "$T" ] && [ "$START" -lt "$Z" ]; do
+    END=$((START + CHUNK - 1))
+    [ "$END" -ge "$Z" ] && END=$((Z - 1))
+    curl -fLsS --retry 5 --retry-delay 2 --connect-timeout 20 \
+      -r "$START-$END" -o "$OTA_PARTS/part.$I" \
+      -w '%{http_code}' "$U" > "$OTA_PARTS/code.$I" 2> "$OTA_PARTS/log.$I" &
+    printf '%s\n' "$!" > "$OTA_PARTS/pid.$I"
+    printf '%s %s\n' "$START" "$END" > "$OTA_PARTS/range.$I"
+    START=$((END + 1))
+    I=$((I + 1))
+  done
+  R=$I
+  while :; do
+    ALIVE=0
+    J=0
+    while [ "$J" -lt "$R" ]; do
+      if [ -f "$OTA_PARTS/pid.$J" ] &&
+         kill -0 "$(cat "$OTA_PARTS/pid.$J" 2>/dev/null)" 2>/dev/null; then
+        ALIVE=1
+      fi
+      J=$((J + 1))
+    done
+    GOT=0
+    J=0
+    while [ "$J" -lt "$R" ]; do
+      S=$(stat -c %s "$OTA_PARTS/part.$J" 2>/dev/null)
+      [ -n "$S" ] && GOT=$((GOT + S))
+      J=$((J + 1))
+    done
+    PCT=$(awk -v g="$GOT" -v z="$Z" 'BEGIN {
+      p = (z > 0) ? (g * 100 / z) : 0
+      if (p > 100) p = 100
+      printf "%d", p
+    }')
+    ota_status running "$PCT" "$GOT" "$Z" "$N" ranges
+    [ "$ALIVE" -eq 0 ] && break
+    sleep 1
+  done
+  wait 2>/dev/null
+  J=0
+  while [ "$J" -lt "$R" ]; do
+    C=$(cat "$OTA_PARTS/code.$J" 2>/dev/null)
+    case "$C" in
+      206) ;;
+      200) [ "$R" -eq 1 ] || { ota_fail_status BAD_RANGE "$N" "$Z"; return 1; } ;;
+      *) ota_fail_status "HTTP_${C:-none}" "$N" "$Z"; return 1 ;;
+    esac
+    read -r A B < "$OTA_PARTS/range.$J"
+    WANT=$((B - A + 1))
+    S=$(stat -c %s "$OTA_PARTS/part.$J" 2>/dev/null)
+    [ "$S" = "$WANT" ] || { ota_fail_status PART_SIZE "$N" "$Z"; return 1; }
+    J=$((J + 1))
+  done
+  rm -f "$F.tmp" 2>/dev/null
+  : > "$F.tmp" || return 1
+  J=0
+  while [ "$J" -lt "$R" ]; do
+    cat "$OTA_PARTS/part.$J" >> "$F.tmp" || return 1
+    J=$((J + 1))
+  done
+  S=$(stat -c %s "$F.tmp" 2>/dev/null)
+  [ "$S" = "$Z" ] || { ota_fail_size "$N" "$Z"; return 1; }
+  G=$(sha256sum "$F.tmp" 2>/dev/null | cut -d' ' -f1)
+  [ "$G" = "$H" ] || { ota_fail_size "$N" "$Z"; return 1; }
+  mv -f "$F.tmp" "$F" || return 1
+  rm -rf "$OTA_PARTS" 2>/dev/null
+  ota_status done 100 "$Z" "$Z" "$N" sha256_ok
+}
+
+ota_fail_size() {
+  ota_fail_status SIZE_HASH "$1" "$2"
+}
+
+# --- LineageOS OTA downloader (same engine, official updater API) -------------
+LOS_DEVICES="$ROOT/los-devices.json"
+LOS_CACHE="$ROOT/los.json"
+LOS_BRANCH_TMP="$ROOT/.los-branch.json"
+LOS_SELECTED="$ROOT/los-device"
+LOS_BRANCH_SEL="$ROOT/los-branch-sel"
+LOS_FETCH_STATE="$DIR/.los-fetch-status"
+LOS_STATE="$DIR/.los-ota-status"
+LOS_PARTS="$DIR/.los-parts"
+
+los_devices_fetch() {
+  URL="https://download.lineageos.org/api/v1/devices"
+  mkdir -p "$ROOT" || return 1
+  rm -f "$LOS_DEVICES.tmp" 2>/dev/null
+  curl -fLsS --connect-timeout 15 --max-time 90 -o "$LOS_DEVICES.tmp" "$URL" || return 1
+  [ -s "$LOS_DEVICES.tmp" ] || return 1
+  grep -q '{' "$LOS_DEVICES.tmp" || return 1
+  mv -f "$LOS_DEVICES.tmp" "$LOS_DEVICES" || return 1
+}
+
+los_versions() {
+  if [ ! -s "$LOS_DEVICES" ] || [ -n "$(find "$LOS_DEVICES" -mmin +1440 2>/dev/null)" ]; then
+    los_devices_fetch || return 1
+  fi
+  tr '{},' '\n' < "$LOS_DEVICES" \
+    | sed -n 's/^"\([0-9][0-9.]*\)"[[:space:]]*:.*/\1/p' \
+    | sort -t. -k1,1nr -k2,2nr
+}
+
+los_devices_for() {
+  VER="$1"
+  [ ! -s "$LOS_DEVICES" ] && los_devices_fetch || true
+  awk -v v="$VER" '
+    {
+      p = index($0, "\"" v "\":[");
+      if (!p) exit;
+      rest = substr($0, p + length(v) + 4);
+      e = index(rest, "]");
+      arr = substr(rest, 1, e - 1);
+      n = split(arr, a, ",");
+      for (i = 1; i <= n; i++) {
+        gsub(/"/, "", a[i]);
+        if (a[i] != "") print a[i]
+      }
+    }
+  ' "$LOS_DEVICES"
+}
+
+los_fetch() {
+  DEV="$1"
+  WANT="$2"
+  [ -n "$DEV" ] || return 1
+  DEV=$(ota_safe "$DEV")
+  [ -n "$DEV" ] || return 1
+  mkdir -p "$ROOT" || return 1
+  VERS=$(los_versions) || return 1
+  [ -n "$VERS" ] || return 1
+  if [ -n "$WANT" ]; then
+    SELV=$(printf '%s\n' "$VERS" | grep -x "$WANT")
+    [ -n "$SELV" ] && VERS="$SELV"
+  fi
+  rm -f "$LOS_CACHE.tmp" "$LOS_BRANCH_TMP" 2>/dev/null
+  printf '{\n  "response": [\n' > "$LOS_CACHE.tmp" || return 1
+  FIRST=1
+  FOUND=0
+  for VER in $VERS; do
+    URL="https://download.lineageos.org/api/v1/$DEV/nightly/0?version=$VER"
+    curl -fLsS --connect-timeout 10 --max-time 40 -o "$LOS_BRANCH_TMP" "$URL" 2>/dev/null || continue
+    [ -s "$LOS_BRANCH_TMP" ] || continue
+    grep -q '"filename"' "$LOS_BRANCH_TMP" || continue
+    tr '{' '\n' < "$LOS_BRANCH_TMP" | awk '
+      /"filename"[[:space:]]*:/ {
+        f=""; u=""; h=""; z=""; v=""
+        if (match($0, /"filename"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
+          f=substr($0, RSTART, RLENGTH)
+          sub(/^"filename"[[:space:]]*:[[:space:]]*"/, "", f)
+          sub(/"$/, "", f)
+        }
+        if (match($0, /"url"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
+          u=substr($0, RSTART, RLENGTH)
+          sub(/^"url"[[:space:]]*:[[:space:]]*"/, "", u)
+          sub(/"$/, "", u)
+        }
+        if (match($0, /"id"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
+          h=substr($0, RSTART, RLENGTH)
+          sub(/^"id"[[:space:]]*:[[:space:]]*"/, "", h)
+          sub(/"$/, "", h)
+        }
+        if (match($0, /"size"[[:space:]]*:[[:space:]]*[0-9]+/)) {
+          z=substr($0, RSTART, RLENGTH)
+          sub(/^"size"[[:space:]]*:[[:space:]]*/, "", z)
+        }
+        if (match($0, /"version"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
+          v=substr($0, RSTART, RLENGTH)
+          sub(/^"version"[[:space:]]*:[[:space:]]*"/, "", v)
+          sub(/"$/, "", v)
+        }
+        if (f!="" && u!="" && length(h)==64 && z!="")
+          printf "    {\"filename\":\"%s\",\"download\":\"%s\",\"sha256\":\"%s\",\"size\":%s,\"version\":\"%s\",\"buildtype\":\"LineageOS\"}\n", f, u, h, z, v
+      }
+    ' > "$LOS_BRANCH_TMP.out"
+    [ -s "$LOS_BRANCH_TMP.out" ] || continue
+    if [ "$FIRST" -eq 0 ]; then printf ',\n' >> "$LOS_CACHE.tmp"; fi
+    cat "$LOS_BRANCH_TMP.out" >> "$LOS_CACHE.tmp"
+    FIRST=0
+    FOUND=$((FOUND + 1))
+  done
+  rm -f "$LOS_BRANCH_TMP.out" 2>/dev/null
+  [ "$FOUND" -gt 0 ] || { rm -f "$LOS_CACHE.tmp"; return 1; }
+  printf '  ]\n}\n' >> "$LOS_CACHE.tmp" || return 1
+  mv -f "$LOS_CACHE.tmp" "$LOS_CACHE" || return 1
+  printf '%s' "$WANT" > "$LOS_BRANCH_SEL" 2>/dev/null
+  printf '%s' "$DEV" > "$LOS_SELECTED" 2>/dev/null
+}
+
+los_fetch_worker() {
+  DEV="$1"; WANT="$2"
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+  if los_fetch "$DEV" "$WANT"; then
+    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+  else
+    printf 'STATE=failed DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+  fi
+}
+
+los_status() {
+  [ -n "$DIR" ] || return 1
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  printf 'STATE=%s PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s\n' \
+    "$1" "${2:-0}" "${3:-0}" "${4:-0}" "$(ota_safe "${5:-none}")" \
+    "$(ota_safe "${6:-idle}")" > "$LOS_STATE.tmp" 2>/dev/null || return 1
+  mv -f "$LOS_STATE.tmp" "$LOS_STATE" 2>/dev/null
+}
+
+los_busy() {
+  [ -f "$LOS_STATE" ] || return 1
+  grep -q '^STATE=running' "$LOS_STATE" || return 1
+  [ -f "$LOS_PARTS/worker.pid" ] || return 1
+  kill -0 "$(cat "$LOS_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+}
+
+los_worker() {
+  OTA_STATE="$LOS_STATE" OTA_PARTS="$LOS_PARTS" ota_worker "$@"
+}
+
+los_count() {
+  [ -f "$LOS_CACHE" ] || return 1
+  grep -c '"filename"' "$LOS_CACHE" 2>/dev/null
+}
+
+los_str() {
+  sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$LOS_CACHE" \
+    | sed -n "${1}p"
+}
+
+los_num() {
+  sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p" "$LOS_CACHE" \
+    | sed -n "${1}p"
+}
+
 case "$ACT" in
   status)
     S=$(slot)
@@ -830,8 +1387,277 @@ case "$ACT" in
     kb_restore || exit 1
     ;;
 
+  payload-src)
+    say "SOURCES=$(payload_sources)"
+    ;;
+
+  payload-list)
+    [ -n "$2" ] || payload_fail "SOURCE_MISSING"
+    P=$(payload_resolve "$2") || payload_fail "SOURCE_INVALID"
+    OUT=$("$PD" list "$P" 2>&1) || payload_fail "$(printf '%s\n' "$OUT" | tail -n 1)"
+    NAMES=$(printf '%s\n' "$OUT" | sed -n 's/^PARTITION=//p' | paste -sd, -)
+    COUNT=$(printf '%s\n' "$OUT" | sed -n 's/^PARTITIONS=//p')
+    [ -n "$NAMES" ] || payload_fail "NO_PARTITIONS"
+    say "COUNT=$COUNT PARTITIONS=$NAMES"
+    ;;
+
+  ota-worker)
+    ota_worker "$2" "$3" "$4" "$5" "$6" "$7" || exit 1
+    ;;
+
+  ota-fetch-worker)
+    ota_fetch_worker "$2" "$3" || exit 1
+    ;;
+
+  ota-status)
+    if [ -f "$OTA_STATE" ]; then
+      cat "$OTA_STATE"
+    else
+      say "STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle"
+    fi
+    ;;
+
+  ota-device)
+    D=$(ota_device 2>/dev/null) || D=
+    say "DEVICE=${D:-none}"
+    ;;
+
+  ota-devices)
+    if [ ! -s "$OTA_DEVICES" ] || [ -n "$(find "$OTA_DEVICES" -mmin +1440 2>/dev/null)" ]; then
+      ota_devices_fetch || ota_fail "OTA_DEVICES_FAILED"
+    fi
+    C=$(grep -c '"name":.*\.json"' "$OTA_DEVICES" 2>/dev/null)
+    [ -s "$OTA_DEVICES" ] || ota_fail "OTA_ENCODE_FAILED"
+    D=$(ota_device 2>/dev/null) || D=none
+    printf 'COUNT=%s CURRENT=%s CHANNEL=%s JSON=' \
+      "${C:-0}" "${D:-none}" "$(ota_channel)"
+    base64 -w0 "$OTA_DEVICES" || ota_fail "OTA_ENCODE_FAILED"
+    printf '\n'
+    ;;
+
+  ota-branches)
+    printf 'CURRENT=%s BRANCHES=%s\n' "$(ota_channel)" "$(ota_branches | paste -sd, -)"
+    ;;
+
+  ota-fetch-start)
+    DEV="$2"
+    WANT="$3"
+    if ota_fetch_busy "$OTA_FETCH_STATE"; then ota_fail "OTA_FETCH_BUSY"; fi
+    rm -f "$OTA_FETCH_STATE" 2>/dev/null
+    setsid sh "$0" ota-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
+    say "STARTED=1"
+    ;;
+
+  ota-fetch-status)
+    say "$(ota_fetch_state "$OTA_FETCH_STATE")"
+    ;;
+
+  ota-list)
+    DEV="$2"
+    WANT="$3"
+    if [ -n "$DEV" ]; then
+      SEL=$(cat "$OTA_SELECTED" 2>/dev/null)
+      CUR=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
+      if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$OTA_CACHE" ]; then
+        ota_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+      fi
+    elif [ ! -f "$OTA_CACHE" ]; then
+      ota_fetch || ota_fail "OTA_FETCH_FAILED"
+    fi
+    C=$(ota_count) || ota_fail "OTA_EMPTY"
+    [ "${C:-0}" -gt 0 ] || ota_fail "OTA_EMPTY"
+    B=$(base64 -w0 "$OTA_CACHE" 2>/dev/null) || ota_fail "OTA_ENCODE_FAILED"
+    SEL=$(cat "$OTA_SELECTED" 2>/dev/null)
+    FILTER=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
+    say "COUNT=$C DEVICE=${SEL:-none} CHANNEL=$(ota_channel) FILTER=${FILTER:-all} JSON=$B"
+    ;;
+
+  ota-download)
+    E="${2:-1}"
+    T="${3:-4}"
+    DEV="$4"
+    DEST=$(ota_target "$5") || ota_fail "BAD_TARGET"
+    WANT="$6"
+    case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+    case "$T" in ''|*[!0-9]*) ota_fail "BAD_THREADS" ;; esac
+    [ "$T" -ge 1 ] && [ "$T" -le 16 ] || ota_fail "BAD_THREADS"
+    if [ -n "$DEV" ]; then
+      DEV=$(ota_safe "$(printf '%s' "$DEV" | tr 'A-Z' 'a-z')")
+      SEL=$(cat "$OTA_SELECTED" 2>/dev/null)
+      CUR=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
+      if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$OTA_CACHE" ]; then
+        ota_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+      fi
+    else
+      [ -f "$OTA_CACHE" ] || ota_fetch || ota_fail "OTA_FETCH_FAILED"
+    fi
+    C=$(ota_count) || ota_fail "OTA_EMPTY"
+    [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
+    F=$(ota_str "$E" filename)
+    U=$(ota_str "$E" download)
+    H=$(ota_str "$E" sha256)
+    Z=$(ota_num "$E" size)
+    [ -n "$F" ] && [ -n "$U" ] && [ -n "$H" ] && [ -n "$Z" ] || ota_fail "OTA_BAD_ENTRY"
+    F=$(ota_safe "${F##*/}")
+    [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
+    ota_busy && ota_fail "OTA_BUSY"
+    mkdir -p "$DEST" "$DIR" "$OTA_PARTS" || ota_fail "DIR_FAILED"
+    rm -rf "$OTA_PARTS" 2>/dev/null
+    mkdir -p "$OTA_PARTS" || ota_fail "DIR_FAILED"
+    ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    setsid sh "$0" ota-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
+      </dev/null >/dev/null 2>&1 &
+    say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
+    ;;
+
+  ota-cancel)
+    ota_busy || ota_fail "OTA_IDLE"
+    for P in "$OTA_PARTS"/pid.*; do
+      [ -f "$P" ] && kill -TERM "$(cat "$P" 2>/dev/null)" 2>/dev/null
+    done
+    kill -TERM "$(cat "$OTA_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+    ota_status cancelled 0 0 0 none cancelled
+    rm -rf "$OTA_PARTS" 2>/dev/null
+    say "CANCELLED=1"
+    ;;
+
+  los-worker)
+    los_worker "$2" "$3" "$4" "$5" "$6" "$7" || exit 1
+    ;;
+
+  los-fetch-worker)
+    los_fetch_worker "$2" "$3" || exit 1
+    ;;
+
+  los-status)
+    if [ -f "$LOS_STATE" ]; then
+      cat "$LOS_STATE"
+    else
+      say "STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle"
+    fi
+    ;;
+
+  los-devices)
+    C=$(los_versions | paste -sd, -)
+    D=$(ota_device 2>/dev/null) || D=none
+    say "VERSIONS=$C CURRENT=$D"
+    ;;
+
+  los-device-list)
+    VER="$2"
+    [ -n "$VER" ] || VER=$(los_versions | head -1)
+    DEVICES=$(los_devices_for "$VER" | paste -sd, -)
+    D=$(los_device 2>/dev/null) || D=none
+    say "VERSION=$VER CURRENT=$D DEVICES=$DEVICES"
+    ;;
+
+  los-fetch-start)
+    DEV="$2"
+    WANT="$3"
+    if ota_fetch_busy "$LOS_FETCH_STATE"; then ota_fail "OTA_FETCH_BUSY"; fi
+    rm -f "$LOS_FETCH_STATE" 2>/dev/null
+    setsid sh "$0" los-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
+    say "STARTED=1"
+    ;;
+
+  los-fetch-status)
+    say "$(ota_fetch_state "$LOS_FETCH_STATE")"
+    ;;
+
+  los-list)
+    DEV="$2"
+    WANT="$3"
+    if [ -n "$DEV" ]; then
+      SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
+      CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
+      if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
+        los_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+      fi
+    elif [ ! -f "$LOS_CACHE" ]; then
+      los_fetch || ota_fail "OTA_FETCH_FAILED"
+    fi
+    C=$(los_count) || ota_fail "OTA_EMPTY"
+    [ "${C:-0}" -gt 0 ] || ota_fail "OTA_EMPTY"
+    B=$(base64 -w0 "$LOS_CACHE" 2>/dev/null) || ota_fail "OTA_ENCODE_FAILED"
+    SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
+    FILTER=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
+    say "COUNT=$C DEVICE=${SEL:-none} CHANNEL=LineageOS FILTER=${FILTER:-all} JSON=$B"
+    ;;
+
+  los-download)
+    E="${2:-1}"
+    T="${3:-4}"
+    DEV="$4"
+    DEST=$(ota_target "$5") || ota_fail "BAD_TARGET"
+    WANT="$6"
+    case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+    case "$T" in ''|*[!0-9]*) ota_fail "BAD_THREADS" ;; esac
+    [ "$T" -ge 1 ] && [ "$T" -le 16 ] || ota_fail "BAD_THREADS"
+    if [ -n "$DEV" ]; then
+      DEV=$(ota_safe "$DEV")
+      SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
+      CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
+      if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
+        los_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+      fi
+    else
+      [ -f "$LOS_CACHE" ] || los_fetch || ota_fail "OTA_FETCH_FAILED"
+    fi
+    C=$(los_count) || ota_fail "OTA_EMPTY"
+    [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
+    F=$(los_str "$E" filename)
+    U=$(los_str "$E" download)
+    H=$(los_str "$E" sha256)
+    Z=$(los_num "$E" size)
+    [ -n "$F" ] && [ -n "$U" ] && [ -n "$H" ] && [ -n "$Z" ] || ota_fail "OTA_BAD_ENTRY"
+    F=$(ota_safe "${F##*/}")
+    [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
+    los_busy && ota_fail "OTA_BUSY"
+    mkdir -p "$DEST" "$DIR" "$LOS_PARTS" || ota_fail "DIR_FAILED"
+    rm -rf "$LOS_PARTS" 2>/dev/null
+    mkdir -p "$LOS_PARTS" || ota_fail "DIR_FAILED"
+    los_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    setsid sh "$0" los-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
+      </dev/null >/dev/null 2>&1 &
+    say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
+    ;;
+
+  los-cancel)
+    los_busy || ota_fail "OTA_IDLE"
+    for P in "$LOS_PARTS"/pid.*; do
+      [ -f "$P" ] && kill -TERM "$(cat "$P" 2>/dev/null)" 2>/dev/null
+    done
+    kill -TERM "$(cat "$LOS_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+    los_status cancelled 0 0 0 none cancelled
+    rm -rf "$LOS_PARTS" 2>/dev/null
+    say "CANCELLED=1"
+    ;;
+
+  payload-dump)
+    [ -n "$2" ] || payload_fail "SOURCE_MISSING"
+    [ -n "$3" ] || payload_fail "SELECTION_MISSING"
+    SEL="$3"
+    DEST=$(ota_target "$4") || payload_fail "BAD_TARGET"
+    mkdir -p "$DEST" 2>/dev/null || payload_fail "DIR_FAILED"
+    P=$(payload_resolve "$2") || payload_fail "SOURCE_INVALID"
+    OUT=$("$PD" dump "$P" "$DEST" "$SEL" 2>&1) || payload_fail "$(printf '%s\n' "$OUT" | tail -n 1)"
+    BAD=0
+    FILES=
+    for E in $(printf '%s\n' "$OUT" | sed -n 's/^EXPECTED=//p'); do
+      N=${E%%:*}
+      H=${E#*:}
+      F="$DEST/$N.img"
+      [ -f "$F" ] || { BAD=$((BAD + 1)); continue; }
+      G=$(sha256sum "$F" 2>/dev/null | cut -d' ' -f1)
+      [ "$G" = "$H" ] || BAD=$((BAD + 1))
+      FILES="$FILES $N.img"
+    done
+    NDUMP=$(printf '%s\n' "$OUT" | sed -n 's/^DUMPED=//p')
+    say "DUMPED=$NDUMP BAD=$BAD TARGET=$DEST FILES=$FILES"
+    ;;
+
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-status|ota-cancel|ota-worker"
     exit 1
     ;;
 esac

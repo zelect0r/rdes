@@ -62,6 +62,24 @@ assets.
   replaces the manual `dd` command after an OTA or root-manager update.
 - **Export state report**: writes status plus Safety Check output to
   `/sdcard/Download/rdes/rdes-report.txt` for comparison across boots.
+- **crDroid OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
+  lists all officially supported crDroid devices for the current Android
+  branch, lets you pick any device, then any build from its official OTA JSON
+  and a thread count from 1 to 16. The ZIP is downloaded in HTTP ranges into
+  `/sdcard/Download/rdes/` and verified against its size and SHA-256. Progress
+  is polled in the WebUI and the download can be cancelled. SourceForge-only
+  builds are included and marked `[SF]`; their size is read from the download
+  header. Nothing is flashed and the device is not rebooted.
+- **LineageOS OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
+  uses the official LineageOS updater API, offers every device for the selected
+  Android version and downloads the chosen nightly with the same 1–16 range
+  engine into `/sdcard/Download/rdes/`. The SHA-256 from the API `id` is verified
+  and the download can be cancelled. No flash and no reboot.
+- **Payload tools** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
+  list partitions, and extract selected images directly from a ZIP (no manual
+  unpacking needed). Images are written to `/sdcard/Download/rdes/` and checked
+  against the SHA-256 from the payload manifest. The dumper supports full
+  payloads with raw, XZ and bzip2 operations and never flashes or reboots.
 - **Keybox → crDroid** is hidden when no crDroid signature is detected, since
   the handoff has no effect on other ROMs. If signature detection fails, the
   button stays visible and warns before the import instead. The import itself
@@ -92,7 +110,8 @@ assets.
     for the stock image.
   - If you do not already have copies:
     - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
-      (for example with `payload-dumper-go` or another payload dumper).
+      with the WebUI **Payload tools** (directly from the OTA ZIP), or with
+      `payload-dumper-go` / another payload dumper.
     - **Patched:** while root is still on, dump the active boot partition, e.g.
       `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
       (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the `by-name` symlink
@@ -110,6 +129,12 @@ assets.
 | `apatch-on-YYYYmmdd-HHMMSS.img` | Timestamped dump created by **Update root-on image**; newest one wins over the older images |
 | `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** or automatically by **Disable Root** |
 | `rdes-report.txt` | Status + Safety Check export created by **Export state report** |
+| `crDroidAndroid-*.zip` | OTA ZIP created by **crDroid OTA downloader** (verified) |
+| `*.img` extracted from `payload.bin` | Partition images created by **Payload tools**; `boot.img` here is the stock image |
+| `payload-dump.bin`, `.payload-source` | Internal cache for the direct-ZIP payload dumper |
+| `lineage-*.zip` | OTA ZIP created by **LineageOS OTA downloader** (verified) |
+| `.ota-status`, `.ota-fetch-status`, `.ota-parts/` | Internal progress/status files for the crDroid downloader |
+| `.los-ota-status`, `.los-fetch-status`, `.los-parts/` | Internal progress/status files for the LineageOS downloader |
 | `root-on.zip` | Manual-install fallback ZIP |
 
 `/data/adb/rdes/keybox/` holds the temporary handoff backup: `keybox.xml`,
@@ -127,7 +152,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.6.2.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.7.0.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
