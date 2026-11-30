@@ -6,6 +6,8 @@ protected devices, the ORS and `root-on.zip` remain as fallbacks. Everything
 ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
 assets.
 
+> **MMRL:** Please use [MMRL v34016](https://github.com/MMRLApp/MMRL/releases/tag/v34016) with [ZAMR](https://github.com/zelect0r/zamr) (MMRL base URL: https://zelect0r.github.io/zamr/). Other MMRL versions are currently broken.
+
 - **Module id:** `rdes`
 - **Module name:** `Root Disable Enable Switch`
 - **Works on:** any A/B Android device with a root manager and OrangeFox - including OnePlus 8T / KB2003 (verified there: Android 17, APatch, active slot `_b`)
