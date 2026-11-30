@@ -72,7 +72,7 @@ assets.
   header. Nothing is flashed and the device is not rebooted.
 - **LineageOS OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
   uses the official LineageOS updater API, offers every device for the selected
-  Android version and downloads the chosen nightly with the same 1–16 range
+  Android version and downloads the chosen nightly with the same 1-16 range
   engine into `/sdcard/Download/rdes/`. The SHA-256 from the API `id` is verified
   and the download can be cancelled. No flash and no reboot.
 - **Payload tools** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
@@ -100,8 +100,8 @@ assets.
   [OrangeFox R11.3 V33](https://github.com/Wishmasterflo/device_oneplus_opkona/releases/tag/R11.3_V33)
   (`OrangeFox-R11.3-OPKONA-V33.img`).
 - Two boot images in the download folder:
-  - `boot.img` — stock image from your ROM build (root off)
-  - `apatch*.img` — APatch-patched image (root on)
+  - `boot.img` - stock image from your ROM build (root off)
+  - `apatch*.img` - APatch-patched image (root on)
   - Patched images do **not** need to be renamed: `apatch*.img`,
     `magisk_patched*.img`, `magisk*.img`, `kernelsu*.img`, `ksu*.img`,
     `rooted*.img`, `boot-patched*.img`, `boot_patched*.img` and `patched*.img`
@@ -152,7 +152,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.7.0.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.7.1.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
@@ -257,8 +257,8 @@ Keybox lookup order:
 
 The first handoff wins: later imports never overwrite the saved original.
 While the patched boot image is written, Undo returns the XML byte-exact to
-its saved source path — and also to `/data/adb/tricky_store/keybox.xml` if the
-source was elsewhere — then removes the `Settings.Secure` keybox key plus the
+its saved source path - and also to `/data/adb/tricky_store/keybox.xml` if the
+source was elsewhere - then removes the `Settings.Secure` keybox key plus the
 `spoof_trickystore_target`, `spoof_trickystore_patch` and `spoof_pif_config`
 values this import wrote, restoring any previous values. Older handoffs that
 pre-date PIF support are migrated so their live PIF value is removed too. The
@@ -287,13 +287,13 @@ sh build.sh
 
 This produces:
 
-- `rdes-v<version>.zip` — module ZIP containing:
+- `rdes-v<version>.zip` - module ZIP containing:
   - `module.prop`, `customize.sh`, `action.sh`
   - `tools/webui.sh`
   - `webroot/index.html`
   - `README.md`
   - `assets/root-on.zip` (the fallback ZIP, as in previous builds)
-- `root-on.zip` — standalone OrangeFox recovery ZIP
+- `root-on.zip` - standalone OrangeFox recovery ZIP
 
 `Prepare folder` copies `assets/root-on.zip` to `/sdcard/Download/rdes/root-on.zip`.
 

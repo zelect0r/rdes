@@ -1,6 +1,6 @@
 #!/system/bin/sh
 #
-# Root Disable Enable Switch — Modul-Action.
+# Root Disable Enable Switch - Modul-Action.
 # Erster Aufruf: bestätigen (Marker wird angelegt).
 # Zweiter Aufruf: Stock-Image flashen + OrangeFox-ORS schreiben.
 #

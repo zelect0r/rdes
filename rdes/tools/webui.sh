@@ -1,6 +1,6 @@
 #!/system/bin/sh
 #
-# Root Disable Enable Switch WebUI helper — läuft als root über die Manager-Bridge.
+# Root Disable Enable Switch WebUI helper - läuft als root über die Manager-Bridge.
 # Aktionen: status | prepare | disable | enable | doctor | restore
 # Ausgabe: KEY=value Zeilen (status) oder OK/Fehlermeldung.
 
@@ -467,7 +467,7 @@ kb_restore() {
 
 # Undo path: give the XML back to TrickyStore and remove crDroid's base64
 # keybox while the patched boot image is being written. Unlike kb_restore()
-# this does NOT put an old Secure value back — root-on means TrickyStore owns
+# this does NOT put an old Secure value back - root-on means TrickyStore owns
 # the keybox again.
 kb_handback() {
   [ -f "$KBSTATE" ] || return 0
@@ -1043,6 +1043,7 @@ los_fetch() {
     [ -s "$LOS_BRANCH_TMP" ] || continue
     grep -q '"filename"' "$LOS_BRANCH_TMP" || continue
     tr '{' '\n' < "$LOS_BRANCH_TMP" | awk '
+      BEGIN { n = 0 }
       /"filename"[[:space:]]*:/ {
         f=""; u=""; h=""; z=""; v=""
         if (match($0, /"filename"[[:space:]]*:[[:space:]]*"[^"]*"/)) {
@@ -1069,8 +1070,10 @@ los_fetch() {
           sub(/^"version"[[:space:]]*:[[:space:]]*"/, "", v)
           sub(/"$/, "", v)
         }
-        if (f!="" && u!="" && length(h)==64 && z!="")
+        if (f!="" && u!="" && length(h)==64 && z!="") {
+          if (n++ > 0) printf ",\n"
           printf "    {\"filename\":\"%s\",\"download\":\"%s\",\"sha256\":\"%s\",\"size\":%s,\"version\":\"%s\",\"buildtype\":\"LineageOS\"}\n", f, u, h, z, v
+        }
       }
     ' > "$LOS_BRANCH_TMP.out"
     [ -s "$LOS_BRANCH_TMP.out" ] || continue

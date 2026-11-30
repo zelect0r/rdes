@@ -1,6 +1,6 @@
 #!/sbin/sh
 #
-# root-on.zip — Auto-Restore in OrangeFox/TWRP
+# root-on.zip - Auto-Restore in OrangeFox/TWRP
 # update-binary ist bewusst ein Shell-Skript (SuperSU-Methode), damit keine
 # kompilierte Edify-Binary noetig ist. Die updater-script Datei ist nur Dummy.
 #

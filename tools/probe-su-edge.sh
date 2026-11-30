@@ -1,6 +1,6 @@
 #!/system/bin/sh
 #
-# probe-su-edge.sh — read-only origin check for "shell -> su:process transition"
+# probe-su-edge.sh - read-only origin check for "shell -> su:process transition"
 #
 # Ziel: Feststellen, ob der Typ `su` bzw. die Regel shell -> su aus der
 # ROM-Policy stammt oder erst nach dem Policy-Load durch den Root-Patch

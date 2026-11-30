@@ -30,7 +30,7 @@ build('root-on.zip', [
     (us, 'META-INF/com/google/android/updater-script', 0o644),
 ])
 
-# 2) Modul-ZIP – alles in einem: action.sh, WebUI, Helper, Asset
+# 2) Modul-ZIP - alles in einem: action.sh, WebUI, Helper, Asset
 build('rdes.zip', [
     ('rdes/module.prop',                  'module.prop',                    0o644),
     ('rdes/customize.sh',                 'customize.sh',                   0o755),
