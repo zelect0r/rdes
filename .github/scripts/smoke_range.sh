@@ -57,13 +57,13 @@ run_worker() {
   WORKER_THREADS=$1 \
   WORKER_RETRY=${2:-0} \
   sh -c '
-    . "$WORKER_HELPER" status >/dev/null 2>&1 || true
+    . "$WORKER_HELPER" >/dev/null 2>&1 || true
     DIR=$WORKER_DIR
     OTA_STATE=$WORKER_STATE
     OTA_PARTS=$WORKER_PARTS
     ota_worker "$WORKER_URL" "$WORKER_FILE" "$WORKER_HASH" \
       "$WORKER_SIZE" "$WORKER_THREADS" smoke "$WORKER_RETRY"
-  '
+  ' sh status
 }
 
 check_done() {
