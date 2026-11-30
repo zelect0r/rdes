@@ -211,8 +211,8 @@ the last output line.
 ## How it works
 
 <p align="center">
-  <img src="Screenshot_20261130-154755_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
-  <img src="Screenshot_20261130-154759_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
+  <img src="Screenshot_20261130-165506_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
+  <img src="Screenshot_20261130-165514_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
   <img src="photo_2026-11-30_09-00-20.jpg" alt="rdes WebUI - screenshot 3" width="240">
 </p>
 
