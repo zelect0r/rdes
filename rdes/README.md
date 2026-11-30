@@ -106,7 +106,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download `rdes.zip`.
+1. Download the module ZIP from the latest release (for example `rdes-v1.6.1.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
@@ -241,7 +241,7 @@ sh build.sh
 
 This produces:
 
-- `rdes.zip` — module ZIP containing:
+- `rdes-v<version>.zip` — module ZIP containing:
   - `module.prop`, `customize.sh`, `action.sh`
   - `tools/webui.sh`
   - `webroot/index.html`
