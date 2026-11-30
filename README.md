@@ -44,6 +44,10 @@ assets.
   so STRONG still works while root is off.
   **Undo Disable Root** gives the XML back to TrickyStore and removes the
   crDroid keybox, target, patch and PIF values immediately.
+  This handoff is intended **exclusively for official crDroid builds**, whose
+  framework reads these `Settings.Secure` keys while root is off. It is not a
+  generic keybox/PIF bridge: other ROMs do not consume these values, so the
+  import has no effect there (Undo still removes them).
 - **Reset Play Store** (next to the keybox button): clears Play Store,
   Play Services and Google Services Framework data after confirmation.
 
