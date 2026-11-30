@@ -68,15 +68,21 @@ assets.
   lists all officially supported crDroid devices for the current Android
   branch, lets you pick any device, then any build from its official OTA JSON
   and a thread count from 1 to 16. The ZIP is downloaded in HTTP ranges into
-  `/sdcard/Download/rdes/` and verified against its size and SHA-256. Progress
-  is polled in the WebUI and the download can be cancelled. SourceForge-only
-  builds are included and marked `[SF]`, their size is read from the download
-  header. Nothing is flashed and the device is not rebooted.
+  `/sdcard/Download/rdes/` and verified against its size and SHA-256. If a
+  mirror ignores `Range` and answers `200` instead of `206`, the worker retries
+  once as a single stream before reporting `BAD_RANGE`. Progress is polled in
+  the WebUI and the download can be cancelled. SourceForge-only builds are
+  included and marked `[SF]`, their size is read from the download header.
+  **Verify ZIP** rechecks an already downloaded file in the target folder
+  against the catalog size and SHA-256 without downloading it again. Nothing
+  is flashed and the device is not rebooted.
 - **LineageOS OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
   uses the official LineageOS updater API, offers every device for the selected
   Android version and downloads the chosen nightly with the same 1-16 range
   engine into `/sdcard/Download/rdes/`. The SHA-256 from the API `id` is verified
-  and the download can be cancelled. No flash and no reboot.
+  and the download can be cancelled. **Verify ZIP** rechecks an existing file
+  in the target folder against that SHA-256 without downloading it again. The
+  same `200`-fallback applies. No flash and no reboot.
 - **Payload tools** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
   list partitions, and extract selected images directly from a ZIP (no manual
   unpacking needed). Images are written to `/sdcard/Download/rdes/` and checked
@@ -154,7 +160,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.7.2.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.7.3.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
@@ -175,6 +181,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Keybox → crDroid** | Optional: imports `keybox.xml`, target list, patch level and PIF config into crDroid after backing up the old values and file |
 | **Reset Play Store** | Clears Play Store / Play Services / GSF data after confirmation |
+| **Verify ZIP** | In the crDroid and LineageOS panels: checks an existing ZIP in the target folder against catalog size and SHA-256, without downloading again |
 | **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img`, stages the restore and resets Play data for a fresh certification check |
 | **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
