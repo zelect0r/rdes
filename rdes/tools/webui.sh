@@ -1396,6 +1396,17 @@ case "$ACT" in
     if crdroid_detected; then say "CRDROID=yes"; else say "CRDROID=no"; fi
     ;;
 
+  clear-staged)
+    # Only remove the staged restore copy. A pending OrangeFox restore must
+    # never be invalidated by this action.
+    if [ -f /data/unencrypted/rdes-pending ]; then
+      say "ERROR: pending restore active"
+      exit 1
+    fi
+    rm -f /data/unencrypted/rdes-on.img /data/cache/rdes-on.img 2>/dev/null
+    say "OK_CLEAR_STAGED"
+    ;;
+
   dump-on)
     OUT=$(dump_on_image) || { say "ERROR: aktives Boot-Image konnte nicht gesichert werden."; exit 1; }
     say "OK_DUMP:$OUT"

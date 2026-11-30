@@ -33,6 +33,27 @@ if (detailsCount !== 12 || secbtnCount !== 12) {
   fail(`expected 12 sections with secbtn summaries, got details=${detailsCount} summaries=${secbtnCount}`);
 }
 
+// Theme matrix: 3 display modes and 8 accents with complete token sets.
+const modes = html.match(/const MODES = \[([\s\S]*?)\];/);
+const accents = html.match(/const ACCENTS = \[([\s\S]*?)\];/);
+if (!modes || !accents) fail('theme matrix definitions missing');
+const modeCodes = [...modes[1].matchAll(/\['([a-z]+)'/g)].map(m => m[1]);
+const accentCodes = [...accents[1].matchAll(/\['([a-z]+)'/g)].map(m => m[1]);
+if (modeCodes.join(',') !== 'dark,light,amoled') {
+  fail(`expected 3 display modes, got ${modeCodes.join(',')}`);
+}
+if (accentCodes.length !== 8) fail(`expected 8 accents, got ${accentCodes.length}`);
+for (const code of accentCodes) {
+  const rule = html.match(new RegExp(`body\\[data-accent="${code}"\\]\\{([^}]*)\\}`));
+  const tokens = ['--accent:', '--accent-soft:', '--accent-border:', '--accent-ink:'];
+  if (!rule || !tokens.every(token => rule[1].includes(token))) {
+    fail(`accent ${code} is missing a color token`);
+  }
+}
+if (!html.includes('body[data-theme="light"] button.sec')) {
+  fail('light theme button override missing');
+}
+
 // Repo-wide text checks: no HTML entity typo and no typographic dashes.
 const binaryExt = new Set([
   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.zip', '.bin', '.img',
@@ -64,4 +85,4 @@ for (const file of tracked) {
 }
 if (problems.length) fail(`text checks:\n  ${problems.join('\n  ')}`);
 
-console.log(`UI OK: ${scripts.length} script block(s), 12 closed secbtn sections, ${tracked.length} text files checked`);
+console.log(`UI OK: ${scripts.length} script block(s), 12 closed secbtn sections, 3 modes x 8 accents, ${tracked.length} text files checked`);

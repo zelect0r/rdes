@@ -30,15 +30,26 @@ assets.
   hashes of the active `boot_<slot>` against the expected image and the staged
   `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
   before disabling root.
+- **Stale staged restore** after an external APatch, Magisk, kernel or boot
+  change: the old `/data/unencrypted/rdes-on.img` no longer matches the current
+  patched image. Safety Check shows it as a warning, not a fatal error, while
+  no restore is pending. The next **Disable Root** stages the current image
+  again. **Delete Old Restore File** appears under Instructions - Safety &
+  Notes only for that warning. It removes the old staged copy without flashing
+  or rebooting and is blocked while a restore is pending. Long-press the button
+  to show a short explanation in any language.
 - WebUI language button at the top right: English, German, French, Spanish,
   Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch,
   Czech, Hindi, Arabic, Brazilian Portuguese and Indonesian. It defaults to the
   system language and remembers a manual choice. Arabic switches the WebUI to
   right-to-left layout.
   The menu uses the shared `webroot/i18n.js` helper, each module keeps its own dictionary.
-- Theme button directly below the language button: Dark, Light, Blue, Green and
-  AMOLED color sets. The choice is stored locally in WebUI storage and applied
-  to buttons, status, menus, dialog and doctor output.
+- Two buttons directly below the language button: the mode button switches
+  between Dark, Light and AMOLED, the accent button between eight colors
+  (Blue, Green, Red, Purple, Orange, Cyan, Pink, Yellow). Both are independent,
+  stored locally in WebUI storage and applied to buttons, status, menus,
+  dialog and doctor output. The accent menu shows a color dot for each entry
+  and a check mark on the active one.
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
 - **Keybox → crDroid** (optional, above Disable Root): imports the current
   `keybox.xml` into crDroid's `Settings.Secure` while root is still active.
@@ -177,6 +188,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 |---|---|
 | **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
 | **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
+| **Delete Old Restore File** | Shown only when a stale restore is detected; removes the outdated staged copy, blocked while a restore is pending; long-press shows help |
 | **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots (also done automatically before disabling) |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Keybox → crDroid** | Optional: imports `keybox.xml`, target list, patch level and PIF config into crDroid after backing up the old values and file |
@@ -186,7 +198,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
 | **🌐 language button** | Switches the whole UI (including status and messages). **Auto (system)** follows the WebView locale |
-| **🎨 theme button** | Switches between Dark, Light, Blue, Green and AMOLED, the choice is remembered |
+| **🌙 mode button** | Switches between Dark, Light and AMOLED, the choice is remembered |
+| **🎨 accent button** | Switches between 8 accent colors (Blue, Green, Red, Purple, Orange, Cyan, Pink, Yellow), independent of the mode; color dot and check mark show the selection |
 
 The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
 Its buttons are intentionally compact rather than full-width. Status is emitted
