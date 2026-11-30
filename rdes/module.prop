@@ -3,4 +3,4 @@ name=Root Disable Enable Switch
 version=v1.7.1
 versionCode=112
 author=zelect0r
-description=Enable/disable root via WebUI; OrangeFox auto-restores apatch*.img without manual flashing.
+description=Enable/disable root via WebUI. OrangeFox auto-restores apatch*.img without manual flashing.

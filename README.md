@@ -2,7 +2,7 @@
 
 Root off for daily use, root back on by booting OrangeFox. A small one-time
 hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
-protected devices; the ORS and `root-on.zip` remain as fallbacks. Everything
+protected devices, the ORS and `root-on.zip` remain as fallbacks. Everything
 ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
 assets.
 
@@ -17,9 +17,9 @@ assets.
 - User-supplied images always take priority over the built-in defaults.
 - One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
 - **Prepare folder** and **Disable Root** both back up `recovery_a.img` and
-  `recovery_b.img` into `/sdcard/Download/rdes/` before anything is flashed;
+  `recovery_b.img` into `/sdcard/Download/rdes/` before anything is flashed.
   existing backups are never overwritten.
-- OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
+- OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN).
   `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
 - WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
   encryption, hook and pending state. The layout adapts to narrow and 1080p
@@ -33,7 +33,7 @@ assets.
   Czech, Hindi, Arabic, Brazilian Portuguese and Indonesian. It defaults to the
   system language and remembers a manual choice. Arabic switches the WebUI to
   right-to-left layout.
-  The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
+  The menu uses the shared `webroot/i18n.js` helper, each module keeps its own dictionary.
 - Theme button directly below the language button: Dark, Light, Blue, Green and
   AMOLED color sets. The choice is stored locally in WebUI storage and applied
   to buttons, status, menus, dialog and doctor output.
@@ -58,7 +58,7 @@ assets.
   check (slot, device, image magic or hash mismatch) fails.
 - **Update root-on image** (while root is on): dumps the active boot partition
   to a timestamped `apatch-on-*.img` in `/sdcard/Download/rdes/`. Existing
-  images are not overwritten; the newest dump takes priority for Undo. This
+  images are not overwritten, the newest dump takes priority for Undo. This
   replaces the manual `dd` command after an OTA or root-manager update.
 - **Export state report**: writes status plus Safety Check output to
   `/sdcard/Download/rdes/rdes-report.txt` for comparison across boots.
@@ -68,7 +68,7 @@ assets.
   and a thread count from 1 to 16. The ZIP is downloaded in HTTP ranges into
   `/sdcard/Download/rdes/` and verified against its size and SHA-256. Progress
   is polled in the WebUI and the download can be cancelled. SourceForge-only
-  builds are included and marked `[SF]`; their size is read from the download
+  builds are included and marked `[SF]`, their size is read from the download
   header. Nothing is flashed and the device is not rebooted.
 - **LineageOS OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
   uses the official LineageOS updater API, offers every device for the selected
@@ -114,7 +114,7 @@ assets.
       `payload-dumper-go` / another payload dumper.
     - **Patched:** while root is still on, dump the active boot partition, e.g.
       `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
-      (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the `by-name` symlink
+      (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`, the `by-name` symlink
       resolves to the real block device). If you only have the stock image,
       patch a copy with APatch instead.
 
@@ -126,11 +126,11 @@ assets.
 |---|---|
 | `boot.img` | Stock image, flashed by **Disable Root** |
 | `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
-| `apatch-on-YYYYmmdd-HHMMSS.img` | Timestamped dump created by **Update root-on image**; newest one wins over the older images |
+| `apatch-on-YYYYmmdd-HHMMSS.img` | Timestamped dump created by **Update root-on image**, newest one wins over the older images |
 | `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** or automatically by **Disable Root** |
 | `rdes-report.txt` | Status + Safety Check export created by **Export state report** |
 | `crDroidAndroid-*.zip` | OTA ZIP created by **crDroid OTA downloader** (verified) |
-| `*.img` extracted from `payload.bin` | Partition images created by **Payload tools**; `boot.img` here is the stock image |
+| `*.img` extracted from `payload.bin` | Partition images created by **Payload tools**. `boot.img` here is the stock image |
 | `payload-dump.bin`, `.payload-source` | Internal cache for the direct-ZIP payload dumper |
 | `lineage-*.zip` | OTA ZIP created by **LineageOS OTA downloader** (verified) |
 | `.ota-status`, `.ota-fetch-status`, `.ota-parts/` | Internal progress/status files for the crDroid downloader |
@@ -139,7 +139,7 @@ assets.
 
 `/data/adb/rdes/keybox/` holds the temporary handoff backup: `keybox.xml`,
 `source` (original path), `secure-key`, `secure-format`, `secure-backup`
-(previous value; `secure-unset` means it was never set), `target-backup` /
+(previous value. `secure-unset` means it was never set), `target-backup` /
 `target-unset` for `spoof_trickystore_target`, `patch-backup` / `patch-unset`
 for `spoof_trickystore_patch`, `pif-backup` / `pif-unset` /
 `pif-imported` / `pif-source` for `spoof_pif_config`, and `crdroid-applied`.
@@ -176,8 +176,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img`, stages the restore and resets Play data for a fresh certification check |
 | **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
-| **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
-| **🎨 theme button** | Switches between Dark, Light, Blue, Green and AMOLED; the choice is remembered |
+| **🌐 language button** | Switches the whole UI (including status and messages). **Auto (system)** follows the WebView locale |
+| **🎨 theme button** | Switches between Dark, Light, Blue, Green and AMOLED, the choice is remembered |
 
 The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
 Its buttons are intentionally compact rather than full-width. Status is emitted
@@ -249,7 +249,7 @@ BASIC even with a valid keybox. The import copies the installed
 PlayIntegrityFix / Integrity Box config (`custom.pif.json`, `custom.pif.prop`
 or a `pif.*` file in the rdes download folder) into `spoof_pif_config`. If no
 PIF config is found, the keybox is still imported and the WebUI reports
-`PIF: nicht gefunden`; in that case configure PIF in crDroid Settings first.
+`PIF: nicht gefunden`, in that case configure PIF in crDroid Settings first.
 
 Keybox lookup order:
 
@@ -280,7 +280,7 @@ shows a cached result after the keybox change.
 
 If the hook is missing (for example right after an OrangeFox update), tap
 **Install → `/sdcard/Download/rdes/root-on.zip` → Reboot System** in OrangeFox.
-The ZIP flashes the recognized patched image itself; no image selection is needed.
+The ZIP flashes the recognized patched image itself, no image selection is needed.
 
 ## Build from source
 
@@ -313,7 +313,7 @@ This produces:
 - Flashing the wrong image can make the system unbootable. In an emergency,
   manually flash the other image to `boot` in OrangeFox.
 - The ROM SELinux rule `shell → su` comes from the ROM, not from APatch. It stays
-  visible even with root off; this switch only removes the APatch/Magisk signals.
+  visible even with root off, this switch only removes the APatch/Magisk signals.
 
 ## Support
 

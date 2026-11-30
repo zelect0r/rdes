@@ -144,7 +144,7 @@ sleep 1
 EOF
   chmod 0755 "$_U/rdes-restore.sh" 2>/dev/null || return 1
   : > "$_U/rdes-pending" 2>/dev/null || return 1
-  # ORS fallback for unencrypted devices; the line stays well below 512 bytes.
+  # ORS fallback for unencrypted devices, the line stays well below 512 bytes.
   printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || return 1
   chmod 0644 "$_ORS" 2>/dev/null
 }
@@ -215,7 +215,7 @@ kb_read_xml() {
   _X=$(cat "$1" 2>/dev/null) || return 1
   _BOM=$(printf '\357\273\277')
   case "$_X" in "$_BOM"*) _X=${_X#"$_BOM"};; esac
-  # Strip leading whitespace one character at a time; PEM blocks inside the
+  # Strip leading whitespace one character at a time. PEM blocks inside the
   # XML keep their newlines.
   while :; do
     case "$_X" in [[:space:]]*) _X=${_X#?};; *) break;; esac
@@ -399,13 +399,13 @@ kb_import() {
   _SRC=$(kb_source) || { say "ERROR: keine keybox.xml gefunden."; return 1; }
   _XML=$(kb_read_xml "$_SRC") || { say "ERROR: keybox.xml ist kein XML."; return 1; }
   # A previous attempt may have backed up the original but failed before the
-  # marker was written; reuse its key/format instead of detecting a new one.
+  # marker was written, reuse its key/format instead of detecting a new one.
   if [ -f "$KBSTATE" ] || [ -f "$KBKEYFILE" ]; then
     KBKEY=$(cat "$KBKEYFILE" 2>/dev/null)
     KBFMT=$(cat "$KBFMTFILE" 2>/dev/null)
   else
     # crDroid 13 / branch 17.0 always uses this key and unwrapped base64.
-    # Mirror an existing keybox value if one is found; otherwise use the
+    # Mirror an existing keybox value if one is found, otherwise use the
     # documented default so the button works without a manual pre-import.
     _DET=$(kb_detect 2>/dev/null) || _DET='spoof_trickystore_keybox|base64'
     KBKEY=$(printf '%s' "$_DET" | cut -d'|' -f1)
@@ -576,7 +576,7 @@ export_report() {
   printf '%s' "$F"
 }
 
-# --- OTA payload tools (read-only; never flashes or reboots) -----------------
+# --- OTA payload tools (read-only, never flashes or reboots) -----------------
 PD="$(dirname "$0")/payload_dump"
 PAYLOAD_CACHE="$DIR/payload-dump.bin"
 PAYLOAD_MARK="$DIR/.payload-source"
@@ -627,7 +627,7 @@ payload_fail() {
   exit 1
 }
 
-# --- crDroid OTA downloader (16 ranges, verified; never flashes/reboots) ----
+# --- crDroid OTA downloader (16 ranges, verified, never flashes/reboots) ----
 OTA_CACHE="$ROOT/ota.json"
 OTA_SOURCE="$ROOT/ota-source"
 OTA_DEVICES="$ROOT/ota-devices.json"
