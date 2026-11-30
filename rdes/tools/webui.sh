@@ -484,6 +484,25 @@ kb_handback() {
   say "OK: Keybox an TrickyStore zurueckgegeben; crDroid-Keybox entfernt ($KBKEY)."
 }
 
+# Clear cached Play Integrity verdicts so the next check reflects the current
+# boot state. Used by the manual button and automatically by disable/enable.
+play_reset() {
+  _FAIL=0
+  for _P in com.google.android.gms com.google.android.gms.persistent \
+             com.google.android.vending com.google.android.gsf; do
+    am force-stop "$_P" >/dev/null 2>&1 || :
+  done
+  pm clear com.google.android.gms 2>/dev/null || _FAIL=1
+  pm clear com.android.vending 2>/dev/null || _FAIL=1
+  pm clear com.google.android.gsf 2>/dev/null || :
+  if [ "$_FAIL" -ne 0 ]; then
+    say "ERROR: Play-Daten konnten nicht geloescht werden."
+    return 1
+  fi
+  say "OK: Play Store und Play Services zurueckgesetzt."
+  return 0
+}
+
 case "$ACT" in
   status)
     S=$(slot)
@@ -579,7 +598,12 @@ case "$ACT" in
     fi
     sync
     rm -f "$MARK"
-    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> gepatchtes Image wird per Startup-Hook automatisch zurueckgespielt."
+    if play_reset >/dev/null 2>&1; then
+      PLAYMSG=' Play-Daten zurueckgesetzt.'
+    else
+      PLAYMSG=' Hinweis: Play-Reset nicht moeglich.'
+    fi
+    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> gepatchtes Image wird per Startup-Hook automatisch zurueckgespielt.$PLAYMSG"
     ;;
 
   enable)
@@ -599,10 +623,17 @@ case "$ACT" in
           /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
           /data/unencrypted/rdes-pending /data/unencrypted/rdes-on.img \
           /data/unencrypted/rdes-restore.log 2>/dev/null
-    if KBMSG=$(kb_handback 2>&1); then
-      say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an. $KBMSG"
+    KBFAIL=0
+    if KBMSG=$(kb_handback 2>&1); then KBFAIL=0; else KBFAIL=1; fi
+    if play_reset >/dev/null 2>&1; then
+      PLAYMSG=' Play-Daten zurueckgesetzt.'
     else
-      say "ERROR: Root-Image geflasht, aber Keybox-Rueckgabe unvollständig: ${KBMSG#ERROR: }"
+      PLAYMSG=' Hinweis: Play-Reset nicht moeglich.'
+    fi
+    if [ "$KBFAIL" -ne 0 ]; then
+      say "ERROR: Root-Image geflasht, aber Keybox-Rueckgabe unvollständig: ${KBMSG#ERROR: }$PLAYMSG"
+    else
+      say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an. $KBMSG$PLAYMSG"
     fi
     ;;
 
@@ -679,19 +710,7 @@ case "$ACT" in
     ;;
 
   play-reset)
-    _FAIL=0
-    for _P in com.google.android.gms com.google.android.gms.persistent \
-               com.google.android.vending com.google.android.gsf; do
-      am force-stop "$_P" >/dev/null 2>&1 || :
-    done
-    pm clear com.google.android.gms 2>/dev/null || _FAIL=1
-    pm clear com.android.vending 2>/dev/null || _FAIL=1
-    pm clear com.google.android.gsf 2>/dev/null || :
-    if [ "$_FAIL" -ne 0 ]; then
-      say "ERROR: Play-Daten konnten nicht geloescht werden."
-      exit 1
-    fi
-    say "OK: Play Store und Play Services zurueckgesetzt."
+    play_reset || exit 1
     ;;
 
   keybox-import)

@@ -50,6 +50,9 @@ assets.
   import has no effect there (Undo still removes them).
 - **Reset Play Store** (next to the keybox button): clears Play Store,
   Play Services and Google Services Framework data after confirmation.
+  Both root toggles now run this reset automatically after a successful
+  **Disable Root** or **Undo Disable Root**, so Play Store re-evaluates device
+  certification for the current boot state. The manual button remains available.
 
 ## Requirements
 
@@ -124,8 +127,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Keybox → crDroid** | Optional: imports `keybox.xml`, target list, patch level and PIF config into crDroid after backing up the old values and file |
 | **Reset Play Store** | Clears Play Store / Play Services / GSF data after confirmation |
-| **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img` and stages the restore |
-| **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore and deletes crDroid's keybox/target/patch/PIF values (only while root is on) |
+| **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img`, stages the restore and resets Play data for a fresh certification check |
+| **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
 | **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
 | **🎨 theme button** | Switches between Dark, Light, Blue, Green and AMOLED; the choice is remembered |
