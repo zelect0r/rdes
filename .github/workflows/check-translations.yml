@@ -1,4 +1,4 @@
-name: Check translations
+name: Checks
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  i18n:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,3 +15,15 @@ jobs:
           node-version: '20'
       - name: Verify all languages have identical keys
         run: node .github/scripts/check_i18n.mjs
+      - name: Check UI text, details and inline JavaScript
+        run: node .github/scripts/check_ui.mjs
+      - name: Check shell syntax
+        run: find . -path ./.git -prune -o -name '*.sh' -print0 | xargs -0 -r -n 1 sh -n
+      - name: Check module scripts syntax
+        run: |
+          node --check .github/scripts/check_i18n.mjs
+          node --check .github/scripts/check_ui.mjs
+      - name: Compare committed ZIPs with sources
+        run: python3 .github/scripts/check_zip.py
+      - name: Smoke test the OTA range engine
+        run: sh .github/scripts/smoke_range.sh

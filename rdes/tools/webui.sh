@@ -652,6 +652,21 @@ ota_safe() {
   printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]/_/g'
 }
 
+verify_entry() {
+  F=$(ota_safe "${1##*/}")
+  H="$2"
+  Z="$3"
+  DEST="$4"
+  [ -n "$F" ] && [ -n "$H" ] && [ -n "$Z" ] || ota_fail "OTA_BAD_ENTRY"
+  P="$DEST/$F"
+  [ -f "$P" ] || ota_fail "VERIFY_MISSING"
+  S=$(stat -c %s "$P" 2>/dev/null)
+  [ "$S" = "$Z" ] || ota_fail "SIZE_MISMATCH"
+  G=$(sha256sum "$P" 2>/dev/null | cut -d' ' -f1)
+  [ "$G" = "$H" ] || ota_fail "HASH_MISMATCH"
+  say "OK_VERIFY NAME=$F SIZE=$S SHA256=$G FILE=$P"
+}
+
 ota_target() {
   T="$1"
   [ -n "$T" ] || T="$DIR"
@@ -943,7 +958,17 @@ ota_worker() {
     C=$(cat "$OTA_PARTS/code.$J" 2>/dev/null)
     case "$C" in
       206) ;;
-      200) [ "$R" -eq 1 ] || { ota_fail_status BAD_RANGE "$N" "$Z"; return 1; } ;;
+      200) [ "$R" -eq 1 ] || {
+        # Some mirrors ignore Range and answer 200 with the full file.
+        # Retry once as a single stream before giving up.
+        if [ "$T" -gt 1 ] && [ "${7:-0}" != 1 ]; then
+          rm -rf "$OTA_PARTS" 2>/dev/null
+          ota_worker "$U" "$F" "$H" "$Z" 1 "$N" 1
+          return $?
+        fi
+        ota_fail_status BAD_RANGE "$N" "$Z"
+        return 1
+      } ;;
       *) ota_fail_status "HTTP_${C:-none}" "$N" "$Z"; return 1 ;;
     esac
     read -r A B < "$OTA_PARTS/range.$J"
@@ -1517,6 +1542,28 @@ case "$ACT" in
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
     ;;
 
+  ota-verify)
+    E="${2:-1}"
+    DEV="$3"
+    DEST=$(ota_target "$4") || ota_fail "BAD_TARGET"
+    WANT="$5"
+    case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+    if [ -n "$DEV" ]; then
+      DEV=$(ota_safe "$(printf '%s' "$DEV" | tr 'A-Z' 'a-z')")
+      SEL=$(cat "$OTA_SELECTED" 2>/dev/null)
+      CUR=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
+      if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$OTA_CACHE" ]; then
+        ota_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+      fi
+    else
+      [ -f "$OTA_CACHE" ] || ota_fetch || ota_fail "OTA_FETCH_FAILED"
+    fi
+    C=$(ota_count) || ota_fail "OTA_EMPTY"
+    [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
+    verify_entry "$(ota_str "$E" filename)" "$(ota_str "$E" sha256)" \
+      "$(ota_num "$E" size)" "$DEST"
+    ;;
+
   ota-cancel)
     ota_busy || ota_fail "OTA_IDLE"
     for P in "$OTA_PARTS"/pid.*; do
@@ -1629,6 +1676,28 @@ case "$ACT" in
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
     ;;
 
+  los-verify)
+    E="${2:-1}"
+    DEV="$3"
+    DEST=$(ota_target "$4") || ota_fail "BAD_TARGET"
+    WANT="$5"
+    case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+    if [ -n "$DEV" ]; then
+      DEV=$(ota_safe "$DEV")
+      SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
+      CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
+      if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
+        los_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+      fi
+    else
+      [ -f "$LOS_CACHE" ] || los_fetch || ota_fail "OTA_FETCH_FAILED"
+    fi
+    C=$(los_count) || ota_fail "OTA_EMPTY"
+    [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
+    verify_entry "$(los_str "$E" filename)" "$(los_str "$E" sha256)" \
+      "$(los_num "$E" size)" "$DEST"
+    ;;
+
   los-cancel)
     los_busy || ota_fail "OTA_IDLE"
     for P in "$LOS_PARTS"/pid.*; do
@@ -1664,7 +1733,7 @@ case "$ACT" in
     ;;
 
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-status|ota-cancel|ota-worker"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker"
     exit 1
     ;;
 esac

@@ -34,11 +34,11 @@
   #btnEnable{background:#2e7d32}
   #btnEnable:hover{background:#388e3c}
   #btnPayloadScan,#btnPayloadList,#btnPayloadNone,#btnPayloadDump{background:#2e7d32;color:#fff}
-  #btnOtaDevices,#btnOtaFetch,#btnOtaDownload{background:#2e7d32;color:#fff}
-  #btnLosDevices,#btnLosFetch,#btnLosDownload{background:#2e7d32;color:#fff}
+  #btnOtaDevices,#btnOtaFetch,#btnOtaDownload,#btnOtaVerify{background:#2e7d32;color:#fff}
+  #btnLosDevices,#btnLosFetch,#btnLosDownload,#btnLosVerify{background:#2e7d32;color:#fff}
   #btnPayloadScan:hover,#btnPayloadList:hover,#btnPayloadNone:hover,#btnPayloadDump:hover{background:#388e3c}
-  #btnOtaDevices:hover,#btnOtaFetch:hover,#btnOtaDownload:hover{background:#388e3c}
-  #btnLosDevices:hover,#btnLosFetch:hover,#btnLosDownload:hover{background:#388e3c}
+  #btnOtaDevices:hover,#btnOtaFetch:hover,#btnOtaDownload:hover,#btnOtaVerify:hover{background:#388e3c}
+  #btnLosDevices:hover,#btnLosFetch:hover,#btnLosDownload:hover,#btnLosVerify:hover{background:#388e3c}
   button:disabled{opacity:.5;cursor:default}
   .payload-tools select,.payload-tools input{background:#2a2d31;color:#e8eaed;
            border:1px solid #5f6368;border-radius:6px;padding:9px 10px;
@@ -335,6 +335,7 @@
   <div class="row">
     <input id="otaThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
     <button class="sec" id="btnOtaDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
+    <button class="sec" id="btnOtaVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button class="sec" id="btnOtaCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
@@ -362,6 +363,7 @@
   <div class="row">
     <input id="losThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
     <button class="sec" id="btnLosDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
+    <button class="sec" id="btnLosVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button class="sec" id="btnLosCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
@@ -547,6 +549,8 @@ otaHint:`<p>Fetches the official crDroid OTA JSON for this device. The ZIP is do
 otaFetch:`Fetch OTA List`,
 otaThreads:`Threads (1-16)`,
 otaDownload:`Download ZIP`,
+otaVerify:`Verify ZIP`,
+otaVerifyOk:`ZIP Verified: %s`,
 otaCancel:`Cancel`,
 otaFound:`%s OTA build(s) found.`,
 otaNoEntries:`No downloadable OTA build found.`,
@@ -667,6 +671,8 @@ otaHint:`<p>Holt das offizielle crDroid-OTA-JSON für dieses Gerät. Das ZIP wir
 otaFetch:`OTA-Liste Holen`,
 otaThreads:`Threads (1-16)`,
 otaDownload:`ZIP Herunterladen`,
+otaVerify:`ZIP Prüfen`,
+otaVerifyOk:`ZIP Geprüft: %s`,
 otaCancel:`Abbrechen`,
 otaFound:`%s OTA-Build(s) gefunden.`,
 otaNoEntries:`Kein herunterladbarer OTA-Build gefunden.`,
@@ -787,6 +793,8 @@ otaHint:`<p>Récupère le JSON OTA officiel de crDroid pour cet appareil. Le ZIP
 otaFetch:`Récupérer La Liste OTA`,
 otaThreads:`Threads (1-16)`,
 otaDownload:`Télécharger Le ZIP`,
+otaVerify:`Vérifier Le ZIP`,
+otaVerifyOk:`ZIP Vérifié : %s`,
 otaCancel:`Annuler`,
 otaFound:`%s build(s) OTA trouvé(s).`,
 otaNoEntries:`Aucun build OTA téléchargeable trouvé.`,
@@ -907,6 +915,8 @@ otaHint:`<p>Obtiene el JSON oficial de OTA de crDroid para este dispositivo. El 
 otaFetch:`Obtener Lista OTA`,
 otaThreads:`Hilos (1-16)`,
 otaDownload:`Descargar ZIP`,
+otaVerify:`Verificar ZIP`,
+otaVerifyOk:`ZIP Verificado: %s`,
 otaCancel:`Cancelar`,
 otaFound:`%s compilación(es) OTA encontrada(s).`,
 otaNoEntries:`No se encontró ninguna compilación OTA descargable.`,
@@ -1027,6 +1037,8 @@ otaHint:`<p>Получает официальный JSON OTA crDroid для эт
 otaFetch:`Получить Список OTA`,
 otaThreads:`Потоки (1-16)`,
 otaDownload:`Скачать ZIP`,
+otaVerify:`Проверить ZIP`,
+otaVerifyOk:`ZIP Проверен: %s`,
 otaCancel:`Отмена`,
 otaFound:`Найдено сборок OTA: %s.`,
 otaNoEntries:`Доступных для скачивания сборок OTA не найдено.`,
@@ -1147,6 +1159,8 @@ otaHint:`<p>Pobiera oficjalny JSON OTA crDroid dla tego urządzenia. ZIP jest po
 otaFetch:`Pobierz Listę OTA`,
 otaThreads:`Wątki (1-16)`,
 otaDownload:`Pobierz ZIP`,
+otaVerify:`Sprawdź ZIP`,
+otaVerifyOk:`ZIP Sprawdzony: %s`,
 otaCancel:`Anuluj`,
 otaFound:`Znaleziono kompilacji OTA: %s.`,
 otaNoEntries:`Nie znaleziono kompilacji OTA do pobrania.`,
@@ -1267,6 +1281,8 @@ otaHint:`<p>获取本机官方 crDroid OTA JSON。ZIP 会以最多 16 个分段�
 otaFetch:`获取 OTA 列表`,
 otaThreads:`线程数（1-16）`,
 otaDownload:`下载 ZIP`,
+otaVerify:`校验 ZIP`,
+otaVerifyOk:`ZIP 已校验：%s`,
 otaCancel:`取消`,
 otaFound:`找到 %s 个 OTA 版本。`,
 otaNoEntries:`未找到可下载的 OTA 版本。`,
@@ -1387,6 +1403,8 @@ otaHint:`<p>Henter den officielle crDroid OTA-JSON til denne enhed. ZIP’en dow
 otaFetch:`Hent OTA-Liste`,
 otaThreads:`Tråde (1-16)`,
 otaDownload:`Download ZIP`,
+otaVerify:`Verificer ZIP`,
+otaVerifyOk:`ZIP Verificeret: %s`,
 otaCancel:`Annuller`,
 otaFound:`%s OTA-build(s) fundet.`,
 otaNoEntries:`Ingen downloadbar OTA-build fundet.`,
@@ -1507,6 +1525,8 @@ otaHint:`<p>Hakee tämän laitteen virallisen crDroid OTA -JSONin. ZIP ladataan 
 otaFetch:`Hae OTA-Luettelo`,
 otaThreads:`Säikeet (1-16)`,
 otaDownload:`Lataa ZIP`,
+otaVerify:`Tarkista ZIP`,
+otaVerifyOk:`ZIP Tarkistettu: %s`,
 otaCancel:`Peruuta`,
 otaFound:`Löytyi %s OTA-versiota.`,
 otaNoEntries:`Ladattavia OTA-versioita ei löytynyt.`,
@@ -1627,6 +1647,8 @@ otaHint:`<p>Ανακτά το επίσημο JSON OTA crDroid για αυτή τ
 otaFetch:`Λήψη Λίστας OTA`,
 otaThreads:`Νήματα (1-16)`,
 otaDownload:`Λήψη ZIP`,
+otaVerify:`Επαλήθευση ZIP`,
+otaVerifyOk:`ZIP Επαληθεύτηκε: %s`,
 otaCancel:`Ακύρωση`,
 otaFound:`Βρέθηκαν %s εκδόσεις OTA.`,
 otaNoEntries:`Δεν βρέθηκε έκδοση OTA για λήψη.`,
@@ -1747,6 +1769,8 @@ otaHint:`<p>Recupera il JSON OTA ufficiale di crDroid per questo dispositivo. Lo
 otaFetch:`Recupera Lista OTA`,
 otaThreads:`Thread (1-16)`,
 otaDownload:`Scarica ZIP`,
+otaVerify:`Verifica ZIP`,
+otaVerifyOk:`ZIP Verificato: %s`,
 otaCancel:`Annulla`,
 otaFound:`Trovate %s build OTA.`,
 otaNoEntries:`Nessuna build OTA scaricabile trovata.`,
@@ -1867,6 +1891,8 @@ otaHint:`<p>この端末の公式 crDroid OTA JSON を取得します。ZIP は�
 otaFetch:`OTA 一覧を取得`,
 otaThreads:`スレッド数（1-16）`,
 otaDownload:`ZIP をダウンロード`,
+otaVerify:`ZIP を検証`,
+otaVerifyOk:`ZIP を検証しました: %s`,
 otaCancel:`キャンセル`,
 otaFound:`%s 件の OTA ビルドが見つかりました。`,
 otaNoEntries:`ダウンロード可能な OTA ビルドが見つかりません。`,
@@ -1987,6 +2013,8 @@ otaHint:`<p>Haalt de officiële crDroid OTA-JSON voor dit apparaat op. De ZIP wo
 otaFetch:`OTA-Lijst Ophalen`,
 otaThreads:`Threads (1-16)`,
 otaDownload:`ZIP Downloaden`,
+otaVerify:`ZIP Verifiëren`,
+otaVerifyOk:`ZIP Geverifieerd: %s`,
 otaCancel:`Annuleren`,
 otaFound:`%s OTA-build(s) gevonden.`,
 otaNoEntries:`Geen downloadbare OTA-build gevonden.`,
@@ -2107,6 +2135,8 @@ otaHint:`<p>Získá oficiální JSON OTA crDroid pro toto zařízení. ZIP se st
 otaFetch:`Získat Seznam OTA`,
 otaThreads:`Vlákna (1-16)`,
 otaDownload:`Stáhnout ZIP`,
+otaVerify:`Ověřit ZIP`,
+otaVerifyOk:`ZIP Ověřen: %s`,
 otaCancel:`Zrušit`,
 otaFound:`Nalezeno sestavení OTA: %s.`,
 otaNoEntries:`Nebyla nalezena žádná stáhnutelná sestavení OTA.`,
@@ -2312,6 +2342,8 @@ otaHint:`<p>इस डिवाइस के लिए आधिकारिक 
 otaFetch:`OTA सूची प्राप्त करें`,
 otaThreads:`थ्रेड (1-16)`,
 otaDownload:`ZIP डाउनलोड करें`,
+otaVerify:`ZIP सत्यापित करें`,
+otaVerifyOk:`ZIP सत्यापित: %s`,
 otaCancel:`रद्द करें`,
 otaFound:`%s OTA बिल्ड मिले।`,
 otaNoEntries:`कोई डाउनलोड करने योग्य OTA बिल्ड नहीं मिला।`,
@@ -2517,6 +2549,8 @@ otaHint:`<p>يجلب ملف OTA JSON الرسمي لـ crDroid لهذا الجه
 otaFetch:`جلب قائمة OTA`,
 otaThreads:`الخيوط (1-16)`,
 otaDownload:`تنزيل ZIP`,
+otaVerify:`تحقق من ZIP`,
+otaVerifyOk:`تم التحقق من ZIP: %s`,
 otaCancel:`إلغاء`,
 otaFound:`تم العثور على %s من إصدارات OTA.`,
 otaNoEntries:`لم يتم العثور على إصدار OTA قابل للتنزيل.`,
@@ -2722,6 +2756,8 @@ otaHint:`<p>Busca o JSON oficial de OTA do crDroid para este dispositivo. O ZIP 
 otaFetch:`Buscar Lista OTA`,
 otaThreads:`Threads (1-16)`,
 otaDownload:`Baixar ZIP`,
+otaVerify:`Verificar ZIP`,
+otaVerifyOk:`ZIP Verificado: %s`,
 otaCancel:`Cancelar`,
 otaFound:`%s build(s) OTA encontrado(s).`,
 otaNoEntries:`Nenhum build OTA para download encontrado.`,
@@ -2927,6 +2963,8 @@ otaHint:`<p>Mengambil JSON OTA resmi crDroid untuk perangkat ini. ZIP diunduh da
 otaFetch:`Ambil Daftar OTA`,
 otaThreads:`Thread (1-16)`,
 otaDownload:`Unduh ZIP`,
+otaVerify:`Verifikasi ZIP`,
+otaVerifyOk:`ZIP Terverifikasi: %s`,
 otaCancel:`Batal`,
 otaFound:`%s build OTA ditemukan.`,
 otaNoEntries:`Tidak ada build OTA yang dapat diunduh.`,
@@ -3228,7 +3266,7 @@ function localizeOut(raw) {
   if (exp) return t('msgExport', exp[1]);
   if (s === 'SELECTION_MISSING') return t('payloadNoSel');
   if (s === 'BAD_TARGET') return t('otaBadTarget');
-  if (/^(OTA_[A-Z_]+|BAD_ENTRY|BAD_THREADS|DIR_FAILED|PART_SIZE|SIZE_HASH|SIZE_MISMATCH|HASH_MISMATCH|HTTP_[0-9]+)$/.test(s))
+  if (/^(OTA_[A-Z_]+|BAD_ENTRY|BAD_THREADS|DIR_FAILED|PART_SIZE|SIZE_HASH|SIZE_MISMATCH|HASH_MISMATCH|VERIFY_MISSING|HTTP_[0-9]+)$/.test(s))
     return t('otaErr', s);
   if (/CRDROID=no/.test(s) && /Keybox nach crDroid importiert/.test(s)) {
     return t('msgKbIn') + ' ' + t('kbWarn');
@@ -3288,7 +3326,7 @@ document.addEventListener('keydown', e => {
 });
 
 function busy(on) {
-  ['btnRefresh','btnDoctor','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot','btnOtaDevices','btnOtaFetch','btnOtaDownload','btnOtaCancel','btnLosDevices','btnLosFetch','btnLosDownload','btnLosCancel','btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump']
+  ['btnRefresh','btnDoctor','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot','btnOtaDevices','btnOtaFetch','btnOtaDownload','btnOtaVerify','btnOtaCancel','btnLosDevices','btnLosFetch','btnLosDownload','btnLosVerify','btnLosCancel','btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump']
     .forEach(id => document.getElementById(id).disabled = on);
 }
 
@@ -3714,6 +3752,21 @@ async function downloadOta() {
   finally { busy(false); }
 }
 
+async function verifyOta() {
+  const entry = otaEntry.value || '1';
+  const target = otaTarget.value.trim() || '/sdcard/Download/rdes';
+  busy(true);
+  try {
+    const dev = otaDevice.value || '';
+    const cmd = HELPER + ' ota-verify ' + entry + ' ' + shQuote(dev) + ' ' +
+                shQuote(target) + ' ' + shQuote(otaBranch.value || '');
+    const raw = payloadMsg(await execRoot(cmd));
+    const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    sayT('otaVerifyOk', 'ok', name);
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
 async function cancelOta() {
   if (otaTimer) { clearTimeout(otaTimer); otaTimer = null; }
   try {
@@ -3863,6 +3916,21 @@ async function downloadLos() {
   finally { busy(false); }
 }
 
+async function verifyLos() {
+  const entry = losEntry.value || '1';
+  const target = losTarget.value.trim() || '/sdcard/Download/rdes';
+  busy(true);
+  try {
+    const dev = losDevice.value || '';
+    const cmd = HELPER + ' los-verify ' + entry + ' ' + shQuote(dev) + ' ' +
+                shQuote(target) + ' ' + shQuote(losBranch.value || '');
+    const raw = payloadMsg(await execRoot(cmd));
+    const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    sayT('otaVerifyOk', 'ok', name);
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
 async function cancelLos() {
   if (losTimer) { clearTimeout(losTimer); losTimer = null; }
   try {
@@ -3877,6 +3945,7 @@ otaDevice.onchange = () => fetchOta(false);
 otaBranch.onchange = () => fetchOta(false);
 document.getElementById('btnOtaFetch').onclick = () => fetchOta(false);
 document.getElementById('btnOtaDownload').onclick = () => downloadOta();
+document.getElementById('btnOtaVerify').onclick = () => verifyOta();
 document.getElementById('btnOtaCancel').onclick = () => cancelOta();
 
 document.getElementById('btnLosDevices').onclick = () => fetchLosDevices();
@@ -3884,6 +3953,7 @@ losBranch.onchange = () => fetchLosDevices();
 losDevice.onchange = () => fetchLos(false);
 document.getElementById('btnLosFetch').onclick = () => fetchLos(false);
 document.getElementById('btnLosDownload').onclick = () => downloadLos();
+document.getElementById('btnLosVerify').onclick = () => verifyLos();
 document.getElementById('btnLosCancel').onclick = () => cancelLos();
 
 document.getElementById('btnDisable').onclick = async () => {
