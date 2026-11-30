@@ -48,8 +48,10 @@ assets.
   between Dark, Light and AMOLED, the accent button between eight colors
   (Blue, Green, Red, Purple, Orange, Cyan, Pink, Yellow). Both are independent,
   stored locally in WebUI storage and applied to buttons, status, menus,
-  dialog and doctor output. The accent menu shows a color dot for each entry
-  and a check mark on the active one.
+  dialog and doctor output. Colors follow Material 3 roles (surface,
+  primary container and on-colors) derived from the selected accent seed.
+  The accent menu shows a color dot for each entry and a check mark on the
+  active one.
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
 - **Keybox → crDroid** (optional, above Disable Root): imports the current
   `keybox.xml` into crDroid's `Settings.Secure` while root is still active.
@@ -171,7 +173,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.7.3.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.7.4.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
@@ -209,8 +211,8 @@ the last output line.
 ## How it works
 
 <p align="center">
-  <img src="Screenshot_20261130-083305_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
-  <img src="Screenshot_20261130-083307_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
+  <img src="Screenshot_20261130-154755_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
+  <img src="Screenshot_20261130-154759_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
   <img src="photo_2026-11-30_09-00-20.jpg" alt="rdes WebUI - screenshot 3" width="240">
 </p>
 

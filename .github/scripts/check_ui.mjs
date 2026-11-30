@@ -45,13 +45,13 @@ if (modeCodes.join(',') !== 'dark,light,amoled') {
 if (accentCodes.length !== 8) fail(`expected 8 accents, got ${accentCodes.length}`);
 for (const code of accentCodes) {
   const rule = html.match(new RegExp(`body\\[data-accent="${code}"\\]\\{([^}]*)\\}`));
-  const tokens = ['--accent:', '--accent-soft:', '--accent-border:', '--accent-ink:'];
+  const tokens = ['--seed:', '--accent:', '--accent-soft:', '--accent-border:', '--accent-ink:'];
   if (!rule || !tokens.every(token => rule[1].includes(token))) {
     fail(`accent ${code} is missing a color token`);
   }
 }
-if (!html.includes('body[data-theme="light"] button.sec')) {
-  fail('light theme button override missing');
+if (!html.includes('--md-primary-container:') || !html.includes('body[data-theme="light"]{')) {
+  fail('Material 3 color roles missing');
 }
 
 // Repo-wide text checks: no HTML entity typo and no typographic dashes.
