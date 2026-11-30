@@ -186,7 +186,10 @@ the last output line.
 
 ## How it works
 
-![Root Disable Enable Switch WebUI](Screenshot_20261130-073332_APatch.png)
+<p align="center">
+  <img src="Screenshot_20261130-083305_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
+  <img src="Screenshot_20261130-083307_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
+</p>
 
 ### Disable root
 
