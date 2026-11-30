@@ -29,8 +29,10 @@ assets.
   `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
   before disabling root.
 - WebUI language button at the top right: English, German, French, Spanish,
-  Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch
-  and Czech. It defaults to the system language and remembers a manual choice.
+  Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch,
+  Czech, Hindi, Arabic, Brazilian Portuguese and Indonesian. It defaults to the
+  system language and remembers a manual choice. Arabic switches the WebUI to
+  right-to-left layout.
   The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
 - Theme button directly below the language button: Dark, Light, Blue, Green and
   AMOLED color sets. The choice is stored locally in WebUI storage and applied
@@ -48,6 +50,22 @@ assets.
   framework reads these `Settings.Secure` keys while root is off. It is not a
   generic keybox/PIF bridge: other ROMs do not consume these values, so the
   import has no effect there (Undo still removes them).
+- **Safety Check** also shows the current SELinux state (`getenforce`,
+  `ro.boot.selinux`, `androidboot.selinux=` in `/proc/cmdline`) plus keybox XML,
+  TrickyStore target list and PIF config validity and crDroid detection. All of
+  it is **read-only**: rdes never patches the image or calls `setenforce`.
+- **Disable Root** runs a read-only Safety Check first and stops if a fatal
+  check (slot, device, image magic or hash mismatch) fails.
+- **Update root-on image** (while root is on): dumps the active boot partition
+  to a timestamped `apatch-on-*.img` in `/sdcard/Download/rdes/`. Existing
+  images are not overwritten; the newest dump takes priority for Undo. This
+  replaces the manual `dd` command after an OTA or root-manager update.
+- **Export state report**: writes status plus Safety Check output to
+  `/sdcard/Download/rdes/rdes-report.txt` for comparison across boots.
+- **Keybox → crDroid** is hidden when no crDroid signature is detected, since
+  the handoff has no effect on other ROMs. If signature detection fails, the
+  button stays visible and warns before the import instead. The import itself
+  remains optional and manual.
 - **Reset Play Store** (next to the keybox button): clears Play Store,
   Play Services and Google Services Framework data after confirmation.
   Both root toggles now run this reset automatically after a successful
@@ -69,8 +87,9 @@ assets.
   - Patched images do **not** need to be renamed: `apatch*.img`,
     `magisk_patched*.img`, `magisk*.img`, `kernelsu*.img`, `ksu*.img`,
     `rooted*.img`, `boot-patched*.img`, `boot_patched*.img` and `patched*.img`
-    are all detected, in that order. `boot.img` stays reserved for the stock
-    image.
+    are all detected, in that order. A timestamped `apatch-on-*.img` created by
+    **Update root-on image** takes priority over them. `boot.img` stays reserved
+    for the stock image.
   - If you do not already have copies:
     - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
       (for example with `payload-dumper-go` or another payload dumper).
@@ -88,7 +107,9 @@ assets.
 |---|---|
 | `boot.img` | Stock image, flashed by **Disable Root** |
 | `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
+| `apatch-on-YYYYmmdd-HHMMSS.img` | Timestamped dump created by **Update root-on image**; newest one wins over the older images |
 | `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** or automatically by **Disable Root** |
+| `rdes-report.txt` | Status + Safety Check export created by **Export state report** |
 | `root-on.zip` | Manual-install fallback ZIP |
 
 `/data/adb/rdes/keybox/` holds the temporary handoff backup: `keybox.xml`,
@@ -106,7 +127,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.6.1.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.6.2.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.

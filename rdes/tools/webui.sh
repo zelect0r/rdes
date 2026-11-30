@@ -63,7 +63,22 @@ off_image() {
   [ -f "$ROOT/images/boot-off.img" ] && printf '%s' "$ROOT/images/boot-off.img"
 }
 
+# Newest timestamped dump wins, so an OTA/APatch update can be adopted without
+# overwriting the existing image. Dumps are only created while root is on.
+newest_dump() {
+  _N=
+  for _BASE in "$DIR" "$MDIR"; do
+    for _F in "$_BASE"/apatch-on-*.img; do
+      [ -f "$_F" ] || continue
+      if [ -z "$_N" ] || [ "$_F" -nt "$_N" ]; then _N=$_F; fi
+    done
+  done
+  [ -n "$_N" ] && printf '%s' "$_N"
+}
+
 on_image() {
+  _D=$(newest_dump)
+  [ -n "$_D" ] && { printf '%s' "$_D"; return; }
   for base in "$DIR" "$MDIR"; do
     for pat in $ON_PATTERNS; do
       for f in "$base"/$pat; do
@@ -75,6 +90,7 @@ on_image() {
 }
 
 have_on_image() {
+  [ -n "$(newest_dump)" ] && return 0
   for base in "$DIR" "$MDIR"; do
     for pat in $ON_PATTERNS; do
       for f in "$base"/$pat; do [ -f "$f" ] && return 0; done
@@ -84,7 +100,8 @@ have_on_image() {
 }
 
 magic_ok() {
-  [ -f "$1" ] || return 1
+  # Block devices (boot_<slot>) are not regular files - accept any existing node.
+  [ -e "$1" ] || return 1
   dd if="$1" bs=8 count=1 2>/dev/null | grep -q 'ANDROID!'
 }
 
@@ -503,6 +520,62 @@ play_reset() {
   return 0
 }
 
+crdroid_detected() {
+  for _P in ro.crdroid.version ro.crdroid.build.version org.crdroid.version ro.crdroid.device; do
+    _V=$(getprop "$_P" 2>/dev/null)
+    [ -n "$_V" ] && [ "$_V" != null ] && return 0
+  done
+  return 1
+}
+
+keybox_valid() {
+  _F=$1
+  [ -n "$_F" ] && [ -s "$_F" ] || return 1
+  grep -q -e '<AndroidAttestation' -e '<AndroidKeybox' "$_F" 2>/dev/null || return 1
+  grep -q -e '</AndroidAttestation>' -e '</AndroidKeybox>' "$_F" 2>/dev/null || return 1
+  return 0
+}
+
+target_valid() {
+  _F=/data/adb/tricky_store/target.txt
+  [ -s "$_F" ] || return 1
+  grep -q -e 'com.google.android.gms' -e 'com.android.vending' "$_F" 2>/dev/null
+}
+
+pif_valid() {
+  _F=$1
+  [ -n "$_F" ] && [ -s "$_F" ] || return 1
+  grep -q 'FINGERPRINT=' "$_F" 2>/dev/null
+}
+
+dump_on_image() {
+  boot_is_patched || return 1
+  B=$(bootdev) || return 1
+  [ -e "$B" ] || return 1
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  TS=$(date +%Y%m%d-%H%M%S 2>/dev/null)
+  [ -n "$TS" ] || TS=manual
+  OUT="$DIR/apatch-on-$TS.img"
+  [ -e "$OUT" ] && return 1
+  TMP="$OUT.tmp"
+  rm -f "$TMP" 2>/dev/null
+  dd if="$B" of="$TMP" bs=4M 2>/dev/null || { rm -f "$TMP"; return 1; }
+  if ! magic_ok "$TMP"; then rm -f "$TMP"; return 1; fi
+  mv "$TMP" "$OUT" 2>/dev/null || { rm -f "$TMP"; return 1; }
+  printf '%s' "$OUT"
+}
+
+export_report() {
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  F="$DIR/rdes-report.txt"
+  { printf 'rdes state report - %s\n' "$(date 2>/dev/null)"
+    sh "$0" status
+    sh "$0" doctor
+  } > "$F" 2>/dev/null || return 1
+  [ -s "$F" ] || return 1
+  printf '%s' "$F"
+}
+
 case "$ACT" in
   status)
     S=$(slot)
@@ -705,16 +778,52 @@ case "$ACT" in
         [ "$BH" = "$SH" ] && BSM=yes || BSM=no
       fi
     fi
+    # Read-only SELinux state (status only - no patch, no setenforce).
+    SMODE=$(getenforce 2>/dev/null)
+    [ -n "$SMODE" ] || SMODE=unknown
+    SBOOT=$(getprop ro.boot.selinux 2>/dev/null)
+    [ -n "$SBOOT" ] || SBOOT=none
+    SARG=no
+    grep -q 'androidboot.selinux=' /proc/cmdline 2>/dev/null && SARG=yes
+    KBS=$(kb_source 2>/dev/null) || KBS=
+    XOK=no
+    keybox_valid "$KBS" && XOK=yes
+    TOK=no
+    target_valid && TOK=yes
+    POK=no
+    PPATH=$(cat "$KBPIFPATH" 2>/dev/null)
+    [ -n "$PPATH" ] && pif_valid "$PPATH" && POK=yes
+    CRD=no
+    crdroid_detected && CRD=yes
     # One KEY=value line: WebUI bridges return only the last output line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM SELINUX_MODE=$SMODE SELINUX_BOOT=$SBOOT SELINUX_ARG=$SARG KB_XML_OK=$XOK KB_TARGET_OK=$TOK KB_PIF_OK=$POK CRDROID=$CRD"
     ;;
 
   play-reset)
     play_reset || exit 1
     ;;
 
+  crdroid)
+    if crdroid_detected; then say "CRDROID=yes"; else say "CRDROID=no"; fi
+    ;;
+
+  dump-on)
+    OUT=$(dump_on_image) || { say "ERROR: aktives Boot-Image konnte nicht gesichert werden."; exit 1; }
+    say "OK_DUMP:$OUT"
+    ;;
+
+  export)
+    F=$(export_report) || { say "ERROR: Bericht konnte nicht geschrieben werden."; exit 1; }
+    say "OK_EXPORT:$F"
+    ;;
+
   keybox-import)
-    kb_import || exit 1
+    if KBMSG=$(kb_import 2>&1); then
+      if crdroid_detected; then say "$KBMSG"; else say "$KBMSG WARN: CRDROID=no"; fi
+    else
+      say "$KBMSG"
+      exit 1
+    fi
     ;;
 
   keybox-restore)
@@ -722,7 +831,7 @@ case "$ACT" in
     ;;
 
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export"
     exit 1
     ;;
 esac
