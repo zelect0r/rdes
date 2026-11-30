@@ -962,14 +962,18 @@ ota_worker() {
   S=$(stat -c %s "$F.tmp" 2>/dev/null)
   [ "$S" = "$Z" ] || { ota_fail_size "$N" "$Z"; return 1; }
   G=$(sha256sum "$F.tmp" 2>/dev/null | cut -d' ' -f1)
-  [ "$G" = "$H" ] || { ota_fail_size "$N" "$Z"; return 1; }
+  [ "$G" = "$H" ] || { ota_fail_hash "$N" "$Z"; return 1; }
   mv -f "$F.tmp" "$F" || return 1
   rm -rf "$OTA_PARTS" 2>/dev/null
   ota_status done 100 "$Z" "$Z" "$N" sha256_ok
 }
 
 ota_fail_size() {
-  ota_fail_status SIZE_HASH "$1" "$2"
+  ota_fail_status SIZE_MISMATCH "$1" "$2"
+}
+
+ota_fail_hash() {
+  ota_fail_status HASH_MISMATCH "$1" "$2"
 }
 
 # --- LineageOS OTA downloader (same engine, official updater API) -------------
