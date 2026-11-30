@@ -16,8 +16,9 @@ assets.
 - `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
 - User-supplied images always take priority over the built-in defaults.
 - One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
-- **Prepare folder** also backs up `recovery_a.img` and `recovery_b.img` into
-  `/sdcard/Download/rdes/`; existing backups are never overwritten.
+- **Prepare folder** and **Disable Root** both back up `recovery_a.img` and
+  `recovery_b.img` into `/sdcard/Download/rdes/` before anything is flashed;
+  existing backups are never overwritten.
 - OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
   `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
 - WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
@@ -31,7 +32,20 @@ assets.
   Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch
   and Czech. It defaults to the system language and remembers a manual choice.
   The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
+- Theme button directly below the language button: Dark, Light, Blue, Green and
+  AMOLED color sets. The choice is stored locally in WebUI storage and applied
+  to buttons, status, menus, dialog and doctor output.
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
+- **Keybox → crDroid** (optional, above Disable Root): imports the current
+  `keybox.xml` into crDroid's `Settings.Secure` while root is still active.
+  The previous setting **and** the original XML file (including its path) are
+  backed up, together with TrickyStore's target list, patch level and the
+  installed Play Integrity Fix configuration, which are copied into crDroid
+  so STRONG still works while root is off.
+  **Undo Disable Root** gives the XML back to TrickyStore and removes the
+  crDroid keybox, target, patch and PIF values immediately.
+- **Reset Play Store** (next to the keybox button): clears Play Store,
+  Play Services and Google Services Framework data after confirmation.
 
 ## Requirements
 
@@ -67,8 +81,16 @@ assets.
 |---|---|
 | `boot.img` | Stock image, flashed by **Disable Root** |
 | `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
-| `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** |
+| `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** or automatically by **Disable Root** |
 | `root-on.zip` | Manual-install fallback ZIP |
+
+`/data/adb/rdes/keybox/` holds the temporary handoff backup: `keybox.xml`,
+`source` (original path), `secure-key`, `secure-format`, `secure-backup`
+(previous value; `secure-unset` means it was never set), `target-backup` /
+`target-unset` for `spoof_trickystore_target`, `patch-backup` / `patch-unset`
+for `spoof_trickystore_patch`, `pif-backup` / `pif-unset` /
+`pif-imported` / `pif-source` for `spoof_pif_config`, and `crdroid-applied`.
+The backup is removed after a successful restore or handback.
 
 When a disable is pending, the patched image and its restore script are staged
 in `/data/unencrypted/rdes-on.img` and `/data/unencrypted/rdes-restore.sh`.
@@ -94,12 +116,15 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 |---|---|
 | **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
 | **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
-| **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots |
+| **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots (also done automatically before disabling) |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
-| **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
-| **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |
+| **Keybox → crDroid** | Optional: imports `keybox.xml`, target list, patch level and PIF config into crDroid after backing up the old values and file |
+| **Reset Play Store** | Clears Play Store / Play Services / GSF data after confirmation |
+| **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img` and stages the restore |
+| **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore and deletes crDroid's keybox/target/patch/PIF values (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
 | **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
+| **🎨 theme button** | Switches between Dark, Light, Blue, Green and AMOLED; the choice is remembered |
 
 The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
 Its buttons are intentionally compact rather than full-width. Status is emitted
@@ -143,6 +168,57 @@ active boot slot, clears the pending marker and reboots into the patched system.
 While the running system is still rooted, **Undo Disable Root** flashes the
 patched image back and removes the marker, ORS and staged files. After that, a
 reboot stays rooted and OrangeFox will not restore anything.
+
+### Optional crDroid keybox handoff
+
+crDroid keeps its TrickyStore keybox in `Settings.Secure`, which can only be
+written while root is active. **Keybox → crDroid** imports the on-disk keybox
+before root is disabled. It never runs automatically with **Disable Root**.
+
+The helper mirrors an existing keybox-looking Secure value (raw XML or base64)
+back to **the same key in the same format**. If none exists yet, it uses the
+documented crDroid 13 / branch `17.0` default: `spoof_trickystore_keybox` with
+one unwrapped base64 layer of the trimmed, BOM-stripped XML. That avoids the
+wrong key on other ROM generations while still working out of the box.
+
+crDroid alone defaults to AUTO targets and no patch spoof, which drops a
+keybox-only handoff to BASIC. The import therefore also copies
+`/data/adb/tricky_store/target.txt` and `security_patch.txt` into
+`spoof_trickystore_target` and `spoof_trickystore_patch`. The `!` target syntax
+is supported by both implementations. Undo restores the previous values (or
+deletes them if they were unset), so crDroid is left exactly as before.
+
+crDroid also needs its own PIF config. Without `spoof_pif_config` it returns
+BASIC even with a valid keybox. The import copies the installed
+PlayIntegrityFix / Integrity Box config (`custom.pif.json`, `custom.pif.prop`
+or a `pif.*` file in the rdes download folder) into `spoof_pif_config`. If no
+PIF config is found, the keybox is still imported and the WebUI reports
+`PIF: nicht gefunden`; in that case configure PIF in crDroid Settings first.
+
+Keybox lookup order:
+
+1. `/data/adb/tricky_store/keybox.xml`
+2. `/data/adb/teesim/keybox.xml`
+3. `/sdcard/Download/rdes/keybox.xml`
+4. `/data/media/0/Download/rdes/keybox.xml`
+
+The first handoff wins: later imports never overwrite the saved original.
+While the patched boot image is written, Undo returns the XML byte-exact to
+its saved source path — and also to `/data/adb/tricky_store/keybox.xml` if the
+source was elsewhere — then removes the `Settings.Secure` keybox key plus the
+`spoof_trickystore_target`, `spoof_trickystore_patch` and `spoof_pif_config`
+values this import wrote, restoring any previous values. Older handoffs that
+pre-date PIF support are migrated so their live PIF value is removed too. The
+temporary backups are removed afterwards. No separate boot service is
+installed in this version. The WebUI shows a toast when a keybox file is found
+(with its path) or missing, and the status lists the PIF state.
+
+### Reset Play Store data
+
+**Reset Play Store** force-stops Google Play Services, Play Store and GSF,
+then clears their data. It is a separate, confirmed action: it never runs as
+part of Disable Root, Undo or the keybox handoff. Use it if Play Integrity still
+shows a cached result after the keybox change.
 
 ### Manual fallback
 

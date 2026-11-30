@@ -11,6 +11,30 @@ ASSETS=/data/adb/modules/rdes/assets
 MARK=$ROOT/disable-root
 ACT="$1"
 
+# crDroid keybox handoff. The key name and the value format are detected from
+# the running ROM instead of being hardcoded: crDroid 13 and 17 do not use the
+# same representation. Nothing is written unless a keybox-looking value is
+# already present in Settings.Secure.
+KBDIR=$ROOT/keybox
+KBTRICKY=/data/adb/tricky_store/keybox.xml
+KBFILE=$KBDIR/keybox.xml
+KBSRC=$KBDIR/source
+KBKEYFILE=$KBDIR/secure-key
+KBFMTFILE=$KBDIR/secure-format
+KBSEC=$KBDIR/secure-backup
+KBUNSET=$KBDIR/secure-unset
+KBTARGET=$KBDIR/target-backup
+KBTARGETUNSET=$KBDIR/target-unset
+KBPATCH=$KBDIR/patch-backup
+KBPATCHUNSET=$KBDIR/patch-unset
+KBTARGETSRC=/data/adb/tricky_store/target.txt
+KBPIF=$KBDIR/pif-backup
+KBPIFUNSET=$KBDIR/pif-unset
+KBPIFIMPORTED=$KBDIR/pif-imported
+KBPIFPATH=$KBDIR/pif-source
+PIFKEY=spoof_pif_config
+KBSTATE=$KBDIR/crdroid-applied
+
 # Patched-image names we accept, in priority order. `boot.img` stays reserved
 # for the stock/root-off image, so a Magisk-patched boot.img does not need a
 # rename: magisk_patched*.img is picked up directly.
@@ -108,6 +132,358 @@ EOF
   chmod 0644 "$_ORS" 2>/dev/null
 }
 
+# First-copy backup of both recovery slots. Best effort: a missing or invalid
+# partition must never block the root toggle. Called by Prepare folder and
+# automatically before Disable Root.
+backup_recoveries() {
+  for _S in a b; do
+    _P=/dev/block/by-name/recovery_$_S
+    [ -e "$_P" ] || continue
+    for _BASE in "$DIR" "$MDIR"; do
+      _T=$_BASE/recovery_$_S.img
+      [ -f "$_T" ] && continue
+      mkdir -p "$_BASE" 2>/dev/null || continue
+      _TMP=$_T.tmp
+      rm -f "$_TMP" 2>/dev/null
+      if dd if="$_P" of="$_TMP" bs=4M 2>/dev/null && magic_ok "$_TMP"; then
+        mv "$_TMP" "$_T" 2>/dev/null || rm -f "$_TMP"
+      else
+        rm -f "$_TMP" 2>/dev/null
+      fi
+    done
+  done
+}
+
+# ---- crDroid keybox handoff ------------------------------------------------
+kb_source() {
+  for _F in /data/adb/tricky_store/keybox.xml /data/adb/teesim/keybox.xml \
+            "$MDIR/keybox.xml" "$DIR/keybox.xml"; do
+    [ -s "$_F" ] || continue
+    printf '%s' "$_F"
+    return 0
+  done
+  return 1
+}
+
+kb_patch_source() {
+  for _F in /data/adb/tricky_store/security_patch.txt \
+            /data/adb/tricky_store/patch.txt; do
+    [ -s "$_F" ] || continue
+    printf '%s' "$_F"
+    return 0
+  done
+  return 1
+}
+
+# crDroid needs a PIF config in Settings.Secure in addition to the keybox,
+# targets and patch level. Without it a root-off handoff drops to BASIC even
+# when TrickyStore's keybox is valid. Prefer the installed Integrity Box /
+# PlayIntegrityFix configuration, then a user-supplied copy in the rdes folder.
+kb_pif_source() {
+  for _F in /data/adb/modules/playintegrityfix/custom.pif.json \
+            /data/adb/modules/playintegrityfix/custom.pif.prop \
+            /data/adb/modules/playintegrityfix/pif.json \
+            /data/adb/modules/playintegrityfix/pif.prop \
+            /data/adb/Box-Brain/PIF/custom-pif \
+            "$MDIR/pif.json" "$DIR/pif.json" \
+            "$MDIR/pif.prop" "$DIR/pif.prop"; do
+    [ -s "$_F" ] || continue
+    printf '%s' "$_F"
+    return 0
+  done
+  return 1
+}
+
+kb_read_xml() {
+  _X=$(cat "$1" 2>/dev/null) || return 1
+  _BOM=$(printf '\357\273\277')
+  case "$_X" in "$_BOM"*) _X=${_X#"$_BOM"};; esac
+  # Strip leading whitespace one character at a time; PEM blocks inside the
+  # XML keep their newlines.
+  while :; do
+    case "$_X" in [[:space:]]*) _X=${_X#?};; *) break;; esac
+  done
+  while :; do
+    case "$_X" in *[[:space:]]) _X=${_X%?};; *) break;; esac
+  done
+  case "$_X" in \<*) ;; *) return 1;; esac
+  printf '%s' "$_X" | grep -Eq '<Keybox|<AndroidAttestation' || return 1
+  printf '%s' "$_X"
+}
+
+kb_value_is_xml() {
+  case "$1" in \<*) return 0;; esac
+  printf '%s' "$1" | base64 -d 2>/dev/null | head -c 8192 \
+    | grep -Eq '<Keybox|<AndroidAttestation'
+}
+
+# Find the Secure key crDroid actually uses and whether it stores raw XML or
+# base64. Prefer keybox/tricky keys over generic spoof keys. Values are read
+# with "settings get" because raw XML contains newlines and would be split if
+# the "settings list" output were parsed line by line.
+kb_detect() {
+  _BEST=$(settings list secure 2>/dev/null | sed -n 's/=.*//p' | sort -u \
+    | while read -r _K; do
+      [ -n "$_K" ] || continue
+      case "$_K" in *[!A-Za-z0-9_.-]*) continue ;; esac
+      case "$_K" in
+        *keybox*|*Keybox*|*tricky*|*Tricky*) _SCORE=2 ;;
+        *spoof*|*Spoof*) _SCORE=1 ;;
+        *) continue ;;
+      esac
+      _V=$(settings get secure "$_K" 2>/dev/null) || continue
+      kb_value_is_xml "$_V" || continue
+      case "$_V" in \<*) _F=raw ;; *) _F=base64 ;; esac
+      printf '%s|%s|%s\n' "$_SCORE" "$_K" "$_F"
+    done | sort -rn | head -1)
+  [ -n "$_BEST" ] || return 1
+  printf '%s' "$_BEST" | cut -d'|' -f2,3
+}
+
+# Back up the current crDroid PIF config before the import overwrites it.
+# Missing source is not fatal here: kb_apply_pif() reports it separately.
+kb_backup_pif() {
+  [ -f "$KBPIFPATH" ] && return 0
+  mkdir -p "$KBDIR" 2>/dev/null || return 1
+  _SRC=$(kb_pif_source 2>/dev/null) || return 0
+  printf '%s\n' "$_SRC" > "$KBPIFPATH" 2>/dev/null || return 1
+  _CUR=$(settings get secure "$PIFKEY" 2>/dev/null)
+  if [ "$_CUR" = null ] || [ -z "$_CUR" ]; then
+    : > "$KBPIFUNSET" 2>/dev/null || return 1
+    : > "$KBPIF" 2>/dev/null || return 1
+  else
+    rm -f "$KBPIFUNSET" 2>/dev/null || :
+    printf '%s' "$_CUR" > "$KBPIF" 2>/dev/null || return 1
+  fi
+  chmod 0600 "$KBPIF" 2>/dev/null || :
+  return 0
+}
+
+# Older handoffs predate PIF support. Treat their live PIF value as part of the
+# handoff so Undo removes it instead of leaving a root-off spoof behind.
+kb_pif_migrate() {
+  [ -f "$KBSTATE" ] || return 0
+  if [ ! -f "$KBPIFPATH" ] && [ ! -f "$KBPIF" ] && [ ! -f "$KBPIFUNSET" ] \
+     && [ ! -f "$KBPIFIMPORTED" ]; then
+    : > "$KBPIFIMPORTED" 2>/dev/null || :
+  fi
+}
+
+kb_backup() {
+  kb_backup_pif || return 1
+  # First handoff wins: a later import must never overwrite the original.
+  [ -f "$KBSRC" ] && return 0
+  mkdir -p "$KBDIR" 2>/dev/null || return 1
+  chmod 0700 "$KBDIR" 2>/dev/null || :
+  cp "$1" "$KBFILE" 2>/dev/null || return 1
+  printf '%s\n' "$1" > "$KBSRC" 2>/dev/null || return 1
+  printf '%s\n' "$KBKEY" > "$KBKEYFILE" 2>/dev/null || return 1
+  printf '%s\n' "$KBFMT" > "$KBFMTFILE" 2>/dev/null || return 1
+  _CUR=$(settings get secure "$KBKEY" 2>/dev/null)
+  if [ "$_CUR" = null ] || [ -z "$_CUR" ]; then
+    : > "$KBUNSET" 2>/dev/null || return 1
+    : > "$KBSEC" 2>/dev/null || return 1
+  else
+    rm -f "$KBUNSET" 2>/dev/null || :
+    printf '%s' "$_CUR" > "$KBSEC" 2>/dev/null || return 1
+  fi
+  # crDroid seeds spoof_trickystore_target when a keybox is first loaded.
+  # Save it too so Undo leaves no side effects behind.
+  _T=$(settings get secure spoof_trickystore_target 2>/dev/null)
+  if [ "$_T" = null ] || [ -z "$_T" ]; then
+    : > "$KBTARGETUNSET" 2>/dev/null || return 1
+    : > "$KBTARGET" 2>/dev/null || return 1
+  else
+    rm -f "$KBTARGETUNSET" 2>/dev/null || :
+    printf '%s' "$_T" > "$KBTARGET" 2>/dev/null || return 1
+  fi
+  # crDroid also needs TrickyStore's patch level for STRONG. Save any existing
+  # value before overwriting it with /data/adb/tricky_store/security_patch.txt.
+  _P=$(settings get secure spoof_trickystore_patch 2>/dev/null)
+  if [ "$_P" = null ] || [ -z "$_P" ]; then
+    : > "$KBPATCHUNSET" 2>/dev/null || return 1
+    : > "$KBPATCH" 2>/dev/null || return 1
+  else
+    rm -f "$KBPATCHUNSET" 2>/dev/null || :
+    printf '%s' "$_P" > "$KBPATCH" 2>/dev/null || return 1
+  fi
+  chmod 0600 "$KBFILE" "$KBSEC" "$KBTARGET" "$KBPATCH" 2>/dev/null || :
+}
+
+# Copy TrickyStore's target list and patch level into crDroid's Secure keys.
+# crDroid defaults to AUTO targets and no patch spoof, which drops to BASIC
+# when TrickyStore is no longer active. The `!` target syntax is understood by
+# both implementations.
+kb_apply_ts_config() {
+  _FAIL=0
+  if [ -s "$KBTARGETSRC" ]; then
+    _T=$(tr -d '\r' < "$KBTARGETSRC" 2>/dev/null)
+    if [ -z "$_T" ]; then
+      _FAIL=1
+    else
+      settings put secure spoof_trickystore_target "$_T" 2>/dev/null || _FAIL=1
+    fi
+  fi
+  _PSRC=$(kb_patch_source 2>/dev/null)
+  if [ -n "$_PSRC" ]; then
+    _P=$(tr -d '\r' < "$_PSRC" 2>/dev/null)
+    if [ -z "$_P" ]; then
+      _FAIL=1
+    else
+      settings put secure spoof_trickystore_patch "$_P" 2>/dev/null || _FAIL=1
+    fi
+  fi
+  return "$_FAIL"
+}
+
+# Copy the installed PlayIntegrityFix / Integrity Box config into crDroid's
+# spoof_pif_config. crDroid without a PIF config returns BASIC even with a
+# valid keybox, target list and patch level.
+kb_apply_pif() {
+  kb_backup_pif || return 1
+  _SRC=$(kb_pif_source 2>/dev/null) || return 1
+  _V=$(tr -d '\r' < "$_SRC" 2>/dev/null) || return 1
+  [ -n "$_V" ] || return 1
+  settings put secure "$PIFKEY" "$_V" 2>/dev/null || return 1
+  : > "$KBPIFIMPORTED" 2>/dev/null || return 1
+  printf '%s\n' "$_SRC" > "$KBPIFPATH" 2>/dev/null || :
+  return 0
+}
+
+# Restore the Secure values that existed before the import. Used by both the
+# manual keybox-restore action and the root-on handback.
+kb_config_back() {
+  kb_pif_migrate
+  _FAIL=0
+  if [ -f "$KBTARGETUNSET" ]; then
+    settings delete secure spoof_trickystore_target 2>/dev/null || _FAIL=1
+  elif [ -f "$KBTARGET" ]; then
+    _T=$(cat "$KBTARGET" 2>/dev/null)
+    settings put secure spoof_trickystore_target "$_T" 2>/dev/null || _FAIL=1
+  fi
+  if [ -f "$KBPATCHUNSET" ]; then
+    settings delete secure spoof_trickystore_patch 2>/dev/null || _FAIL=1
+  elif [ -f "$KBPATCH" ]; then
+    _P=$(cat "$KBPATCH" 2>/dev/null)
+    settings put secure spoof_trickystore_patch "$_P" 2>/dev/null || _FAIL=1
+  fi
+  if [ -f "$KBPIFUNSET" ]; then
+    settings delete secure "$PIFKEY" 2>/dev/null || _FAIL=1
+  elif [ -f "$KBPIF" ]; then
+    _V=$(cat "$KBPIF" 2>/dev/null)
+    settings put secure "$PIFKEY" "$_V" 2>/dev/null || _FAIL=1
+  elif [ -f "$KBPIFIMPORTED" ]; then
+    settings delete secure "$PIFKEY" 2>/dev/null || _FAIL=1
+  fi
+  return "$_FAIL"
+}
+
+kb_import() {
+  _SRC=$(kb_source) || { say "ERROR: keine keybox.xml gefunden."; return 1; }
+  _XML=$(kb_read_xml "$_SRC") || { say "ERROR: keybox.xml ist kein XML."; return 1; }
+  # A previous attempt may have backed up the original but failed before the
+  # marker was written; reuse its key/format instead of detecting a new one.
+  if [ -f "$KBSTATE" ] || [ -f "$KBKEYFILE" ]; then
+    KBKEY=$(cat "$KBKEYFILE" 2>/dev/null)
+    KBFMT=$(cat "$KBFMTFILE" 2>/dev/null)
+  else
+    # crDroid 13 / branch 17.0 always uses this key and unwrapped base64.
+    # Mirror an existing keybox value if one is found; otherwise use the
+    # documented default so the button works without a manual pre-import.
+    _DET=$(kb_detect 2>/dev/null) || _DET='spoof_trickystore_keybox|base64'
+    KBKEY=$(printf '%s' "$_DET" | cut -d'|' -f1)
+    KBFMT=$(printf '%s' "$_DET" | cut -d'|' -f2)
+  fi
+  [ -n "$KBKEY" ] || { say "ERROR: crDroid-Keybox-Key unbekannt."; return 1; }
+  [ -n "$KBFMT" ] || KBFMT=base64
+  kb_backup "$_SRC" || { say "ERROR: Backup der Keybox fehlgeschlagen."; return 1; }
+  if [ "$KBFMT" = raw ]; then
+    _VAL=$_XML
+  else
+    _VAL=$(printf '%s' "$_XML" | base64 2>/dev/null | tr -d '\n')
+  fi
+  [ -n "$_VAL" ] || { say "ERROR: Keybox konnte nicht kodiert werden."; return 1; }
+  settings put secure "$KBKEY" "$_VAL" 2>/dev/null || {
+    say "ERROR: Settings.Secure nicht schreibbar."
+    return 1
+  }
+  printf '%s\n' "$(date +%s 2>/dev/null)" > "$KBSTATE" 2>/dev/null || :
+  if ! kb_apply_ts_config; then
+    say "ERROR: Keybox importiert, aber Target/Patch nicht übernommen."
+    return 1
+  fi
+  _PIFMSG=' PIF: nicht gefunden.'
+  if kb_apply_pif; then _PIFMSG=' PIF: importiert.'; fi
+  say "OK: Keybox nach crDroid importiert ($KBKEY, $KBFMT).$_PIFMSG"
+}
+
+kb_restore() {
+  [ -f "$KBSTATE" ] || return 0
+  KBKEY=$(cat "$KBKEYFILE" 2>/dev/null)
+  [ -n "$KBKEY" ] || { say "ERROR: Keybox-Restore unvollständig."; return 1; }
+  _FAIL=0
+  if [ -f "$KBUNSET" ]; then
+    settings delete secure "$KBKEY" 2>/dev/null || _FAIL=1
+  else
+    _OLD=$(cat "$KBSEC" 2>/dev/null)
+    settings put secure "$KBKEY" "$_OLD" 2>/dev/null || _FAIL=1
+  fi
+  kb_config_back || _FAIL=1
+  _SRC=$(cat "$KBSRC" 2>/dev/null)
+  if [ -n "$_SRC" ] && [ -f "$KBFILE" ]; then
+    cp "$KBFILE" "$_SRC" 2>/dev/null || _FAIL=1
+    chmod 0644 "$_SRC" 2>/dev/null || :
+    chown root:root "$_SRC" 2>/dev/null || :
+  else
+    _FAIL=1
+  fi
+  if [ "$_FAIL" -ne 0 ]; then
+    say "ERROR: Keybox-Restore unvollständig (Original blieb gesichert)."
+    return 1
+  fi
+  rm -f "$KBSTATE" "$KBFILE" "$KBSRC" "$KBKEYFILE" "$KBFMTFILE" \
+        "$KBSEC" "$KBUNSET" "$KBTARGET" "$KBTARGETUNSET" \
+        "$KBPATCH" "$KBPATCHUNSET" "$KBPIF" "$KBPIFUNSET" \
+        "$KBPIFIMPORTED" "$KBPIFPATH" 2>/dev/null
+  say "OK: Original-Keybox wiederhergestellt ($KBKEY)."
+}
+
+# Undo path: give the XML back to TrickyStore and remove crDroid's base64
+# keybox while the patched boot image is being written. Unlike kb_restore()
+# this does NOT put an old Secure value back — root-on means TrickyStore owns
+# the keybox again.
+kb_handback() {
+  [ -f "$KBSTATE" ] || return 0
+  _FAIL=0
+  KBKEY=$(cat "$KBKEYFILE" 2>/dev/null)
+  [ -n "$KBKEY" ] || KBKEY=spoof_trickystore_keybox
+  settings delete secure "$KBKEY" 2>/dev/null || _FAIL=1
+  kb_config_back || _FAIL=1
+  _SRC=$(cat "$KBSRC" 2>/dev/null)
+  if [ -n "$_SRC" ] && [ -f "$KBFILE" ]; then
+    cp "$KBFILE" "$_SRC" 2>/dev/null || _FAIL=1
+    chmod 0644 "$_SRC" 2>/dev/null || :
+    chown root:root "$_SRC" 2>/dev/null || :
+    if [ "$_SRC" != "$KBTRICKY" ]; then
+      mkdir -p "$(dirname "$KBTRICKY")" 2>/dev/null || :
+      cp "$KBFILE" "$KBTRICKY" 2>/dev/null || _FAIL=1
+      chmod 0644 "$KBTRICKY" 2>/dev/null || :
+      chown root:root "$KBTRICKY" 2>/dev/null || :
+    fi
+  else
+    _FAIL=1
+  fi
+  if [ "$_FAIL" -ne 0 ]; then
+    say "ERROR: Keybox-Rueckgabe unvollstaendig (Backup blieb erhalten)."
+    return 1
+  fi
+  rm -f "$KBSTATE" "$KBFILE" "$KBSRC" "$KBKEYFILE" "$KBFMTFILE" \
+        "$KBSEC" "$KBUNSET" "$KBTARGET" "$KBTARGETUNSET" \
+        "$KBPATCH" "$KBPATCHUNSET" "$KBPIF" "$KBPIFUNSET" \
+        "$KBPIFIMPORTED" "$KBPIFPATH" 2>/dev/null
+  say "OK: Keybox an TrickyStore zurueckgegeben; crDroid-Keybox entfernt ($KBKEY)."
+}
+
 case "$ACT" in
   status)
     S=$(slot)
@@ -125,9 +501,17 @@ case "$ACT" in
     [ "$ENC" = encrypted ] && ENC=yes || ENC=no
     [ -f /data/unencrypted/rdes-pending ] && PEND=yes || PEND=no
     [ -x /data/unencrypted/rdes-restore.sh ] && HOOK=yes || HOOK=no
+    KBS=$(kb_source 2>/dev/null) && { KBS_PATH=$KBS; KBS=yes; } || KBS=no
+    [ -f "$KBSTATE" ] && KBI=yes || KBI=no
+    [ -f "$KBFILE" ] && KBB=yes || KBB=no
+    [ -f "$KBKEYFILE" ] && KBK=$(cat "$KBKEYFILE" 2>/dev/null) || KBK=none
+    [ -f "$KBFMTFILE" ] && KBF=$(cat "$KBFMTFILE" 2>/dev/null) || KBF=none
+    KPV=$(settings get secure "$PIFKEY" 2>/dev/null)
+    if [ "$KPV" = null ] || [ -z "$KPV" ]; then KBP=no; else KBP=yes; fi
+    [ -f "$KBPIFPATH" ] && KBPATH=$(cat "$KBPIFPATH" 2>/dev/null) || KBPATH=none
     # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
     # therefore the whole status must fit into a single line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF KB_SOURCE=$KBS KB_PATH=${KBS_PATH:-none} KB_IMPORTED=$KBI KB_BACKUP=$KBB KB_KEY=${KBK:-none} KB_FORMAT=${KBF:-none} KB_PIF=$KBP KB_PIF_PATH=${KBPATH:-none}"
     ;;
 
   prepare)
@@ -135,21 +519,7 @@ case "$ACT" in
     # Keep a first-copy backup of both recovery slots in the rdes folder.
     # Existing backups are never overwritten (they may contain the stock
     # recovery from before the OrangeFox hook was installed).
-    for S in a b; do
-      P=/dev/block/by-name/recovery_$S
-      [ -e "$P" ] || continue
-      for BASE in "$DIR" "$MDIR"; do
-        T=$BASE/recovery_$S.img
-        [ -f "$T" ] && continue
-        TMP=$T.tmp
-        rm -f "$TMP" 2>/dev/null
-        if dd if="$P" of="$TMP" bs=4M 2>/dev/null && magic_ok "$TMP"; then
-          mv "$TMP" "$T" 2>/dev/null || rm -f "$TMP"
-        else
-          rm -f "$TMP" 2>/dev/null
-        fi
-      done
-    done
+    backup_recoveries
     if [ -f "$ASSETS/root-on.zip" ]; then
       [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
       [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
@@ -173,6 +543,7 @@ case "$ACT" in
     ;;
 
   disable)
+    backup_recoveries
     if [ ! -f "$MARK" ]; then
       : > "$MARK" 2>/dev/null
       say "CONFIRM"
@@ -228,7 +599,11 @@ case "$ACT" in
           /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
           /data/unencrypted/rdes-pending /data/unencrypted/rdes-on.img \
           /data/unencrypted/rdes-restore.log 2>/dev/null
-    say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an."
+    if KBMSG=$(kb_handback 2>&1); then
+      say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an. $KBMSG"
+    else
+      say "ERROR: Root-Image geflasht, aber Keybox-Rueckgabe unvollständig: ${KBMSG#ERROR: }"
+    fi
     ;;
 
   restore)
@@ -303,8 +678,32 @@ case "$ACT" in
     say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM"
     ;;
 
+  play-reset)
+    _FAIL=0
+    for _P in com.google.android.gms com.google.android.gms.persistent \
+               com.google.android.vending com.google.android.gsf; do
+      am force-stop "$_P" >/dev/null 2>&1 || :
+    done
+    pm clear com.google.android.gms 2>/dev/null || _FAIL=1
+    pm clear com.android.vending 2>/dev/null || _FAIL=1
+    pm clear com.google.android.gsf 2>/dev/null || :
+    if [ "$_FAIL" -ne 0 ]; then
+      say "ERROR: Play-Daten konnten nicht geloescht werden."
+      exit 1
+    fi
+    say "OK: Play Store und Play Services zurueckgesetzt."
+    ;;
+
+  keybox-import)
+    kb_import || exit 1
+    ;;
+
+  keybox-restore)
+    kb_restore || exit 1
+    ;;
+
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset"
     exit 1
     ;;
 esac
