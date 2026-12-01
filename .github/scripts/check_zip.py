@@ -56,6 +56,7 @@ check_archive('rdes.zip', {
     'customize.sh': ('rdes/customize.sh', 0o755),
     'action.sh': ('rdes/action.sh', 0o755),
     'tools/webui.sh': ('rdes/tools/webui.sh', 0o755),
+    'tools/patch-orangefox.sh': ('tools/patch-orangefox.sh', 0o755),
     'tools/payload_dump': ('rdes/tools/payload_dump', 0o755),
     'webroot/index.html': ('rdes/webroot/index.html', 0o644),
     'webroot/i18n.js': ('rdes/webroot/i18n.js', 0o644),
