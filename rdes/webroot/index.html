@@ -496,9 +496,9 @@
   <div class="card">
     <h3 id="hookUpdateConfirmTitle" data-i18n="hookUpdate">Update OrangeFox Hook</h3>
     <p id="hookUpdateConfirmText" data-i18n="hookUpdateConfirm"></p>
-    <form method="dialog" class="row">
-      <button type="submit" class="sec" value="cancel" data-i18n="cancel">Cancel</button>
-      <button type="submit" value="confirm" data-i18n="confirm">Confirm</button>
+    <form id="hookUpdateConfirmForm" class="row">
+      <button type="button" class="sec" id="hookUpdateCancel" data-i18n="cancel">Cancel</button>
+      <button type="submit" id="hookUpdateConfirm" data-i18n="confirm">Confirm</button>
     </form>
   </div>
 </dialog>
@@ -3809,19 +3809,25 @@ async function updateOrangeFoxHook() {
   if (updated) showToast('msgHookUpdate', null, 5000);
   await doctor();
 }
-hookUpdateConfirmDialog.addEventListener('close', () => {
-  if (hookUpdateConfirmDialog.returnValue === 'confirm') updateOrangeFoxHook();
+function closeHookUpdateDialog() {
+  try { if (hookUpdateConfirmDialog.open) hookUpdateConfirmDialog.close(); } catch (e) { /* hide below */ }
+  hookUpdateConfirmDialog.removeAttribute('open');
+  hookUpdateConfirmDialog.style.display = 'none';
+}
+document.getElementById('hookUpdateConfirmForm').addEventListener('submit', e => {
+  e.preventDefault();
+  closeHookUpdateDialog();
+  updateOrangeFoxHook();
 });
+document.getElementById('hookUpdateCancel').onclick = closeHookUpdateDialog;
 document.getElementById('btnHookUpdate').onclick = () => {
   if (hookUpdateConfirmDialog.open) return;
+  hookUpdateConfirmDialog.style.display = '';
   if (typeof hookUpdateConfirmDialog.showModal === 'function') {
-    hookUpdateConfirmDialog.returnValue = '';
     hookUpdateConfirmDialog.showModal();
   } else {
-    // Older Android WebViews without <dialog> support use the shared fallback.
-    ask(t('hookUpdate'), t('hookUpdateConfirm'), t('confirm')).then(ok => {
-      if (ok) updateOrangeFoxHook();
-    });
+    hookUpdateConfirmDialog.setAttribute('open', '');
+    hookUpdateConfirmDialog.style.display = 'block';
   }
 };
 
