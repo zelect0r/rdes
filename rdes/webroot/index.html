@@ -498,7 +498,7 @@
     <p id="hookUpdateConfirmText" data-i18n="hookUpdateConfirm"></p>
     <form id="hookUpdateConfirmForm" class="row">
       <button type="button" class="sec" id="hookUpdateCancel" data-i18n="cancel">Cancel</button>
-      <button type="submit" id="hookUpdateConfirm" data-i18n="confirm">Confirm</button>
+      <button type="button" id="hookUpdateConfirm" data-i18n="confirm">Confirm</button>
     </form>
   </div>
 </dialog>
@@ -3814,11 +3814,23 @@ function closeHookUpdateDialog() {
   hookUpdateConfirmDialog.removeAttribute('open');
   hookUpdateConfirmDialog.style.display = 'none';
 }
-document.getElementById('hookUpdateConfirmForm').addEventListener('submit', e => {
-  e.preventDefault();
+let hookUpdateStarted = false;
+async function confirmHookUpdate(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  if (hookUpdateStarted) return;
+  hookUpdateStarted = true;
   closeHookUpdateDialog();
-  updateOrangeFoxHook();
-});
+  try { await updateOrangeFoxHook(); }
+  finally { hookUpdateStarted = false; }
+}
+const hookUpdateConfirmButton = document.getElementById('hookUpdateConfirm');
+hookUpdateConfirmButton.addEventListener('click', confirmHookUpdate);
+hookUpdateConfirmButton.addEventListener('pointerup', confirmHookUpdate);
+hookUpdateConfirmButton.addEventListener('touchend', confirmHookUpdate, { passive: false });
+document.getElementById('hookUpdateConfirmForm').addEventListener('submit', confirmHookUpdate);
 document.getElementById('hookUpdateCancel').onclick = closeHookUpdateDialog;
 document.getElementById('btnHookUpdate').onclick = () => {
   if (hookUpdateConfirmDialog.open) return;
