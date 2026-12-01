@@ -250,10 +250,6 @@
          align-items:center;justify-content:center;padding:16px;z-index:10}
   .modal.show{display:flex}
   .modal[hidden]{display:none!important}
-  #hookUpdateConfirmDialog{position:fixed;inset:0;margin:auto;max-width:560px;
-    width:calc(100vw - 32px);padding:0;border:0;background:transparent;
-    color:inherit;overflow:visible}
-  #hookUpdateConfirmDialog::backdrop{background:var(--md-scrim)}
   .card{background:var(--md-surface-container);border:1px solid var(--md-outline-variant);
         color:var(--md-on-surface);border-radius:24px;padding:22px;
         max-width:560px;width:100%;margin:0;box-shadow:0 12px 32px var(--md-shadow)}
@@ -492,17 +488,6 @@
   </div>
 </details>
 
-<dialog id="hookUpdateConfirmDialog" aria-labelledby="hookUpdateConfirmTitle" aria-describedby="hookUpdateConfirmText">
-  <div class="card">
-    <h3 id="hookUpdateConfirmTitle" data-i18n="hookUpdate">Update OrangeFox Hook</h3>
-    <p id="hookUpdateConfirmText" data-i18n="hookUpdateConfirm"></p>
-    <form id="hookUpdateConfirmForm" class="row">
-      <button type="button" class="sec" id="hookUpdateCancel" data-i18n="cancel">Cancel</button>
-      <button type="button" id="hookUpdateConfirm" data-i18n="confirm">Confirm</button>
-    </form>
-  </div>
-</dialog>
-
 <div id="confirmModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true" hidden>
   <div class="card">
     <h3 id="confirmTitle">Confirm</h3>
@@ -547,6 +532,7 @@ en:{
  doctorBad:`A checked item failed - do not disable root until it is fixed.`,
  doctorWarn:`Check finished with warnings - see the list below.`,
  doctorRunning:`Checking…`,
+ hookUpdateRunning:`Updating the OrangeFox hook or rebuilding the pending restore script in the background…`,
  dStock:`Stock image valid`,
  dPatched:`Patched image valid`,
  dBoot:`Running boot image valid`,
@@ -560,6 +546,8 @@ en:{
  dSlot:`Active slot`,
  dBootDev:`Boot device found`,
  dPending:`Pending restore`,
+ dRestoreScript:`Pending restore script`,
+ dRestoreScript:`Pending restore script`,
  dHook:`OrangeFox hook`,
  dEncrypted:`FBE encryption`,
  dHash:`SHA-256 tool`,
@@ -578,7 +566,7 @@ en:{
  msgExport:`Report written to %s.`,
  errExport:`Could not write the report.`,
  errDoctorFail:`Safety Check found errors. Fix them before Disable Root.`,
- clearStaged:`Delete Old Restore File`, hookUpdate:`Update OrangeFox Hook`, hookUpdateRunning:`Updating OrangeFox recovery slots and pending restore script… This can take a minute.`, hookUpdateConfirm:`Safety Check found an outdated OrangeFox hook or pending restore script. Update available recovery slots and refresh the pending script if needed? First backups are preserved.`, msgHookUpdate:`OrangeFox restore hook updated.`,
+ clearStaged:`Delete Old Restore File`, hookUpdate:`Update OrangeFox Hook`, hookUpdateConfirm:`Safety Check found a missing recovery hook or pending restore script. Update the missing part now? Recovery partitions are written only when their hook is missing; existing backups are preserved.`, msgHookUpdate:`OrangeFox hook or pending restore script updated.`,
  staleRestoreHelp:`After an external APatch, Magisk, kernel or boot change the staged restore copy can be outdated. Safety Check warns while no restore is pending. The next Disable Root stages the current image again. Use this button only in that case.`,
  cClearStagedTitle:`Delete old restore file?`,
  cClearStagedText:`Remove the old restore file. No flash and no reboot. The next Disable Root saves the current image again.`,
@@ -676,6 +664,7 @@ de:{
  doctorBad:`Eine Prüfung fehlgeschlagen - Root nicht deaktivieren, bis es behoben ist.`,
  doctorWarn:`Prüfung mit Warnungen abgeschlossen - siehe Liste unten.`,
  doctorRunning:`Prüfe…`,
+ hookUpdateRunning:`OrangeFox-Hook oder ausstehendes Restore-Script wird im Hintergrund aktualisiert…`,
  dStock:`Stock-Image gültig`,
  dPatched:`Gepatchtes Image gültig`,
  dBoot:`Laufendes Boot-Image gültig`,
@@ -689,6 +678,8 @@ de:{
  dSlot:`Aktiver Slot`,
  dBootDev:`Boot-Gerät gefunden`,
  dPending:`Ausstehende Wiederherstellung`,
+ dRestoreScript:`Ausstehendes Restore-Script`,
+ dRestoreScript:`Ausstehendes Restore-Script`,
  dHook:`OrangeFox-Hook`,
  dEncrypted:`FBE-Verschlüsselung`,
  dHash:`SHA-256-Werkzeug`,
@@ -707,7 +698,7 @@ de:{
  msgExport:`Bericht geschrieben nach %s.`,
  errExport:`Bericht konnte nicht geschrieben werden.`,
  errDoctorFail:`Die Sicherheitsprüfung hat Fehler gefunden. Bitte vorher beheben.`,
- clearStaged:`Alte Restore-Datei Löschen`, hookUpdate:`OrangeFox-Hook aktualisieren`, hookUpdateRunning:`OrangeFox-Recovery-Slots und ausstehendes Restore-Script werden aktualisiert … Das kann einen Moment dauern.`, hookUpdateConfirm:`Safety Check hat einen veralteten OrangeFox-Hook oder ein ausstehendes Restore-Script mit altem Slot gefunden. Verfügbare Recovery-Slots aktualisieren und das ausstehende Script bei Bedarf erneuern? Die ersten Sicherungen bleiben erhalten.`, msgHookUpdate:`OrangeFox-Wiederherstellungs-Hook aktualisiert.`,
+ clearStaged:`Alte Restore-Datei Löschen`, hookUpdate:`OrangeFox-Hook aktualisieren`, hookUpdateConfirm:`Safety Check hat einen fehlenden Recovery-Hook oder ein fehlendes Restore-Script gefunden. Den fehlenden Teil jetzt reparieren? Recovery-Partitionen werden nur beschrieben, wenn ihr Hook fehlt; vorhandene Sicherungen bleiben erhalten.`, msgHookUpdate:`OrangeFox-Hook oder ausstehendes Restore-Script aktualisiert.`,
  staleRestoreHelp:`Nach einem externen APatch-, Magisk-, Kernel- oder Boot-Wechsel kann die bereitgestellte Restore-Kopie veraltet sein. Der Safety Check warnt, solange keine Wiederherstellung aussteht. Die nächste Root-Deaktivierung legt das aktuelle Image erneut ab. Diesen Button nur in diesem Fall verwenden.`,
  cClearStagedTitle:`Alte Restore-Datei löschen?`,
  cClearStagedText:`Die alte Restore-Datei entfernen. Kein Flash und kein Neustart. Die nächste Root-Deaktivierung speichert das aktuelle Image erneut.`,
@@ -818,6 +809,7 @@ fr:{
  dSlot:`Emplacement actif`,
  dBootDev:`Périphérique boot trouvé`,
  dPending:`Restauration en attente`,
+ dRestoreScript:`Script de restauration en attente`,
  dHook:`Hook OrangeFox`,
  dEncrypted:`Chiffrement FBE`,
  dHash:`Outil SHA-256`,
@@ -947,6 +939,7 @@ es:{
  dSlot:`Slot activo`,
  dBootDev:`Dispositivo de arranque encontrado`,
  dPending:`Restauración pendiente`,
+ dRestoreScript:`Script de restauración pendiente`,
  dHook:`Hook de OrangeFox`,
  dEncrypted:`Cifrado FBE`,
  dHash:`Herramienta SHA-256`,
@@ -1076,6 +1069,7 @@ ru:{
  dSlot:`Активный слот`,
  dBootDev:`Boot-устройство найдено`,
  dPending:`Ожидаемое восстановление`,
+ dRestoreScript:`Ожидающий скрипт восстановления`,
  dHook:`Хук OrangeFox`,
  dEncrypted:`Шифрование FBE`,
  dHash:`Утилита SHA-256`,
@@ -1205,6 +1199,7 @@ pl:{
  dSlot:`Aktywny slot`,
  dBootDev:`Urządzenie boot znalezione`,
  dPending:`Oczekujące przywracanie`,
+ dRestoreScript:`Oczekujący skrypt przywracania`,
  dHook:`Hook OrangeFox`,
  dEncrypted:`Szyfrowanie FBE`,
  dHash:`Narzędzie SHA-256`,
@@ -1334,6 +1329,7 @@ zh:{
  dSlot:`当前插槽`,
  dBootDev:`找到 boot 设备`,
  dPending:`待恢复`,
+ dRestoreScript:`待处理的恢复脚本`,
  dHook:`OrangeFox 钩子`,
  dEncrypted:`FBE 加密`,
  dHash:`SHA-256 工具`,
@@ -1463,6 +1459,7 @@ da:{
  dSlot:`Aktiv slot`,
  dBootDev:`Boot-enhed fundet`,
  dPending:`Afventende gendannelse`,
+ dRestoreScript:`Ventende gendannelsesscript`,
  dHook:`OrangeFox-hook`,
  dEncrypted:`FBE-kryptering`,
  dHash:`SHA-256-værktøj`,
@@ -1592,6 +1589,7 @@ fi:{
  dSlot:`Aktiivinen slot`,
  dBootDev:`Boot-laite löytyi`,
  dPending:`Odottava palautus`,
+ dRestoreScript:`Odottava palautusskripti`,
  dHook:`OrangeFox-hook`,
  dEncrypted:`FBE-salaus`,
  dHash:`SHA-256-työkalu`,
@@ -1721,6 +1719,7 @@ el:{
  dSlot:`Ενεργό slot`,
  dBootDev:`Βρέθηκε συσκευή boot`,
  dPending:`Εκκρεμής επαναφορά`,
+ dRestoreScript:`Εκκρεμές script επαναφοράς`,
  dHook:`Hook OrangeFox`,
  dEncrypted:`Κρυπτογράφηση FBE`,
  dHash:`Εργαλείο SHA-256`,
@@ -1850,6 +1849,7 @@ it:{
  dSlot:`Slot attivo`,
  dBootDev:`Dispositivo boot trovato`,
  dPending:`Ripristino in attesa`,
+ dRestoreScript:`Script di ripristino in sospeso`,
  dHook:`Hook OrangeFox`,
  dEncrypted:`Crittografia FBE`,
  dHash:`Strumento SHA-256`,
@@ -1979,6 +1979,7 @@ ja:{
  dSlot:`アクティブスロット`,
  dBootDev:`boot デバイスが見つかりました`,
  dPending:`保留中の復元`,
+ dRestoreScript:`保留中的恢复脚本`,
  dHook:`OrangeFox フック`,
  dEncrypted:`FBE 暗号化`,
  dHash:`SHA-256 ツール`,
@@ -2108,6 +2109,7 @@ nl:{
  dSlot:`Actieve slot`,
  dBootDev:`Boot-apparaat gevonden`,
  dPending:`Herstel in afwachting`,
+ dRestoreScript:`Openstaand herstelscript`,
  dHook:`OrangeFox-hook`,
  dEncrypted:`FBE-versleuteling`,
  dHash:`SHA-256-tool`,
@@ -2237,6 +2239,7 @@ cs:{
  dSlot:`Aktivní slot`,
  dBootDev:`Zařízení boot nalezeno`,
  dPending:`Čekající obnovení`,
+ dRestoreScript:`Čekající obnovovací skript`,
  dHook:`Hook OrangeFox`,
  dEncrypted:`Šifrování FBE`,
  dHash:`Nástroj SHA-256`,
@@ -2451,6 +2454,7 @@ hi:{
  dSlot:`सक्रिय स्लॉट`,
  dBootDev:`बूट डिवाइस मिला`,
  dPending:`लंबित रिस्टोर`,
+ dRestoreScript:`लंबित पुनर्स्थापना स्क्रिप्ट`,
  dHook:`OrangeFox हुक`,
  dEncrypted:`FBE एन्क्रिप्शन`,
  dHash:`SHA-256 टूल`,
@@ -2665,6 +2669,7 @@ ar:{
  dSlot:`القسم النشط`,
  dBootDev:`تم العثور على جهاز الإقلاع`,
  dPending:`استعادة معلّقة`,
+ dRestoreScript:`برنامج الاستعادة المعلّق`,
  dHook:`خطاف OrangeFox`,
  dEncrypted:`تشفير FBE`,
  dHash:`أداة SHA-256`,
@@ -2879,6 +2884,7 @@ pt:{
  dSlot:`Slot ativo`,
  dBootDev:`Dispositivo de boot encontrado`,
  dPending:`Restauração pendente`,
+ dRestoreScript:`Script de restauração pendente`,
  dHook:`Hook do OrangeFox`,
  dEncrypted:`Criptografia FBE`,
  dHash:`Ferramenta SHA-256`,
@@ -3093,6 +3099,7 @@ id:{
  dSlot:`Slot aktif`,
  dBootDev:`Perangkat boot ditemukan`,
  dPending:`Pemulihan tertunda`,
+ dRestoreScript:`Skrip pemulihan tertunda`,
  dHook:`Hook OrangeFox`,
  dEncrypted:`Enkripsi FBE`,
  dHash:`Alat SHA-256`,
@@ -3435,7 +3442,9 @@ function renderDoctor() {
   const hash = s.HASH_TOOL === 'yes';
   const stale = staged && s.RESTORE_MATCH === 'no' && !pending;
   clearBtn.hidden = !stale;
-  hookBtn.hidden = !(enc && s.RECOVERY_HOOK === 'no');
+  const hookMissing = enc && s.RECOVERY_HOOK === 'no';
+  const scriptMissing = pending && s.HOOK !== 'yes';
+  hookBtn.hidden = !(hookMissing || scriptMissing);
   let fails = 0;
   let warns = 0;
 
@@ -3494,6 +3503,10 @@ function renderDoctor() {
   }
 
   add(t('dPending'), pending ? t('pendYes') : t('no'), '');
+  if (pending) {
+    if (s.HOOK === 'yes') add(t('dRestoreScript'), t('dPass'), 'pass');
+    else { add(t('dRestoreScript'), t('dWarn'), 'warn'); warns++; }
+  }
   if (enc) {
     if (s.ORS_WRITABLE === 'no') { add(t('dOrs'), t('dWarn'), 'warn'); warns++; }
     else add(t('dOrs'), s.ORS_WRITABLE === 'yes' ? t('dPass') : t('dSkip'),
@@ -3801,46 +3814,40 @@ document.getElementById('btnDumpOn').onclick = async () => {
 
 document.getElementById('btnExport').onclick = () => run('export', 'msgExport');
 
-const hookUpdateConfirmDialog = document.getElementById('hookUpdateConfirmDialog');
 async function updateOrangeFoxHook() {
+  const s = doctorState.s || {};
+  const scriptOnly = s.PENDING === 'yes' && s.HOOK !== 'yes' && s.RECOVERY_HOOK === 'yes';
+  const task = scriptOnly ? 'restore-script-update' : 'hook-update';
+  busy(true);
   doctorVerdict.textContent = t('hookUpdateRunning');
   doctorVerdict.className = 'warn';
-  const updated = await run('hook-update', 'msgHookUpdate');
-  if (updated) showToast('msgHookUpdate', null, 5000);
-  await doctor();
-}
-function closeHookUpdateDialog() {
-  try { if (hookUpdateConfirmDialog.open) hookUpdateConfirmDialog.close(); } catch (e) { /* hide below */ }
-  hookUpdateConfirmDialog.removeAttribute('open');
-  hookUpdateConfirmDialog.style.display = 'none';
-}
-let hookUpdateStarted = false;
-async function confirmHookUpdate(e) {
-  if (e) {
-    e.preventDefault();
-    e.stopPropagation();
+  try {
+    const started = (await execRoot(HELPER + ' hook-update-start ' + task)).trim();
+    if (!/^(STARTED=1|RUNNING=1)$/.test(started)) throw new Error(started || t('unexpected'));
+
+    let state;
+    do {
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      state = parseKv(await execRoot(HELPER + ' hook-update-status'));
+    } while (!state.STATE || state.STATE === 'idle' || state.STATE === 'running');
+
+    const result = (await execRoot(HELPER + ' hook-update-result')).trim();
+    rawBox.textContent = result;
+    if (state.STATE !== 'done' || /ERROR/.test(result)) {
+      throw new Error(result || state.DETAIL || 'HOOK_UPDATE_FAILED');
+    }
+    sayT('msgHookUpdate', 'ok');
+    showToast('msgHookUpdate', null, 5000);
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  } finally {
+    await doctor();
+    busy(false);
   }
-  if (hookUpdateStarted) return;
-  hookUpdateStarted = true;
-  closeHookUpdateDialog();
-  try { await updateOrangeFoxHook(); }
-  finally { hookUpdateStarted = false; }
 }
-const hookUpdateConfirmButton = document.getElementById('hookUpdateConfirm');
-hookUpdateConfirmButton.addEventListener('click', confirmHookUpdate);
-hookUpdateConfirmButton.addEventListener('pointerup', confirmHookUpdate);
-hookUpdateConfirmButton.addEventListener('touchend', confirmHookUpdate, { passive: false });
-document.getElementById('hookUpdateConfirmForm').addEventListener('submit', confirmHookUpdate);
-document.getElementById('hookUpdateCancel').onclick = closeHookUpdateDialog;
-document.getElementById('btnHookUpdate').onclick = () => {
-  if (hookUpdateConfirmDialog.open) return;
-  hookUpdateConfirmDialog.style.display = '';
-  if (typeof hookUpdateConfirmDialog.showModal === 'function') {
-    hookUpdateConfirmDialog.showModal();
-  } else {
-    hookUpdateConfirmDialog.setAttribute('open', '');
-    hookUpdateConfirmDialog.style.display = 'block';
-  }
+document.getElementById('btnHookUpdate').onclick = async () => {
+  if (!await ask(t('hookUpdate'), t('hookUpdateConfirm'), t('confirm'))) return;
+  await updateOrangeFoxHook();
 };
 
 // --- OTA payload tools: source discovery, partition list, extraction -------

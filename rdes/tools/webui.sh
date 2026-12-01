@@ -9,6 +9,8 @@ DIR=/sdcard/Download/rdes
 MDIR=/data/media/0/Download/rdes
 MODDIR=/data/adb/modules/rdes
 ASSETS=$MODDIR/assets
+HOOK_UPDATE_STATE=$ROOT/.hook-update-status
+HOOK_UPDATE_LOG=$ROOT/.hook-update.log
 MARK=$ROOT/disable-root
 ACT="$1"
 
@@ -42,6 +44,55 @@ KBSTATE=$KBDIR/crdroid-applied
 ON_PATTERNS='apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img'
 
 say() { printf '%s\n' "$*"; }
+
+hook_update_busy() {
+  [ -f "$HOOK_UPDATE_STATE" ] || return 1
+  grep -q '^STATE=running' "$HOOK_UPDATE_STATE" 2>/dev/null || return 1
+  _PID=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$HOOK_UPDATE_STATE" 2>/dev/null)
+  [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null
+}
+
+hook_update_status() {
+  [ -f "$HOOK_UPDATE_STATE" ] || { printf 'STATE=idle DETAIL=idle\n'; return; }
+  if hook_update_busy; then
+    cat "$HOOK_UPDATE_STATE"
+  elif grep -q '^STATE=running' "$HOOK_UPDATE_STATE" 2>/dev/null; then
+    printf 'STATE=failed DETAIL=INTERRUPTED\n'
+  else
+    cat "$HOOK_UPDATE_STATE"
+  fi
+}
+
+hook_update_worker() {
+  _TASK=$1
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp" || return 1
+  mv -f "$HOOK_UPDATE_STATE.tmp" "$HOOK_UPDATE_STATE" || return 1
+  if sh "$0" "$_TASK" > "$HOOK_UPDATE_LOG" 2>&1; then
+    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp"
+  else
+    printf 'STATE=failed DETAIL=HOOK_UPDATE_FAILED PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp"
+  fi
+  mv -f "$HOOK_UPDATE_STATE.tmp" "$HOOK_UPDATE_STATE" 2>/dev/null
+}
+
+restore_script_update() {
+  [ -f /data/unencrypted/rdes-pending ] || {
+    say 'ERROR: Keine ausstehende Wiederherstellung.'
+    return 1
+  }
+  _ST=/data/unencrypted/rdes-on.img
+  [ -f "$_ST" ] || _ST=/data/cache/rdes-on.img
+  magic_ok "$_ST" || {
+    say 'ERROR: Ausstehendes Root-Image fehlt oder ist ungueltig.'
+    return 1
+  }
+  _B=$(bootdev) || { say 'ERROR: Boot-Slot unbekannt.'; return 1; }
+  if ! write_ors "$_ST" "$_B" no; then
+    say 'ERROR: Restore-Script konnte nicht aktualisiert werden.'
+    return 1
+  fi
+}
 
 slot() {
   SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
@@ -120,10 +171,13 @@ boot_is_patched() {
 write_ors() {
   _ON=$1
   _B=$2
+  _COPY_IMAGE=${3:-yes}
   _ORS=/cache/recovery/openrecoveryscript
   _U=/data/unencrypted
   mkdir -p "$_U" 2>/dev/null
-  cp "$_ON" "$_U/rdes-on.img" 2>/dev/null || cp "$_ON" /data/cache/rdes-on.img 2>/dev/null || :
+  if [ "$_COPY_IMAGE" = yes ]; then
+    cp "$_ON" "$_U/rdes-on.img" 2>/dev/null || cp "$_ON" /data/cache/rdes-on.img 2>/dev/null || return 1
+  fi
   cat > "$_U/rdes-restore.sh" <<EOF
 #!/sbin/sh
 # rdes: OrangeFox startup hook. Restores root before the FBE prompt.
@@ -1426,26 +1480,43 @@ case "$ACT" in
       say "ERROR: ${LAST:-OrangeFox-Hook konnte nicht aktualisiert werden.}"
       exit 1
     }
-    # If a restore is already pending, regenerate its script from the current
-    # slot-aware template while keeping the staged patched image untouched.
     if [ -f /data/unencrypted/rdes-pending ]; then
-      ST=/data/unencrypted/rdes-on.img
-      [ -f "$ST" ] || ST=/data/cache/rdes-on.img
-      if ! magic_ok "$ST"; then
-        say "ERROR: Ausstehendes Root-Image fehlt oder ist ungueltig."
-        exit 1
-      fi
-      B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
-      TMPON=$ROOT/hook-update-on.$$
-      cp "$ST" "$TMPON" 2>/dev/null || { say "ERROR: Restore-Image konnte nicht gesichert werden."; exit 1; }
-      if ! write_ors "$TMPON" "$B"; then
-        rm -f "$TMPON"
-        say "ERROR: Restore-Script konnte nicht aktualisiert werden."
-        exit 1
-      fi
-      rm -f "$TMPON"
+      restore_script_update || exit 1
     fi
     say "OK_HOOK_UPDATED"
+    ;;
+
+  restore-script-update)
+    restore_script_update || exit 1
+    say "OK_HOOK_UPDATED"
+    ;;
+
+  hook-update-worker)
+    case "$2" in
+      hook-update|restore-script-update) hook_update_worker "$2" || exit 1 ;;
+      *) say 'ERROR: Ungueltiger Hook-Auftrag.'; exit 1 ;;
+    esac
+    ;;
+
+  hook-update-start)
+    case "$2" in
+      hook-update|restore-script-update) _TASK=$2 ;;
+      *) say 'ERROR: Ungueltiger Hook-Auftrag.'; exit 1 ;;
+    esac
+    mkdir -p "$ROOT" 2>/dev/null || { say 'ERROR: Statusordner konnte nicht erstellt werden.'; exit 1; }
+    if hook_update_busy; then say 'RUNNING=1'; exit 0; fi
+    command -v setsid >/dev/null 2>&1 || { say 'ERROR: setsid fehlt.'; exit 1; }
+    rm -f "$HOOK_UPDATE_STATE" "$HOOK_UPDATE_LOG" 2>/dev/null
+    setsid sh "$0" hook-update-worker "$_TASK" </dev/null >/dev/null 2>&1 &
+    say 'STARTED=1'
+    ;;
+
+  hook-update-status)
+    hook_update_status
+    ;;
+
+  hook-update-result)
+    [ -s "$HOOK_UPDATE_LOG" ] && cat "$HOOK_UPDATE_LOG" || say 'ERROR: Kein Ergebnis des Hook-Auftrags vorhanden.'
     ;;
 
   doctor)
