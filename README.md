@@ -25,7 +25,7 @@ assets.
 - Hook updates can rebuild the pending restore script and patch available
   recovery slots while preserving original backups.
 
-### v1.7.8–v1.7.11: conditional Safety Check repair
+### v1.7.8 to v1.7.11: conditional Safety Check repair
 
 - Safety Check detects when the active OrangeFox slot needs its hook updated and
   offers the repair button only when needed.
