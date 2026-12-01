@@ -24,7 +24,7 @@ progress() {
 progress_slot() {
   _LOCAL=$1
   _DETAIL=$2
-  _PCT=$(((IDX - 1) * 100 + _LOCAL) / TOTAL)
+  _PCT=$(( ((IDX - 1) * 100 + _LOCAL) / TOTAL ))
   progress "$_PCT" "slot_${S}_${_DETAIL}"
 }
 
