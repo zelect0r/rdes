@@ -3787,7 +3787,6 @@ document.getElementById('btnDumpOn').onclick = async () => {
 document.getElementById('btnExport').onclick = () => run('export', 'msgExport');
 
 document.getElementById('btnHookUpdate').onclick = async () => {
-  if (!await ask(t('hookUpdate'), t('hookUpdateConfirm'), t('confirm'))) return;
   doctorVerdict.textContent = t('hookUpdateRunning');
   doctorVerdict.className = 'warn';
   const updated = await run('hook-update', 'msgHookUpdate');
