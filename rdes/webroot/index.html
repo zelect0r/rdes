@@ -250,6 +250,10 @@
          align-items:center;justify-content:center;padding:16px;z-index:10}
   .modal.show{display:flex}
   .modal[hidden]{display:none!important}
+  #hookUpdateConfirmDialog{position:fixed;inset:0;margin:auto;max-width:560px;
+    width:calc(100vw - 32px);padding:0;border:0;background:transparent;
+    color:inherit;overflow:visible}
+  #hookUpdateConfirmDialog::backdrop{background:var(--md-scrim)}
   .card{background:var(--md-surface-container);border:1px solid var(--md-outline-variant);
         color:var(--md-on-surface);border-radius:24px;padding:22px;
         max-width:560px;width:100%;margin:0;box-shadow:0 12px 32px var(--md-shadow)}
@@ -487,6 +491,17 @@
     <button class="sec" id="btnClearStaged" type="button" data-icon="✕︎" data-i18n="clearStaged" hidden>Delete Old Restore File</button>
   </div>
 </details>
+
+<dialog id="hookUpdateConfirmDialog" aria-labelledby="hookUpdateConfirmTitle" aria-describedby="hookUpdateConfirmText">
+  <div class="card">
+    <h3 id="hookUpdateConfirmTitle" data-i18n="hookUpdate">Update OrangeFox Hook</h3>
+    <p id="hookUpdateConfirmText" data-i18n="hookUpdateConfirm"></p>
+    <form method="dialog" class="row">
+      <button type="submit" class="sec" value="cancel" data-i18n="cancel">Cancel</button>
+      <button type="submit" value="confirm" data-i18n="confirm">Confirm</button>
+    </form>
+  </div>
+</dialog>
 
 <div id="confirmModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true" hidden>
   <div class="card">
@@ -3786,12 +3801,28 @@ document.getElementById('btnDumpOn').onclick = async () => {
 
 document.getElementById('btnExport').onclick = () => run('export', 'msgExport');
 
-document.getElementById('btnHookUpdate').onclick = async () => {
+const hookUpdateConfirmDialog = document.getElementById('hookUpdateConfirmDialog');
+async function updateOrangeFoxHook() {
   doctorVerdict.textContent = t('hookUpdateRunning');
   doctorVerdict.className = 'warn';
   const updated = await run('hook-update', 'msgHookUpdate');
   if (updated) showToast('msgHookUpdate', null, 5000);
   await doctor();
+}
+hookUpdateConfirmDialog.addEventListener('close', () => {
+  if (hookUpdateConfirmDialog.returnValue === 'confirm') updateOrangeFoxHook();
+});
+document.getElementById('btnHookUpdate').onclick = () => {
+  if (hookUpdateConfirmDialog.open) return;
+  if (typeof hookUpdateConfirmDialog.showModal === 'function') {
+    hookUpdateConfirmDialog.returnValue = '';
+    hookUpdateConfirmDialog.showModal();
+  } else {
+    // Older Android WebViews without <dialog> support use the shared fallback.
+    ask(t('hookUpdate'), t('hookUpdateConfirm'), t('confirm')).then(ok => {
+      if (ok) updateOrangeFoxHook();
+    });
+  }
 };
 
 // --- OTA payload tools: source discovery, partition list, extraction -------
