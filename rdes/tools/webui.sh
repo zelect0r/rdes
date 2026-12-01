@@ -1188,11 +1188,28 @@ los_num() {
 }
 
 recovery_hook_state() {
+  # Check a pending restore script before inspecting the recovery image. If
+  # its old slot is hard-coded, this alone is enough to offer the updater,
+  # even on devices where magiskboot cannot unpack the active recovery.
+  if [ -f /data/unencrypted/rdes-pending ]; then
+    _RESTORE=/data/unencrypted/rdes-restore.sh
+    if [ ! -f "$_RESTORE" ]; then _RESTORE=/data/cache/rdes-restore.sh; fi
+    if [ ! -f "$_RESTORE" ] \
+       || ! grep -q 'getprop ro.boot.slot_suffix' "$_RESTORE" \
+       || ! grep -q 'androidboot.slot_suffix=' "$_RESTORE" \
+       || ! grep -q 'boot[$]S' "$_RESTORE"; then
+      printf 'no'
+      return
+    fi
+  fi
+
   _S=$(slot)
   case "$_S" in _a|a) _S=a ;; _b|b) _S=b ;; *) printf 'unknown'; return ;; esac
   _P=/dev/block/by-name/recovery_$_S
   [ -e "$_P" ] || { printf 'unknown'; return; }
 
+  _T=$ROOT/.hook-check.$$
+  mkdir -p "$_T" 2>/dev/null || { printf 'unknown'; return; }
   _MB=
   if command -v magiskboot >/dev/null 2>&1; then _MB=$(command -v magiskboot); else
     for _C in /data/adb/ap/bin/magiskboot /data/adb/magisk/magiskboot \
@@ -1200,10 +1217,20 @@ recovery_hook_state() {
       [ -x "$_C" ] && { _MB=$_C; break; }
     done
   fi
-  [ -n "$_MB" ] || { printf 'unknown'; return; }
-
-  _T=$ROOT/.hook-check.$$
-  mkdir -p "$_T" 2>/dev/null || { printf 'unknown'; return; }
+  # Match patch-orangefox.sh: some APatch releases ship magiskboot inside
+  # the app APK's extracted lib directory rather than at a fixed data path.
+  if [ -z "$_MB" ]; then
+    _SRC=$(find /data/app -name libmagiskboot.so 2>/dev/null | head -1)
+    if [ -n "$_SRC" ] && cp "$_SRC" "$_T/magiskboot" 2>/dev/null; then
+      chmod 0755 "$_T/magiskboot" 2>/dev/null
+      _MB=$_T/magiskboot
+    fi
+  fi
+  if [ -z "$_MB" ]; then
+    rm -rf "$_T" 2>/dev/null
+    printf 'unknown'
+    return
+  fi
   if ! dd if="$_P" of="$_T/recovery.img" bs=4M 2>/dev/null \
       || ! magic_ok "$_T/recovery.img" \
       || ! (cd "$_T" && "$_MB" unpack -h recovery.img >/dev/null 2>&1); then
@@ -1233,19 +1260,6 @@ recovery_hook_state() {
     printf 'unknown'
   elif [ "$_EARLY" = no ] || [ "$_POST" = no ]; then
     printf 'no'
-  elif [ -f /data/unencrypted/rdes-pending ]; then
-    # A valid ramdisk hook can still invoke an old staged script that writes
-    # to the previous boot slot. Treat that as stale so the updater is offered.
-    _RESTORE=/data/unencrypted/rdes-restore.sh
-    if [ ! -f "$_RESTORE" ]; then _RESTORE=/data/cache/rdes-restore.sh; fi
-    if [ -f "$_RESTORE" ] \
-       && grep -q 'getprop ro.boot.slot_suffix' "$_RESTORE" \
-       && grep -q 'androidboot.slot_suffix=' "$_RESTORE" \
-       && grep -q 'boot[$]S' "$_RESTORE"; then
-      printf 'yes'
-    else
-      printf 'no'
-    fi
   else
     printf 'yes'
   fi
