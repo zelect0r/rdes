@@ -45,6 +45,16 @@ ON_PATTERNS='apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img 
 
 say() { printf '%s\n' "$*"; }
 
+hook_update_progress() {
+  [ -n "${RDES_HOOK_STATUS:-}" ] || return 0
+  _PCT=$1
+  _DETAIL=$2
+  _PID=${RDES_HOOK_PID:-$$}
+  printf 'STATE=running PCT=%s DETAIL=%s PID=%s\n' "$_PCT" "$_DETAIL" "$_PID" \
+    > "$RDES_HOOK_STATUS.tmp.$$" 2>/dev/null || return 0
+  mv -f "$RDES_HOOK_STATUS.tmp.$$" "$RDES_HOOK_STATUS" 2>/dev/null || :
+}
+
 hook_update_busy() {
   [ -f "$HOOK_UPDATE_STATE" ] || return 1
   grep -q '^STATE=running' "$HOOK_UPDATE_STATE" 2>/dev/null || return 1
@@ -66,17 +76,27 @@ hook_update_status() {
 hook_update_worker() {
   _TASK=$1
   mkdir -p "$ROOT" 2>/dev/null || return 1
-  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp" || return 1
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp" || return 1
   mv -f "$HOOK_UPDATE_STATE.tmp" "$HOOK_UPDATE_STATE" || return 1
+  RDES_HOOK_STATUS=$HOOK_UPDATE_STATE
+  RDES_HOOK_PID=$$
+  RDES_HOOK_TASK=$_TASK
+  export RDES_HOOK_STATUS RDES_HOOK_PID RDES_HOOK_TASK
   if sh "$0" "$_TASK" > "$HOOK_UPDATE_LOG" 2>&1; then
-    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp"
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp"
   else
-    printf 'STATE=failed DETAIL=HOOK_UPDATE_FAILED PID=%s\n' "$$" > "$HOOK_UPDATE_STATE.tmp"
+    _PCT=$(sed -n 's/.*PCT=\([0-9][0-9]*\).*/\1/p' "$HOOK_UPDATE_STATE" 2>/dev/null)
+    printf 'STATE=failed PCT=%s DETAIL=HOOK_UPDATE_FAILED PID=%s\n' "${_PCT:-0}" "$$" > "$HOOK_UPDATE_STATE.tmp"
   fi
   mv -f "$HOOK_UPDATE_STATE.tmp" "$HOOK_UPDATE_STATE" 2>/dev/null
 }
 
 restore_script_update() {
+  if [ "${RDES_HOOK_TASK:-}" = hook-update ]; then
+    hook_update_progress 97 restore_script
+  else
+    hook_update_progress 10 validate_restore
+  fi
   [ -f /data/unencrypted/rdes-pending ] || {
     say 'ERROR: Keine ausstehende Wiederherstellung.'
     return 1
@@ -88,6 +108,11 @@ restore_script_update() {
     return 1
   }
   _B=$(bootdev) || { say 'ERROR: Boot-Slot unbekannt.'; return 1; }
+  if [ "${RDES_HOOK_TASK:-}" = hook-update ]; then
+    hook_update_progress 99 write_restore_script
+  else
+    hook_update_progress 85 write_restore_script
+  fi
   if ! write_ors "$_ST" "$_B" no; then
     say 'ERROR: Restore-Script konnte nicht aktualisiert werden.'
     return 1

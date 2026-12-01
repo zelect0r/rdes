@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Root Disable Enable Switch</title>
+<title>rdes</title>
 <style>
   *{box-sizing:border-box}
   body[data-accent="blue"]{--seed:#7894b8;--accent:#7894b8;--accent-soft:rgba(120,148,184,.12);--accent-border:rgba(120,148,184,.28);--accent-ink:#3d5f85}
@@ -289,7 +289,7 @@
 <body>
 <div class="top">
   <div class="brand">
-    <h1>Root Disable Enable Switch <span id="statePill" class="pill">?</span></h1>
+    <h1>rdes <span id="statePill" class="pill">?</span></h1>
     <div class="sub" data-i18n="sub">Root off for daily use - OrangeFox restores it automatically.</div>
   </div>
   <div class="langbar">
@@ -3819,16 +3819,21 @@ async function updateOrangeFoxHook() {
   const scriptOnly = s.PENDING === 'yes' && s.HOOK !== 'yes' && s.RECOVERY_HOOK === 'yes';
   const task = scriptOnly ? 'restore-script-update' : 'hook-update';
   busy(true);
-  doctorVerdict.textContent = t('hookUpdateRunning');
+  doctorVerdict.textContent = t('hookUpdateRunning') + ' 0%';
   doctorVerdict.className = 'warn';
+  let updated = false;
   try {
     const started = (await execRoot(HELPER + ' hook-update-start ' + task)).trim();
     if (!/^(STARTED=1|RUNNING=1)$/.test(started)) throw new Error(started || t('unexpected'));
 
     let state;
     do {
-      await new Promise(resolve => setTimeout(resolve, 1200));
+      await new Promise(resolve => setTimeout(resolve, 650));
       state = parseKv(await execRoot(HELPER + ' hook-update-status'));
+      const pct = Number(state.PCT);
+      if (Number.isFinite(pct)) {
+        doctorVerdict.textContent = t('hookUpdateRunning') + ' ' + Math.max(0, Math.min(100, pct)) + '%';
+      }
     } while (!state.STATE || state.STATE === 'idle' || state.STATE === 'running');
 
     const result = (await execRoot(HELPER + ' hook-update-result')).trim();
@@ -3836,12 +3841,23 @@ async function updateOrangeFoxHook() {
     if (state.STATE !== 'done' || /ERROR/.test(result)) {
       throw new Error(result || state.DETAIL || 'HOOK_UPDATE_FAILED');
     }
+    updated = true;
     sayT('msgHookUpdate', 'ok');
     showToast('msgHookUpdate', null, 5000);
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
   } finally {
-    await doctor();
+    if (updated && doctorState.kind === 'ok') {
+      if (task === 'restore-script-update') {
+        doctorState.s.HOOK = 'yes';
+      } else {
+        doctorState.s.RECOVERY_HOOK = 'yes';
+        if (doctorState.s.PENDING === 'yes') doctorState.s.HOOK = 'yes';
+      }
+      renderDoctor();
+    } else {
+      await doctor();
+    }
     busy(false);
   }
 }
