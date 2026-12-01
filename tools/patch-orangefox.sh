@@ -1,7 +1,6 @@
 #!/system/bin/sh
-# rdes: add the automatic root-restore hook to both OrangeFox recovery slots.
-# Run as root in Android:  su -c 'sh tools/patch-orangefox.sh'
-# Reapply after every OrangeFox update. Original images are backed up first.
+# Install or update the automatic root-restore hook in both OrangeFox slots.
+# Called by the rdes WebUI while Android is running with root.
 
 set -e
 W=/data/local/tmp/rdes-patch
@@ -11,7 +10,6 @@ mkdir -p "$W" "$B" /sdcard/Download/rdes
 say() { printf '%s\n' "$*"; }
 die() { say "ERROR: $*"; exit 1; }
 
-# magiskboot may be installed as a normal binary or hidden in an app's lib dir.
 find_magiskboot() {
   for f in /data/adb/ap/bin/magiskboot /data/adb/magisk/magiskboot \
            /data/adb/ksu/bin/magiskboot /data/adb/modules/*/tools/magiskboot; do
@@ -27,67 +25,96 @@ chmod 0755 "$W/magiskboot"
 M="$W/magiskboot"
 $M 2>&1 | head -1 | grep -q MagiskBoot || die "magiskboot is not executable"
 
-# Back up both recovery slots before touching anything.
-for S in a b; do
+patch_slot() {
+  S=$1
   P=/dev/block/by-name/recovery_$S
-  [ -e "$P" ] && dd if="$P" of="$B/recovery_$S.img" bs=4M 2>/dev/null
-done
-IMG=$B/recovery_b.img
-[ -f "$IMG" ] || IMG=$B/recovery_a.img
-[ -f "$IMG" ] || die "recovery partition not found"
-printf 'ANDROID!' > "$W/magic.check"
-[ "$(dd if="$IMG" bs=8 count=1 2>/dev/null)" = "ANDROID!" ] || die "not an Android boot image: $IMG"
-say "Backup: $B/recovery_a.img, $B/recovery_b.img"
+  D=$W/slot_$S
+  BK=$B/recovery_$S.img
+  [ -e "$P" ] || return 0
 
-cd "$W"
-rm -f kernel kernel_dtb ramdisk.cpio second dtb extra recovery_dtbo header new-boot.img
-$M unpack -h "$IMG" >/dev/null || die "unpack failed"
-[ -f ramdisk.cpio ] || die "ramdisk.cpio missing"
+  # Keep the first known-good recovery image. Never replace it with a patched
+  # image when this button is used again after a later ROM update.
+  if [ ! -f "$BK" ]; then
+    dd if="$P" of="$BK" bs=4M 2>/dev/null || die "cannot back up recovery_$S"
+    [ "$(dd if="$BK" bs=8 count=1 2>/dev/null)" = ANDROID! ] || die "invalid backup for recovery_$S"
+  fi
 
-# Insert the early hook before the final exit of runatboot.sh.
-$M cpio ramdisk.cpio "extract system/bin/runatboot.sh runatboot.sh" >/dev/null || die "runatboot.sh missing"
-awk '
-  $0 == "exit 0" && !done {
-    print "# rdes: automatic restore before FBE decryption"
-    print "if [ -x /data/unencrypted/rdes-restore.sh ]; then"
-    print "  /data/unencrypted/rdes-restore.sh pre"
-    print "fi"
-    done = 1
-  }
-  { print }
-' runatboot.sh > runatboot-new.sh
-grep -q 'rdes-restore.sh pre' runatboot-new.sh || die "failed to patch runatboot.sh"
-$M cpio ramdisk.cpio "add 0755 system/bin/runatboot.sh runatboot-new.sh" >/dev/null
+  mkdir -p "$D"
+  dd if="$P" of="$D/current.img" bs=4M 2>/dev/null || die "cannot read recovery_$S"
+  [ "$(dd if="$D/current.img" bs=8 count=1 2>/dev/null)" = ANDROID! ] || die "recovery_$S is not an Android boot image"
+  cd "$D"
+  rm -f kernel kernel_dtb ramdisk.cpio second dtb extra recovery_dtbo header patched.img
+  "$M" unpack -h current.img >/dev/null || die "cannot unpack recovery_$S"
+  [ -f ramdisk.cpio ] || die "ramdisk missing in recovery_$S"
 
-# Fallback hook after decryption (path is reachable again by then).
-cat > postrecoveryboot.sh <<'EOF'
+  "$M" cpio ramdisk.cpio "extract system/bin/runatboot.sh runatboot.sh" >/dev/null 2>&1 \
+    || die "runatboot.sh missing in recovery_$S"
+  if ! grep -q 'rdes-restore.sh pre' runatboot.sh; then
+    awk '
+      $0 == "exit 0" && !done {
+        print "# rdes: automatic restore before FBE decryption"
+        print "if [ -x /data/unencrypted/rdes-restore.sh ]; then"
+        print "  /data/unencrypted/rdes-restore.sh pre"
+        print "fi"
+        done = 1
+      }
+      { print }
+      END { if (!done) exit 1 }
+    ' runatboot.sh > runatboot-new.sh || die "cannot patch runatboot.sh in recovery_$S"
+    "$M" cpio ramdisk.cpio "add 0755 system/bin/runatboot.sh runatboot-new.sh" >/dev/null \
+      || die "cannot add runatboot.sh to recovery_$S"
+  fi
+
+  if ! "$M" cpio ramdisk.cpio "extract system/bin/postrecoveryboot.sh postrecoveryboot.sh" >/dev/null 2>&1; then
+    cat > postrecoveryboot.sh <<'EOF'
 #!/sbin/sh
-# rdes: automatic restore fallback after FBE decryption.
-if [ -x /data/unencrypted/rdes-restore.sh ]; then
-  /data/unencrypted/rdes-restore.sh post
-fi
 exit 0
 EOF
-$M cpio ramdisk.cpio "add 0755 system/bin/postrecoveryboot.sh postrecoveryboot.sh" >/dev/null
+  fi
+  if ! grep -q 'rdes-restore.sh post' postrecoveryboot.sh; then
+    awk '
+      $0 == "exit 0" && !done {
+        print "# rdes: automatic restore after FBE decryption"
+        print "if [ -x /data/unencrypted/rdes-restore.sh ]; then"
+        print "  /data/unencrypted/rdes-restore.sh post"
+        print "fi"
+        done = 1
+      }
+      { print }
+      END {
+        if (!done) {
+          print "# rdes: automatic restore after FBE decryption"
+          print "if [ -x /data/unencrypted/rdes-restore.sh ]; then"
+          print "  /data/unencrypted/rdes-restore.sh post"
+          print "fi"
+        }
+      }
+    ' postrecoveryboot.sh > postrecoveryboot-new.sh || die "cannot patch postrecoveryboot.sh in recovery_$S"
+    "$M" cpio ramdisk.cpio "add 0755 system/bin/postrecoveryboot.sh postrecoveryboot-new.sh" >/dev/null \
+      || die "cannot add postrecoveryboot.sh to recovery_$S"
+  fi
 
-$M repack "$IMG" recovery-patched.img >/dev/null || die "repack failed"
-[ -f recovery-patched.img ] || die "patched image not created"
+  "$M" repack current.img patched.img >/dev/null || die "cannot repack recovery_$S"
+  [ -f patched.img ] || die "patched image missing for recovery_$S"
+  rm -f kernel kernel_dtb ramdisk.cpio second dtb extra recovery_dtbo header verify-runatboot.sh verify-postrecoveryboot.sh
+  "$M" unpack -h patched.img >/dev/null || die "patched recovery_$S did not unpack"
+  [ -f ramdisk.cpio ] || die "patched ramdisk missing in recovery_$S"
+  "$M" cpio ramdisk.cpio "extract system/bin/runatboot.sh verify-runatboot.sh" >/dev/null 2>&1
+  grep -q 'rdes-restore.sh pre' verify-runatboot.sh || die "early hook missing in recovery_$S"
+  "$M" cpio ramdisk.cpio "extract system/bin/postrecoveryboot.sh verify-postrecoveryboot.sh" >/dev/null 2>&1
+  grep -q 'rdes-restore.sh post' verify-postrecoveryboot.sh || die "post hook missing in recovery_$S"
 
-# Verify the patched image before flashing it.
-mkdir -p verify
-cd verify
-rm -f kernel kernel_dtb ramdisk.cpio second dtb extra recovery_dtbo header
-$M unpack "$W/recovery-patched.img" >/dev/null || die "patched image does not unpack"
-$M cpio ramdisk.cpio "exists system/bin/postrecoveryboot.sh" >/dev/null || die "hook missing in patched image"
-$M cpio ramdisk.cpio "extract system/bin/runatboot.sh runatboot-check.sh" >/dev/null
-grep -q 'rdes-restore.sh pre' runatboot-check.sh || die "early hook missing in patched image"
-cd "$W"
+  dd if=patched.img of="$P" bs=4M 2>/dev/null || die "flash recovery_$S failed"
+  sync
+  say "Flashed recovery_$S"
+}
 
+PATCHED=0
 for S in a b; do
   P=/dev/block/by-name/recovery_$S
   [ -e "$P" ] || continue
-  dd if=recovery-patched.img of="$P" bs=4M 2>/dev/null || die "flash recovery_$S failed"
-  say "Flashed recovery_$S"
+  patch_slot "$S"
+  PATCHED=$((PATCHED + 1))
 done
-sync
-say "OK: OrangeFox hook installed. Reapply after every OrangeFox update."
+[ "$PATCHED" -gt 0 ] || die "recovery partitions not found"
+say "OK: OrangeFox restore hook updated in $PATCHED recovery slot(s)."

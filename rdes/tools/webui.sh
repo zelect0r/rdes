@@ -7,7 +7,8 @@
 ROOT=/data/adb/rdes
 DIR=/sdcard/Download/rdes
 MDIR=/data/media/0/Download/rdes
-ASSETS=/data/adb/modules/rdes/assets
+MODDIR=/data/adb/modules/rdes
+ASSETS=$MODDIR/assets
 MARK=$ROOT/disable-root
 ACT="$1"
 
@@ -1186,6 +1187,54 @@ los_num() {
     | sed -n "${1}p"
 }
 
+recovery_hook_state() {
+  _S=$(slot)
+  case "$_S" in _a|a) _S=a ;; _b|b) _S=b ;; *) printf 'unknown'; return ;; esac
+  _P=/dev/block/by-name/recovery_$_S
+  [ -e "$_P" ] || { printf 'unknown'; return; }
+
+  _MB=
+  if command -v magiskboot >/dev/null 2>&1; then _MB=$(command -v magiskboot); else
+    for _C in /data/adb/ap/bin/magiskboot /data/adb/magisk/magiskboot \
+             /data/adb/ksu/bin/magiskboot /data/adb/ksud/magiskboot /data/adb/modules/*/tools/magiskboot; do
+      [ -x "$_C" ] && { _MB=$_C; break; }
+    done
+  fi
+  [ -n "$_MB" ] || { printf 'unknown'; return; }
+
+  _T=$ROOT/.hook-check.$$
+  mkdir -p "$_T" 2>/dev/null || { printf 'unknown'; return; }
+  if ! dd if="$_P" of="$_T/recovery.img" bs=4M 2>/dev/null \
+      || ! magic_ok "$_T/recovery.img" \
+      || ! (cd "$_T" && "$_MB" unpack -h recovery.img >/dev/null 2>&1); then
+    rm -rf "$_T" 2>/dev/null
+    printf 'unknown'
+    return
+  fi
+
+  _EARLY=no
+  _POST=no
+  _FOUND=no
+  for _R in "$_T"/ramdisk.cpio "$_T"/ramdisk.cpio.*; do
+    [ -f "$_R" ] || continue
+    _FOUND=yes
+    if (cd "$_T" && "$_MB" cpio "$_R" "extract system/bin/runatboot.sh runatboot.sh" >/dev/null 2>&1) \
+        && grep -q 'rdes-restore.sh pre' "$_T/runatboot.sh" 2>/dev/null; then
+      _EARLY=yes
+    fi
+    if (cd "$_T" && "$_MB" cpio "$_R" "extract system/bin/postrecoveryboot.sh postrecoveryboot.sh" >/dev/null 2>&1) \
+        && grep -q 'rdes-restore.sh post' "$_T/postrecoveryboot.sh" 2>/dev/null; then
+      _POST=yes
+    fi
+  done
+  rm -rf "$_T" 2>/dev/null
+
+  if [ "$_FOUND" = no ]; then printf 'unknown'
+  elif [ "$_EARLY" = yes ] && [ "$_POST" = yes ]; then printf 'yes'
+  else printf 'no'
+  fi
+}
+
 case "$ACT" in
   status)
     S=$(slot)
@@ -1339,8 +1388,20 @@ case "$ACT" in
     say "OK: Defaults in den Ordner kopiert (vorhandene Dateien blieben unberuehrt)."
     ;;
 
+  hook-update)
+    SCRIPT=$MODDIR/tools/patch-orangefox.sh
+    [ -f "$SCRIPT" ] || { say "ERROR: Hook-Updater fehlt: $SCRIPT"; exit 1; }
+    OUT=$(sh "$SCRIPT" 2>&1) || {
+      LAST=$(printf '%s\n' "$OUT" | tail -1)
+      say "ERROR: ${LAST:-OrangeFox-Hook konnte nicht aktualisiert werden.}"
+      exit 1
+    }
+    say "OK_HOOK_UPDATED"
+    ;;
+
   doctor)
     # Read-only pre-flight check. Nothing is written or flashed here.
+    OFHOOK=$(recovery_hook_state)
     S=$(slot)
     B=$(bootdev)
     OFF=$(off_image)
@@ -1406,7 +1467,7 @@ case "$ACT" in
     CRD=no
     crdroid_detected && CRD=yes
     # One KEY=value line: WebUI bridges return only the last output line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM SELINUX_MODE=$SMODE SELINUX_BOOT=$SBOOT SELINUX_ARG=$SARG KB_XML_OK=$XOK KB_TARGET_OK=$TOK KB_PIF_OK=$POK CRDROID=$CRD"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK RECOVERY_HOOK=$OFHOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM SELINUX_MODE=$SMODE SELINUX_BOOT=$SBOOT SELINUX_ARG=$SARG KB_XML_OK=$XOK KB_TARGET_OK=$TOK KB_PIF_OK=$POK CRDROID=$CRD"
     ;;
 
   play-reset)

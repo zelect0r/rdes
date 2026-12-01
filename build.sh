@@ -36,6 +36,7 @@ build('rdes.zip', [
     ('rdes/customize.sh',                 'customize.sh',                   0o755),
     ('rdes/action.sh',                    'action.sh',                      0o755),
     ('rdes/tools/webui.sh',               'tools/webui.sh',                 0o755),
+    ('tools/patch-orangefox.sh',           'tools/patch-orangefox.sh',       0o755),
     ('rdes/tools/payload_dump',           'tools/payload_dump',             0o755),
     ('rdes/webroot/index.html',           'webroot/index.html',             0o644),
     ('rdes/webroot/i18n.js',              'webroot/i18n.js',                0o644),

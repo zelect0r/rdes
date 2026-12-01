@@ -38,6 +38,10 @@ assets.
   Notes only for that warning. It removes the old staged copy without flashing
   or rebooting and is blocked while a restore is pending. Long-press the button
   to show a short explanation in any language.
+- After an active A/B slot change, Safety Check inspects the active OrangeFox ramdisk.
+  **Update OrangeFox Hook** appears in Disable/Enable Root only when that slot is
+  missing the restore hook; it updates available recovery slots and preserves
+  the first backups.
 - WebUI language button at the top right: English, German, French, Spanish,
   Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch,
   Czech, Hindi, Arabic, Brazilian Portuguese and Indonesian. It defaults to the
@@ -173,16 +177,16 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.7.7.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.7.8.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
-   `customize.sh` sets the executable bits on the helper scripts.
+   `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
 4. Place your `boot.img` and patched image (for example `apatch*.img` or
    `magisk_patched*.img`) in `/sdcard/Download/rdes/`.
 5. Tap **Prepare folder** once to stage `root-on.zip` and back up the current
    patched boot image.
-6. On FBE devices, run `tools/patch-orangefox.sh` once from a root shell to add
-   the restore hook to both recovery slots.
+6. On FBE devices, use **Update OrangeFox Hook** if Safety Check finds the hook
+   missing from the active recovery slot. After changing active slots, run Safety Check again.
 
 ## WebUI
 
@@ -190,6 +194,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 |---|---|
 | **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
 | **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
+| **Update OrangeFox Hook** | Shown only when Safety Check finds the hook missing from the active recovery slot; updates available recovery slots and preserves first backups |
 | **Delete Old Restore File** | Shown only when a stale restore is detected; removes the outdated staged copy, blocked while a restore is pending; long-press shows help |
 | **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots (also done automatically before disabling) |
 | **Copy defaults to folder** | Copies saved images without touching existing files |
