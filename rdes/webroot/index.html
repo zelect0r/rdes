@@ -329,6 +329,9 @@
   <div id="doctorRows"></div>
   <div id="doctorVerdict" data-i18n="dHint">The check is read-only. Nothing is flashed or changed.</div>
   <div class="row center">
+    <button data-icon="⟳︎" class="sec" id="btnHookUpdate" type="button" data-i18n="hookUpdate" hidden>Update OrangeFox Hook</button>
+  </div>
+  <div class="row center">
     <button data-icon="✚︎" class="sec" id="btnDoctor" type="button" data-i18n="doctor">Safety Check</button>
   </div>
 </details>
@@ -352,7 +355,6 @@
     <button data-icon="⇩︎" class="sec" id="btnDumpOn" data-i18n="dumpOn">Update Root-On Image</button>
     <button data-icon="⇧︎" class="sec" id="btnExport" data-i18n="exportState">Export State Report</button>
   </div>
-  <div class="row"><button data-icon="⟳︎" class="sec" id="btnHookUpdate" type="button" data-i18n="hookUpdate" hidden>Update OrangeFox Hook</button></div>
 </details>
 
 <details class="payload-tools">
@@ -560,7 +562,7 @@ en:{
  msgExport:`Report written to %s.`,
  errExport:`Could not write the report.`,
  errDoctorFail:`Safety Check found errors. Fix them before Disable Root.`,
- clearStaged:`Delete Old Restore File`, hookUpdate:`Update OrangeFox Hook`, hookUpdateConfirm:`Safety Check found an outdated OrangeFox hook or pending restore script. Update available recovery slots and refresh the pending script if needed? First backups are preserved.`, msgHookUpdate:`OrangeFox restore hook updated.`,
+ clearStaged:`Delete Old Restore File`, hookUpdate:`Update OrangeFox Hook`, hookUpdateRunning:`Updating OrangeFox recovery slots and pending restore script… This can take a minute.`, hookUpdateConfirm:`Safety Check found an outdated OrangeFox hook or pending restore script. Update available recovery slots and refresh the pending script if needed? First backups are preserved.`, msgHookUpdate:`OrangeFox restore hook updated.`,
  staleRestoreHelp:`After an external APatch, Magisk, kernel or boot change the staged restore copy can be outdated. Safety Check warns while no restore is pending. The next Disable Root stages the current image again. Use this button only in that case.`,
  cClearStagedTitle:`Delete old restore file?`,
  cClearStagedText:`Remove the old restore file. No flash and no reboot. The next Disable Root saves the current image again.`,
@@ -689,7 +691,7 @@ de:{
  msgExport:`Bericht geschrieben nach %s.`,
  errExport:`Bericht konnte nicht geschrieben werden.`,
  errDoctorFail:`Die Sicherheitsprüfung hat Fehler gefunden. Bitte vorher beheben.`,
- clearStaged:`Alte Restore-Datei Löschen`, hookUpdate:`OrangeFox-Hook aktualisieren`, hookUpdateConfirm:`Safety Check hat einen veralteten OrangeFox-Hook oder ein ausstehendes Restore-Script mit altem Slot gefunden. Verfügbare Recovery-Slots aktualisieren und das ausstehende Script bei Bedarf erneuern? Die ersten Sicherungen bleiben erhalten.`, msgHookUpdate:`OrangeFox-Wiederherstellungs-Hook aktualisiert.`,
+ clearStaged:`Alte Restore-Datei Löschen`, hookUpdate:`OrangeFox-Hook aktualisieren`, hookUpdateRunning:`OrangeFox-Recovery-Slots und ausstehendes Restore-Script werden aktualisiert … Das kann einen Moment dauern.`, hookUpdateConfirm:`Safety Check hat einen veralteten OrangeFox-Hook oder ein ausstehendes Restore-Script mit altem Slot gefunden. Verfügbare Recovery-Slots aktualisieren und das ausstehende Script bei Bedarf erneuern? Die ersten Sicherungen bleiben erhalten.`, msgHookUpdate:`OrangeFox-Wiederherstellungs-Hook aktualisiert.`,
  staleRestoreHelp:`Nach einem externen APatch-, Magisk-, Kernel- oder Boot-Wechsel kann die bereitgestellte Restore-Kopie veraltet sein. Der Safety Check warnt, solange keine Wiederherstellung aussteht. Die nächste Root-Deaktivierung legt das aktuelle Image erneut ab. Diesen Button nur in diesem Fall verwenden.`,
  cClearStagedTitle:`Alte Restore-Datei löschen?`,
  cClearStagedText:`Die alte Restore-Datei entfernen. Kein Flash und kein Neustart. Die nächste Root-Deaktivierung speichert das aktuelle Image erneut.`,
@@ -818,7 +820,7 @@ fr:{
  msgExport:`Rapport écrit dans %s.`,
  errExport:`Impossible d'écrire le rapport.`,
  errDoctorFail:`La vérification de sécurité a détecté des erreurs. Corrigez-les avant de désactiver le root.`,
- clearStaged:`Supprimer Ancien Fichier Restauration`, hookUpdate:`Mettre à jour le hook OrangeFox`, hookUpdateConfirm:`Le contrôle de sécurité a détecté un hook OrangeFox obsolète ou un script de restauration en attente utilisant l’ancien slot. Mettre à jour les slots recovery disponibles et actualiser le script si nécessaire ? Les premières sauvegardes seront conservées.`, msgHookUpdate:`Hook OrangeFox mis à jour.`,
+ clearStaged:`Supprimer Ancien Fichier Restauration`, hookUpdate:`Mettre à jour le hook OrangeFox`, hookUpdateRunning:`Mise à jour des slots recovery OrangeFox et du script en attente… Cela peut prendre un moment.`, hookUpdateConfirm:`Le contrôle de sécurité a détecté un hook OrangeFox obsolète ou un script de restauration en attente utilisant l’ancien slot. Mettre à jour les slots recovery disponibles et actualiser le script si nécessaire ? Les premières sauvegardes seront conservées.`, msgHookUpdate:`Hook OrangeFox mis à jour.`,
  staleRestoreHelp:`Après un changement externe APatch, Magisk, noyau ou boot, la copie de restauration préparée peut être obsolète. Safety Check avertit tant qu'aucune restauration n'est en attente. La prochaine désactivation du root préparera à nouveau l'image actuelle. N'utilisez ce bouton que dans ce cas.`,
  cClearStagedTitle:`Supprimer l'ancien fichier de restauration ?`,
  cClearStagedText:`Supprimer l'ancien fichier de restauration. Aucun flash et aucun redémarrage. La prochaine désactivation du root enregistrera à nouveau l'image actuelle.`,
@@ -947,7 +949,7 @@ es:{
  msgExport:`Informe escrito en %s.`,
  errExport:`No se pudo escribir el informe.`,
  errDoctorFail:`La comprobación de seguridad encontró errores. Corrígelos antes de desactivar el root.`,
- clearStaged:`Borrar Archivo De Restauración Antiguo`, hookUpdate:`Actualizar el hook de OrangeFox`, hookUpdateConfirm:`Safety Check detectó un hook de OrangeFox obsoleto o un script de restauración pendiente que usa el slot anterior. ¿Actualizar los slots recovery disponibles y renovar el script pendiente si es necesario? Se conservarán las primeras copias de seguridad.`, msgHookUpdate:`Hook de restauración de OrangeFox actualizado.`,
+ clearStaged:`Borrar Archivo De Restauración Antiguo`, hookUpdate:`Actualizar el hook de OrangeFox`, hookUpdateRunning:`Actualizando los slots recovery de OrangeFox y el script pendiente… Esto puede tardar un momento.`, hookUpdateConfirm:`Safety Check detectó un hook de OrangeFox obsoleto o un script de restauración pendiente que usa el slot anterior. ¿Actualizar los slots recovery disponibles y renovar el script pendiente si es necesario? Se conservarán las primeras copias de seguridad.`, msgHookUpdate:`Hook de restauración de OrangeFox actualizado.`,
  staleRestoreHelp:`Tras un cambio externo de APatch, Magisk, kernel o boot, la copia de restauración preparada puede estar obsoleta. Safety Check avisa mientras no haya una restauración pendiente. La próxima desactivación del root preparará de nuevo la imagen actual. Usa este botón solo en ese caso.`,
  cClearStagedTitle:`¿Borrar el archivo de restauración antiguo?`,
  cClearStagedText:`Eliminar el archivo de restauración antiguo. Sin flash y sin reinicio. La próxima desactivación del root guardará de nuevo la imagen actual.`,
@@ -1076,7 +1078,7 @@ ru:{
  msgExport:`Отчёт записан в %s.`,
  errExport:`Не удалось записать отчёт.`,
  errDoctorFail:`Проверка безопасности выявила ошибки. Устраните их перед отключением root.`,
- clearStaged:`Удалить Старый Файл Восстановления`, hookUpdate:`Обновить хук OrangeFox`, hookUpdateConfirm:`Проверка безопасности обнаружила устаревший хук OrangeFox или ожидающий скрипт восстановления для старого слота. Обновить доступные слоты recovery и при необходимости обновить ожидающий скрипт? Первые резервные копии сохранятся.`, msgHookUpdate:`Хук восстановления OrangeFox обновлён.`,
+ clearStaged:`Удалить Старый Файл Восстановления`, hookUpdate:`Обновить хук OrangeFox`, hookUpdateRunning:`Обновление слотов recovery OrangeFox и ожидающего скрипта восстановления… Это может занять некоторое время.`, hookUpdateConfirm:`Проверка безопасности обнаружила устаревший хук OrangeFox или ожидающий скрипт восстановления для старого слота. Обновить доступные слоты recovery и при необходимости обновить ожидающий скрипт? Первые резервные копии сохранятся.`, msgHookUpdate:`Хук восстановления OrangeFox обновлён.`,
  staleRestoreHelp:`После внешнего изменения APatch, Magisk, ядра или boot подготовленная копия восстановления может устареть. Safety Check показывает предупреждение, пока восстановление не ожидает. При следующем отключении root текущий образ будет подготовлен заново. Используйте кнопку только в этом случае.`,
  cClearStagedTitle:`Удалить старый файл восстановления?`,
  cClearStagedText:`Удалить старый файл восстановления. Без прошивки и перезагрузки. При следующем отключении root текущий образ будет сохранён заново.`,
@@ -1205,7 +1207,7 @@ pl:{
  msgExport:`Raport zapisany w %s.`,
  errExport:`Nie udało się zapisać raportu.`,
  errDoctorFail:`Sprawdzenie bezpieczeństwa wykryło błędy. Napraw je przed wyłączeniem roota.`,
- clearStaged:`Usuń Stary Plik Przywracania`, hookUpdate:`Aktualizuj hook OrangeFox`, hookUpdateConfirm:`Safety Check wykrył nieaktualny hook OrangeFox lub oczekujący skrypt przywracania wskazujący stary slot. Zaktualizować dostępne sloty recovery i w razie potrzeby odświeżyć skrypt? Pierwsze kopie zapasowe zostaną zachowane.`, msgHookUpdate:`Hook przywracania OrangeFox zaktualizowany.`,
+ clearStaged:`Usuń Stary Plik Przywracania`, hookUpdate:`Aktualizuj hook OrangeFox`, hookUpdateRunning:`Aktualizuję sloty recovery OrangeFox i oczekujący skrypt przywracania… To może chwilę potrwać.`, hookUpdateConfirm:`Safety Check wykrył nieaktualny hook OrangeFox lub oczekujący skrypt przywracania wskazujący stary slot. Zaktualizować dostępne sloty recovery i w razie potrzeby odświeżyć skrypt? Pierwsze kopie zapasowe zostaną zachowane.`, msgHookUpdate:`Hook przywracania OrangeFox zaktualizowany.`,
  staleRestoreHelp:`Po zewnętrznej zmianie APatch, Magisk, jądra lub boot przygotowana kopia przywracania może być przestarzała. Safety Check ostrzega, gdy nie ma oczekującego przywracania. Przy następnej deaktywacji roota aktualny obraz zostanie przygotowany ponownie. Używaj przycisku tylko w tym przypadku.`,
  cClearStagedTitle:`Usunąć stary plik przywracania?`,
  cClearStagedText:`Usuń stary plik przywracania. Bez flashowania i restartu. Przy następnej deaktywacji roota aktualny obraz zostanie zapisany ponownie.`,
@@ -1334,7 +1336,7 @@ zh:{
  msgExport:`报告已写入 %s。`,
  errExport:`无法写入报告。`,
  errDoctorFail:`安全检查发现错误，请先修复再禁用 Root。`,
- clearStaged:`删除旧恢复文件`, hookUpdate:`更新 OrangeFox Hook`, hookUpdateConfirm:`Safety Check 检测到 OrangeFox Hook 已过期，或待处理的恢复脚本仍指向旧槽位。更新所有可用 recovery 槽位，并在需要时更新待处理脚本？保留最初的备份。`, msgHookUpdate:`OrangeFox 恢复 Hook 已更新。`,
+ clearStaged:`删除旧恢复文件`, hookUpdate:`更新 OrangeFox Hook`, hookUpdateRunning:`正在更新 OrangeFox recovery 槽位和待处理恢复脚本……可能需要一些时间。`, hookUpdateConfirm:`Safety Check 检测到 OrangeFox Hook 已过期，或待处理的恢复脚本仍指向旧槽位。更新所有可用 recovery 槽位，并在需要时更新待处理脚本？保留最初的备份。`, msgHookUpdate:`OrangeFox 恢复 Hook 已更新。`,
  staleRestoreHelp:`外部更换 APatch、Magisk、内核或 boot 后，暂存的恢复镜像可能已过期。没有待恢复时，Safety Check 会给出警告。下次关闭 Root 时会重新暂存当前镜像。仅在这种情况下使用此按钮。`,
  cClearStagedTitle:`删除旧恢复文件？`,
  cClearStagedText:`删除旧的恢复文件。不刷机也不重启。下次关闭 Root 时会重新保存当前镜像。`,
@@ -1463,7 +1465,7 @@ da:{
  msgExport:`Rapport skrevet til %s.`,
  errExport:`Kunne ikke skrive rapporten.`,
  errDoctorFail:`Sikkerhedstjekket fandt fejl. Ret dem, før root deaktiveres.`,
- clearStaged:`Slet Gammel Gendannelsesfil`, hookUpdate:`Opdater OrangeFox-hook`, hookUpdateConfirm:`Safety Check fandt et forældet OrangeFox-hook eller et ventende gendannelsesscript, der bruger den gamle slot. Opdatér tilgængelige recovery-slots, og forny det ventende script om nødvendigt? De første sikkerhedskopier bevares.`, msgHookUpdate:`OrangeFox-gendannelseshook opdateret.`,
+ clearStaged:`Slet Gammel Gendannelsesfil`, hookUpdate:`Opdater OrangeFox-hook`, hookUpdateRunning:`Opdaterer OrangeFox recovery-slots og ventende gendannelsesscript… Det kan tage et øjeblik.`, hookUpdateConfirm:`Safety Check fandt et forældet OrangeFox-hook eller et ventende gendannelsesscript, der bruger den gamle slot. Opdatér tilgængelige recovery-slots, og forny det ventende script om nødvendigt? De første sikkerhedskopier bevares.`, msgHookUpdate:`OrangeFox-gendannelseshook opdateret.`,
  staleRestoreHelp:`Efter et eksternt APatch-, Magisk-, kernel- eller boot-skift kan det forberedte gendannelsesimage være forældet. Safety Check advarer, når ingen gendannelse afventer. Næste gang root slås fra, forberedes det aktuelle image igen. Brug kun denne knap i dette tilfælde.`,
  cClearStagedTitle:`Slette gammel gendannelsesfil?`,
  cClearStagedText:`Fjern den gamle gendannelsesfil. Ingen flash og ingen genstart. Næste gang root slås fra, gemmes det aktuelle image igen.`,
@@ -1592,7 +1594,7 @@ fi:{
  msgExport:`Raportti kirjoitettu kohteeseen %s.`,
  errExport:`Raporttia ei voitu kirjoittaa.`,
  errDoctorFail:`Turvallisuustarkistus löysi virheitä. Korjaa ne ennen rootin poiskytkentää.`,
- clearStaged:`Poista Vanha Palautustiedosto`, hookUpdate:`Päivitä OrangeFox-hook`, hookUpdateConfirm:`Safety Check havaitsi vanhentuneen OrangeFox-hookin tai odottavan palautusskriptin, joka käyttää vanhaa paikkaa. Päivitetäänkö käytettävissä olevat recovery-paikat ja tarvittaessa odottava skripti? Ensimmäiset varmuuskopiot säilyvät.`, msgHookUpdate:`OrangeFox-palautushook päivitetty.`,
+ clearStaged:`Poista Vanha Palautustiedosto`, hookUpdate:`Päivitä OrangeFox-hook`, hookUpdateRunning:`Päivitetään OrangeFox recovery-paikat ja odottava palautusskripti… Tämä voi kestää hetken.`, hookUpdateConfirm:`Safety Check havaitsi vanhentuneen OrangeFox-hookin tai odottavan palautusskriptin, joka käyttää vanhaa paikkaa. Päivitetäänkö käytettävissä olevat recovery-paikat ja tarvittaessa odottava skripti? Ensimmäiset varmuuskopiot säilyvät.`, msgHookUpdate:`OrangeFox-palautushook päivitetty.`,
  staleRestoreHelp:`Ulkoisen APatch-, Magisk-, kernel- tai boot-muutoksen jälkeen valmisteltu palautuskuva voi olla vanhentunut. Safety Check antaa varoituksen, kun palautusta ei ole odottamassa. Seuraavalla Rootin poistolla nykyinen kuva valmistellaan uudelleen. Käytä tätä painiketta vain tässä tapauksessa.`,
  cClearStagedTitle:`Poista vanha palautustiedosto?`,
  cClearStagedText:`Poista vanha palautustiedosto. Ei flashausta eikä uudelleenkäynnistystä. Seuraavalla Rootin poistolla nykyinen kuva tallennetaan uudelleen.`,
@@ -1721,7 +1723,7 @@ el:{
  msgExport:`Η έκθεση γράφτηκε στο %s.`,
  errExport:`Δεν ήταν δυνατή η εγγραφή της έκθεσης.`,
  errDoctorFail:`Ο έλεγχος ασφαλείας βρήκε σφάλματα. Διορθώστε τα πριν απενεργοποιήσετε το root.`,
- clearStaged:`Διαγραφή Παλιού Αρχείου Επαναφοράς`, hookUpdate:`Ενημέρωση hook OrangeFox`, hookUpdateConfirm:`Το Safety Check εντόπισε παλιό hook OrangeFox ή εκκρεμές script επαναφοράς που δείχνει στην παλιά υποδοχή. Να ενημερωθούν τα διαθέσιμα recovery slots και, αν χρειάζεται, το εκκρεμές script; Τα πρώτα αντίγραφα ασφαλείας διατηρούνται.`, msgHookUpdate:`Το hook επαναφοράς OrangeFox ενημερώθηκε.`,
+ clearStaged:`Διαγραφή Παλιού Αρχείου Επαναφοράς`, hookUpdate:`Ενημέρωση hook OrangeFox`, hookUpdateRunning:`Ενημέρωση των OrangeFox recovery slots και του εκκρεμούς script επαναφοράς… Μπορεί να διαρκέσει λίγο.`, hookUpdateConfirm:`Το Safety Check εντόπισε παλιό hook OrangeFox ή εκκρεμές script επαναφοράς που δείχνει στην παλιά υποδοχή. Να ενημερωθούν τα διαθέσιμα recovery slots και, αν χρειάζεται, το εκκρεμές script; Τα πρώτα αντίγραφα ασφαλείας διατηρούνται.`, msgHookUpdate:`Το hook επαναφοράς OrangeFox ενημερώθηκε.`,
  staleRestoreHelp:`Μετά από εξωτερική αλλαγή APatch, Magisk, πυρήνα ή boot το προετοιμασμένο image επαναφοράς μπορεί να είναι παλιό. Το Safety Check δείχνει προειδοποίηση όταν δεν υπάρχει εκκρεμής επαναφορά. Την επόμενη απενεργοποίηση root το τρέχον image θα προετοιμαστεί ξανά. Χρησιμοποιήστε αυτό το κουμπί μόνο σ' αυτή την περίπτωση.`,
  cClearStagedTitle:`Διαγραφή παλιού αρχείου επαναφοράς;`,
  cClearStagedText:`Αφαίρεση του παλιού αρχείου επαναφοράς. Χωρίς flash και χωρίς επανεκκίνηση. Την επόμενη απενεργοποίηση root το τρέχον image θα αποθηκευτεί ξανά.`,
@@ -1850,7 +1852,7 @@ it:{
  msgExport:`Report scritto in %s.`,
  errExport:`Impossibile scrivere il report.`,
  errDoctorFail:`Il controllo di sicurezza ha rilevato errori. Correggili prima di disattivare il root.`,
- clearStaged:`Elimina Vecchio File Di Ripristino`, hookUpdate:`Aggiorna hook OrangeFox`, hookUpdateConfirm:`Safety Check ha rilevato un hook OrangeFox obsoleto o uno script di ripristino in sospeso che usa il vecchio slot. Aggiornare gli slot recovery disponibili e aggiornare lo script in sospeso se necessario? I primi backup saranno conservati.`, msgHookUpdate:`Hook di ripristino OrangeFox aggiornato.`,
+ clearStaged:`Elimina Vecchio File Di Ripristino`, hookUpdate:`Aggiorna hook OrangeFox`, hookUpdateRunning:`Aggiornamento degli slot recovery OrangeFox e dello script di ripristino in sospeso… Potrebbe volerci un momento.`, hookUpdateConfirm:`Safety Check ha rilevato un hook OrangeFox obsoleto o uno script di ripristino in sospeso che usa il vecchio slot. Aggiornare gli slot recovery disponibili e aggiornare lo script in sospeso se necessario? I primi backup saranno conservati.`, msgHookUpdate:`Hook di ripristino OrangeFox aggiornato.`,
  staleRestoreHelp:`Dopo una modifica esterna di APatch, Magisk, kernel o boot la copia di ripristino preparata può essere obsoleta. Safety Check avvisa quando non c'è un ripristino in attesa. Alla prossima disattivazione del root l'immagine attuale verrà preparata di nuovo. Usa questo pulsante solo in questo caso.`,
  cClearStagedTitle:`Eliminare il vecchio file di ripristino?`,
  cClearStagedText:`Rimuovi il vecchio file di ripristino. Nessun flash e nessun riavvio. Alla prossima disattivazione del root l'immagine attuale verrà salvata di nuovo.`,
@@ -1979,7 +1981,7 @@ ja:{
  msgExport:`レポートを %s に書き出しました。`,
  errExport:`レポートを書き出せませんでした。`,
  errDoctorFail:`安全性チェックでエラーが見つかりました。Root を無効にする前に修正してください。`,
- clearStaged:`古いリストアファイルを削除`, hookUpdate:`OrangeFox Hook を更新`, hookUpdateConfirm:`Safety Check は、古い OrangeFox Hook または旧スロットを指す保留中の復元スクリプトを検出しました。利用可能な recovery スロットを更新し、必要なら保留中のスクリプトも更新しますか？最初のバックアップは保持されます。`, msgHookUpdate:`OrangeFox の復元 Hook を更新しました。`,
+ clearStaged:`古いリストアファイルを削除`, hookUpdate:`OrangeFox Hook を更新`, hookUpdateRunning:`OrangeFox recovery スロットと保留中の復元スクリプトを更新中…少し時間がかかる場合があります。`, hookUpdateConfirm:`Safety Check は、古い OrangeFox Hook または旧スロットを指す保留中の復元スクリプトを検出しました。利用可能な recovery スロットを更新し、必要なら保留中のスクリプトも更新しますか？最初のバックアップは保持されます。`, msgHookUpdate:`OrangeFox の復元 Hook を更新しました。`,
  staleRestoreHelp:`外部で APatch、Magisk、カーネル、boot を変更した後、ステージング済みリストア画像が古くなることがあります。保留中のリストアがなければ Safety Check が警告します。次回の Root 無効化時に現在の画像が再ステージングされます。このボタンはその場合のみ使用してください。`,
  cClearStagedTitle:`古いリストアファイルを削除しますか？`,
  cClearStagedText:`古いリストアファイルを削除します。フラッシュも再起動もありません。次回の Root 無効化時に現在の画像が再保存されます。`,
@@ -2108,7 +2110,7 @@ nl:{
  msgExport:`Rapport geschreven naar %s.`,
  errExport:`Kon het rapport niet schrijven.`,
  errDoctorFail:`De veiligheidscontrole vond fouten. Los ze op voordat je root uitschakelt.`,
- clearStaged:`Verwijder Oud Restorebestand`, hookUpdate:`OrangeFox-hook bijwerken`, hookUpdateConfirm:`Safety Check heeft een verouderde OrangeFox-hook gevonden, of een openstaand herstelscript dat naar de oude slot verwijst. De beschikbare recovery-slots bijwerken en zo nodig het openstaande script vernieuwen? De eerste back-ups blijven behouden.`, msgHookUpdate:`OrangeFox-herstelhook bijgewerkt.`,
+ clearStaged:`Verwijder Oud Restorebestand`, hookUpdate:`OrangeFox-hook bijwerken`, hookUpdateRunning:`OrangeFox recovery-slots en het openstaande herstelscript bijwerken… Dit kan even duren.`, hookUpdateConfirm:`Safety Check heeft een verouderde OrangeFox-hook gevonden, of een openstaand herstelscript dat naar de oude slot verwijst. De beschikbare recovery-slots bijwerken en zo nodig het openstaande script vernieuwen? De eerste back-ups blijven behouden.`, msgHookUpdate:`OrangeFox-herstelhook bijgewerkt.`,
  staleRestoreHelp:`Na een externe wijziging van APatch, Magisk, kernel of boot kan de voorbereide restore-image verouderd zijn. Safety Check waarschuwt als er geen restore klaarstaat. Bij de volgende Disable Root wordt de huidige image opnieuw klaargezet. Gebruik deze knop alleen in dat geval.`,
  cClearStagedTitle:`Oud restorebestand verwijderen?`,
  cClearStagedText:`Verwijder het oude restorebestand. Geen flash en geen reboot. Bij de volgende Disable Root wordt de huidige image opnieuw opgeslagen.`,
@@ -2237,7 +2239,7 @@ cs:{
  msgExport:`Zpráva zapsána do %s.`,
  errExport:`Zprávu se nepodařilo zapsat.`,
  errDoctorFail:`Kontrola bezpečnosti našla chyby. Před vypnutím rootu je opravte.`,
- clearStaged:`Smazat Starý Soubor Obnovení`, hookUpdate:`Aktualizovat hook OrangeFox`, hookUpdateConfirm:`Safety Check našel zastaralý hook OrangeFox nebo čekající obnovovací skript odkazující na starý slot. Aktualizovat dostupné recovery sloty a v případě potřeby obnovovací skript? První zálohy zůstanou zachovány.`, msgHookUpdate:`Obnovovací hook OrangeFox byl aktualizován.`,
+ clearStaged:`Smazat Starý Soubor Obnovení`, hookUpdate:`Aktualizovat hook OrangeFox`, hookUpdateRunning:`Aktualizuji OrangeFox recovery sloty a čekající obnovovací skript… Může to chvíli trvat.`, hookUpdateConfirm:`Safety Check našel zastaralý hook OrangeFox nebo čekající obnovovací skript odkazující na starý slot. Aktualizovat dostupné recovery sloty a v případě potřeby obnovovací skript? První zálohy zůstanou zachovány.`, msgHookUpdate:`Obnovovací hook OrangeFox byl aktualizován.`,
  staleRestoreHelp:`Po externí změně APatch, Magisk, jádra nebo boot může být připravený obraz obnovení zastaralý. Safety Check upozorní, když není čekající obnovení. Při příštím vypnutí rootu bude aktuální obraz připraven znovu. Používejte tlačítko pouze v tomto případě.`,
  cClearStagedTitle:`Smazat starý soubor obnovení?`,
  cClearStagedText:`Odeberte starý soubor obnovení. Žádný flash ani restart. Při příštím vypnutí rootu bude aktuální obraz uložen znovu.`,
@@ -2451,7 +2453,7 @@ hi:{
  msgExport:`रिपोर्ट %s में लिखी गई।`,
  errExport:`रिपोर्ट नहीं लिखी जा सकी।`,
  errDoctorFail:`सुरक्षा जाँच में त्रुटियाँ मिलीं। रूट बंद करने से पहले उन्हें ठीक करें।`,
- clearStaged:`पुरानी रिस्टोर फ़ाइल हटाएँ`, hookUpdate:`OrangeFox Hook अपडेट करें`, hookUpdateConfirm:`Safety Check को पुराना OrangeFox Hook या पुराने स्लॉट को लक्षित करने वाली लंबित restore script मिली। उपलब्ध recovery स्लॉट अपडेट करें और ज़रूरत पड़ने पर लंबित script को भी नया करें? पहली बैकअप प्रतियाँ सुरक्षित रहेंगी।`, msgHookUpdate:`OrangeFox restore hook अपडेट हो गया।`,
+ clearStaged:`पुरानी रिस्टोर फ़ाइल हटाएँ`, hookUpdate:`OrangeFox Hook अपडेट करें`, hookUpdateRunning:`OrangeFox recovery स्लॉट और लंबित restore script अपडेट हो रही है… इसमें थोड़ा समय लग सकता है।`, hookUpdateConfirm:`Safety Check को पुराना OrangeFox Hook या पुराने स्लॉट को लक्षित करने वाली लंबित restore script मिली। उपलब्ध recovery स्लॉट अपडेट करें और ज़रूरत पड़ने पर लंबित script को भी नया करें? पहली बैकअप प्रतियाँ सुरक्षित रहेंगी।`, msgHookUpdate:`OrangeFox restore hook अपडेट हो गया।`,
  staleRestoreHelp:`बाहरी APatch, Magisk, कर्नल या boot बदलाव के बाद तैयार रिस्टोर कॉपी पुरानी हो सकती है। कोई रिस्टोर लंबित न होने पर Safety Check चेतावनी देता है। अगली बार Root बंद करने पर वर्तमान इमेज फिर से तैयार होगी। इस बटन का उपयोग केवल इसी स्थिति में करें।`,
  cClearStagedTitle:`पुरानी रिस्टोर फ़ाइल हटाएँ?`,
  cClearStagedText:`पुरानी रिस्टोर फ़ाइल हटाएँ। कोई फ्लैश नहीं और कोई रीबूट नहीं। अगली बार Root बंद करने पर वर्तमान इमेज फिर से सहेजी जाएगी।`,
@@ -2665,7 +2667,7 @@ ar:{
  msgExport:`تم كتابة التقرير إلى %s.`,
  errExport:`تعذّر كتابة التقرير.`,
  errDoctorFail:`وجد فحص الأمان أخطاءً. أصلحها قبل إيقاف الروت.`,
- clearStaged:`حذف ملف الاستعادة القديم`, hookUpdate:`تحديث Hook في OrangeFox`, hookUpdateConfirm:`اكتشف Safety Check خطاف OrangeFox قديماً أو برنامج استعادة معلّقاً يشير إلى الفتحة القديمة. هل تريد تحديث أقسام recovery المتاحة وتحديث البرنامج المعلّق عند الحاجة؟ ستُحفظ أول نسخ احتياطية.`, msgHookUpdate:`تم تحديث Hook الاستعادة في OrangeFox.`,
+ clearStaged:`حذف ملف الاستعادة القديم`, hookUpdate:`تحديث Hook في OrangeFox`, hookUpdateRunning:`جارٍ تحديث أقسام recovery في OrangeFox وبرنامج الاستعادة المعلّق… قد يستغرق ذلك بعض الوقت.`, hookUpdateConfirm:`اكتشف Safety Check خطاف OrangeFox قديماً أو برنامج استعادة معلّقاً يشير إلى الفتحة القديمة. هل تريد تحديث أقسام recovery المتاحة وتحديث البرنامج المعلّق عند الحاجة؟ ستُحفظ أول نسخ احتياطية.`, msgHookUpdate:`تم تحديث Hook الاستعادة في OrangeFox.`,
  staleRestoreHelp:`بعد تغيير خارجي في APatch أو Magisk أو النواة أو boot قد تصبح نسخة الاستعادة المجهزة قديمة. يعرض Safety Check تحذيراً عندما لا توجد استعادة معلقة. في المرة القادمة لتعطيل الروت سيتم تجهيز الصورة الحالية مرة أخرى. استخدم هذا الزر في هذه الحالة فقط.`,
  cClearStagedTitle:`حذف ملف الاستعادة القديم؟`,
  cClearStagedText:`إزالة ملف الاستعادة القديم. لا يوجد وميض ولا إعادة تشغيل. في المرة القادمة لتعطيل الروت سيتم حفظ الصورة الحالية مرة أخرى.`,
@@ -2879,7 +2881,7 @@ pt:{
  msgExport:`Relatório gravado em %s.`,
  errExport:`Não foi possível gravar o relatório.`,
  errDoctorFail:`A verificação de segurança encontrou erros. Corrija-os antes de desativar o root.`,
- clearStaged:`Excluir Arquivo De Restauração Antigo`, hookUpdate:`Atualizar hook do OrangeFox`, hookUpdateConfirm:`O Safety Check encontrou um hook OrangeFox desatualizado ou um script de restauração pendente que aponta para o slot antigo. Atualizar os slots recovery disponíveis e renovar o script pendente, se necessário? Os primeiros backups serão mantidos.`, msgHookUpdate:`Hook de restauração do OrangeFox atualizado.`,
+ clearStaged:`Excluir Arquivo De Restauração Antigo`, hookUpdate:`Atualizar hook do OrangeFox`, hookUpdateRunning:`Atualizando os slots recovery do OrangeFox e o script de restauração pendente… Isso pode levar um momento.`, hookUpdateConfirm:`O Safety Check encontrou um hook OrangeFox desatualizado ou um script de restauração pendente que aponta para o slot antigo. Atualizar os slots recovery disponíveis e renovar o script pendente, se necessário? Os primeiros backups serão mantidos.`, msgHookUpdate:`Hook de restauração do OrangeFox atualizado.`,
  staleRestoreHelp:`Após uma alteração externa de APatch, Magisk, kernel ou boot, a cópia de restauração preparada pode estar desatualizada. O Safety Check avisa quando não há restauração pendente. Na próxima desativação do root a imagem atual será preparada novamente. Use este botão apenas nesse caso.`,
  cClearStagedTitle:`Excluir o arquivo de restauração antigo?`,
  cClearStagedText:`Remova o arquivo de restauração antigo. Sem flash e sem reboot. Na próxima desativação do root a imagem atual será salva novamente.`,
@@ -3093,7 +3095,7 @@ id:{
  msgExport:`Laporan ditulis ke %s.`,
  errExport:`Gagal menulis laporan.`,
  errDoctorFail:`Pemeriksaan keamanan menemukan kesalahan. Perbaiki sebelum mematikan root.`,
- clearStaged:`Hapus File Restore Lama`, hookUpdate:`Perbarui hook OrangeFox`, hookUpdateConfirm:`Safety Check menemukan hook OrangeFox usang atau skrip pemulihan tertunda yang mengarah ke slot lama. Perbarui semua slot recovery yang tersedia dan segarkan skrip tertunda jika perlu? Cadangan pertama tetap disimpan.`, msgHookUpdate:`Hook pemulihan OrangeFox diperbarui.`,
+ clearStaged:`Hapus File Restore Lama`, hookUpdate:`Perbarui hook OrangeFox`, hookUpdateRunning:`Memperbarui slot recovery OrangeFox dan skrip pemulihan tertunda… Proses ini mungkin perlu waktu.`, hookUpdateConfirm:`Safety Check menemukan hook OrangeFox usang atau skrip pemulihan tertunda yang mengarah ke slot lama. Perbarui semua slot recovery yang tersedia dan segarkan skrip tertunda jika perlu? Cadangan pertama tetap disimpan.`, msgHookUpdate:`Hook pemulihan OrangeFox diperbarui.`,
  staleRestoreHelp:`Setelah perubahan eksternal APatch, Magisk, kernel atau boot, salinan restore yang disiapkan bisa usang. Safety Check memberi peringatan saat tidak ada restore tertunda. Saat Disable Root berikutnya image saat ini akan disiapkan lagi. Gunakan tombol ini hanya dalam kasus ini.`,
  cClearStagedTitle:`Hapus file restore lama?`,
  cClearStagedText:`Hapus file restore lama. Tidak ada flash dan tidak ada reboot. Saat Disable Root berikutnya image saat ini akan disimpan lagi.`,
@@ -3764,6 +3766,8 @@ document.getElementById('btnExport').onclick = () => run('export', 'msgExport');
 
 document.getElementById('btnHookUpdate').onclick = async () => {
   if (!await ask(t('hookUpdate'), t('hookUpdateConfirm'), t('confirm'))) return;
+  doctorVerdict.textContent = t('hookUpdateRunning');
+  doctorVerdict.className = 'warn';
   await run('hook-update', 'msgHookUpdate');
   await doctor();
 };
