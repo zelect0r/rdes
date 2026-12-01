@@ -171,7 +171,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.7.5.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.7.6.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts.
 3. Reboot, then open the module WebUI.
@@ -322,8 +322,10 @@ This produces:
 ## Safety and notes
 
 - The `ANDROID!` magic is checked before every flash.
-- The slot comes from `ro.boot.slot_suffix` or `androidboot.slot_suffix` in `/proc/cmdline`
-  and is baked into the recovery restore script.
+- The recovery restore script detects the active slot from `ro.boot.slot_suffix`
+  or `androidboot.slot_suffix` in `/proc/cmdline` when OrangeFox starts. This
+  handles ROM updates that switch A/B slots. The Android-side slot is only a
+  fallback for recovery builds that expose neither value.
 - `/cache` is a symlink to `/data/cache` on many A/B devices. OrangeFox checks
   the ORS before decryption, so FBE devices need the ramdisk hook. The WebUI
   shows `Encrypted: yes`, `Restore hook` and `Pending undo` for diagnosis.

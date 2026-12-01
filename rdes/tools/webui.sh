@@ -114,7 +114,8 @@ boot_is_patched() {
 # FBE devices skip the ORS before the PIN prompt. The real restore therefore
 # lives in /data/unencrypted and is called by a small hook in OrangeFox's
 # ramdisk (runatboot.sh before decryption, postrecoveryboot.sh after it).
-# The boot block is baked in from Android because recovery has no slot prop.
+# The Android slot is embedded as a fallback; recovery re-detects the active
+# slot at restore time because ROM updates can switch A/B slots.
 write_ors() {
   _ON=$1
   _B=$2
@@ -132,15 +133,35 @@ F=$_U/rdes-on.img
 [ -f "\$F" ] || for pat in apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img; do for f in /data/media/0/Download/rdes/\$pat; do [ -f "\$f" ] && F=\$f && break 2; done; done
 B=$_B
 [ -e "\$B" ] || B=/dev/block/by-name/boot
+S=\$(getprop ro.boot.slot_suffix 2>/dev/null)
+case "\$S" in a|_a) S=_a ;; b|_b) S=_b ;; *) S= ;; esac
+if [ -z "\$S" ]; then
+  S=\$(tr ' ' '\n' < /proc/cmdline 2>/dev/null | sed -n 's/^androidboot.slot_suffix=//p' | head -1)
+  case "\$S" in a|_a) S=_a ;; b|_b) S=_b ;; *) S= ;; esac
+fi
+if [ -n "\$S" ]; then
+  B=/dev/block/by-name/boot\$S
+  if [ ! -e "\$B" ]; then
+    echo "rdes: FAILED (active slot=\$S, boot partition missing: \$B)" > $_U/rdes-restore.log
+    exit 1
+  fi
+else
+  # Older recovery builds may not expose the active slot; only then use the
+  # Android-side slot captured when Disable Root staged this restore.
+  [ -e "\$B" ] || B=/dev/block/by-name/boot
+fi
 if [ -f "\$F" ] && dd if="\$F" of="\$B" bs=4M 2>/dev/null; then
   sync
-  echo "rdes: restored \$F -> \$B" > $_U/rdes-restore.log
+  echo "rdes: restored \$F -> \$B (slot=\${S:-fallback})" > $_U/rdes-restore.log
+  rm -f "\$M" "$_ORS" /cache/recovery/rdes-restore.sh /data/cache/rdes-on.img 2>/dev/null
+  sleep 1
+  /system/bin/reboot system
 else
-  echo "rdes: FAILED (\$F -> \$B)" > $_U/rdes-restore.log
+  echo "rdes: FAILED (\$F -> \$B, slot=\${S:-fallback})" > $_U/rdes-restore.log
+  # Keep the pending marker and image so the post-decryption hook or a
+  # manual retry can try again. Never reboot as if the restore succeeded.
+  exit 1
 fi
-rm -f "\$M" "$_ORS" /cache/recovery/rdes-restore.sh /data/cache/rdes-on.img 2>/dev/null
-sleep 1
-/system/bin/reboot system
 EOF
   chmod 0755 "$_U/rdes-restore.sh" 2>/dev/null || return 1
   : > "$_U/rdes-pending" 2>/dev/null || return 1
