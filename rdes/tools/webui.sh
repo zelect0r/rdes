@@ -1229,9 +1229,25 @@ recovery_hook_state() {
   done
   rm -rf "$_T" 2>/dev/null
 
-  if [ "$_FOUND" = no ]; then printf 'unknown'
-  elif [ "$_EARLY" = yes ] && [ "$_POST" = yes ]; then printf 'yes'
-  else printf 'no'
+  if [ "$_FOUND" = no ]; then
+    printf 'unknown'
+  elif [ "$_EARLY" = no ] || [ "$_POST" = no ]; then
+    printf 'no'
+  elif [ -f /data/unencrypted/rdes-pending ]; then
+    # A valid ramdisk hook can still invoke an old staged script that writes
+    # to the previous boot slot. Treat that as stale so the updater is offered.
+    _RESTORE=/data/unencrypted/rdes-restore.sh
+    if [ ! -f "$_RESTORE" ]; then _RESTORE=/data/cache/rdes-restore.sh; fi
+    if [ -f "$_RESTORE" ] \
+       && grep -q 'getprop ro.boot.slot_suffix' "$_RESTORE" \
+       && grep -q 'androidboot.slot_suffix=' "$_RESTORE" \
+       && grep -q 'boot[$]S' "$_RESTORE"; then
+      printf 'yes'
+    else
+      printf 'no'
+    fi
+  else
+    printf 'yes'
   fi
 }
 
@@ -1396,6 +1412,25 @@ case "$ACT" in
       say "ERROR: ${LAST:-OrangeFox-Hook konnte nicht aktualisiert werden.}"
       exit 1
     }
+    # If a restore is already pending, regenerate its script from the current
+    # slot-aware template while keeping the staged patched image untouched.
+    if [ -f /data/unencrypted/rdes-pending ]; then
+      ST=/data/unencrypted/rdes-on.img
+      [ -f "$ST" ] || ST=/data/cache/rdes-on.img
+      if ! magic_ok "$ST"; then
+        say "ERROR: Ausstehendes Root-Image fehlt oder ist ungueltig."
+        exit 1
+      fi
+      B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
+      TMPON=$ROOT/hook-update-on.$$
+      cp "$ST" "$TMPON" 2>/dev/null || { say "ERROR: Restore-Image konnte nicht gesichert werden."; exit 1; }
+      if ! write_ors "$TMPON" "$B"; then
+        rm -f "$TMPON"
+        say "ERROR: Restore-Script konnte nicht aktualisiert werden."
+        exit 1
+      fi
+      rm -f "$TMPON"
+    fi
     say "OK_HOOK_UPDATED"
     ;;
 
