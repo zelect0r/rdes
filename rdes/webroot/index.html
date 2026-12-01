@@ -249,6 +249,7 @@
   .modal{position:fixed;inset:0;background:var(--md-scrim);display:none;
          align-items:center;justify-content:center;padding:16px;z-index:10}
   .modal.show{display:flex}
+  .modal[hidden]{display:none!important}
   .card{background:var(--md-surface-container);border:1px solid var(--md-outline-variant);
         color:var(--md-on-surface);border-radius:24px;padding:22px;
         max-width:560px;width:100%;margin:0;box-shadow:0 12px 32px var(--md-shadow)}
@@ -487,13 +488,13 @@
   </div>
 </details>
 
-<div id="confirmModal" class="modal" role="dialog" aria-modal="true">
+<div id="confirmModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true" hidden>
   <div class="card">
     <h3 id="confirmTitle">Confirm</h3>
     <p id="confirmText"></p>
     <div class="row">
-      <button data-icon="✕︎" class="sec" id="confirmCancel" data-i18n="cancel">Cancel</button>
-      <button data-icon="✓︎" id="confirmOk" data-i18n="confirm">Confirm</button>
+      <button type="button" data-icon="✕︎" class="sec" id="confirmCancel" data-i18n="cancel">Cancel</button>
+      <button type="button" data-icon="✓︎" id="confirmOk" data-i18n="confirm">Confirm</button>
     </div>
   </div>
 </div>
@@ -3573,6 +3574,8 @@ function ask(title, text, okLabel) {
     confirmTitle.textContent = title;
     confirmText.textContent = text;
     confirmOk.textContent = okLabel || t('confirm');
+    confirmModal.hidden = false;
+    confirmModal.setAttribute('aria-hidden', 'false');
     confirmModal.classList.add('show');
     confirmResolve = resolve;
     confirmOk.focus();
@@ -3580,17 +3583,19 @@ function ask(title, text, okLabel) {
 }
 function closeConfirm(result) {
   confirmModal.classList.remove('show');
+  confirmModal.hidden = true;
+  confirmModal.setAttribute('aria-hidden', 'true');
   const r = confirmResolve;
   confirmResolve = null;
   if (r) r(result);
 }
-document.getElementById('confirmCancel').onclick = () => closeConfirm(false);
-confirmOk.onclick = () => closeConfirm(true);
+document.getElementById('confirmCancel').addEventListener('click', e => { e.preventDefault(); closeConfirm(false); });
+confirmOk.addEventListener('click', e => { e.preventDefault(); closeConfirm(true); });
 confirmModal.onclick = e => { if (e.target === confirmModal) closeConfirm(false); };
 document.addEventListener('keydown', e => {
   if (!confirmModal.classList.contains('show')) return;
-  if (e.key === 'Escape') closeConfirm(false);
-  if (e.key === 'Enter') closeConfirm(true);
+  if (e.key === 'Escape') { e.preventDefault(); closeConfirm(false); }
+  if (e.key === 'Enter') { e.preventDefault(); closeConfirm(true); }
 });
 
 function busy(on) {
@@ -3697,8 +3702,11 @@ async function run(action, okKey) {
     if (/ERROR|usage:/.test(out)) throw new Error(localizeOut(out));
     sayRaw(out.trim() || t(okKey), 'ok');
     await refresh(true);
-  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
-  finally { busy(false); }
+    return true;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return false;
+  } finally { busy(false); }
 }
 
 document.getElementById('btnRefresh').onclick = () => refresh(false);
@@ -3768,7 +3776,8 @@ document.getElementById('btnHookUpdate').onclick = async () => {
   if (!await ask(t('hookUpdate'), t('hookUpdateConfirm'), t('confirm'))) return;
   doctorVerdict.textContent = t('hookUpdateRunning');
   doctorVerdict.className = 'warn';
-  await run('hook-update', 'msgHookUpdate');
+  const updated = await run('hook-update', 'msgHookUpdate');
+  if (updated) showToast('msgHookUpdate', null, 5000);
   await doctor();
 };
 
