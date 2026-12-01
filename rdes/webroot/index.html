@@ -3575,6 +3575,7 @@ function ask(title, text, okLabel) {
     confirmText.textContent = text;
     confirmOk.textContent = okLabel || t('confirm');
     confirmModal.hidden = false;
+    confirmModal.style.display = 'flex';
     confirmModal.setAttribute('aria-hidden', 'false');
     confirmModal.classList.add('show');
     confirmResolve = resolve;
@@ -3584,6 +3585,7 @@ function ask(title, text, okLabel) {
 function closeConfirm(result) {
   confirmModal.classList.remove('show');
   confirmModal.hidden = true;
+  confirmModal.style.display = 'none';
   confirmModal.setAttribute('aria-hidden', 'true');
   const r = confirmResolve;
   confirmResolve = null;
@@ -3591,6 +3593,18 @@ function closeConfirm(result) {
 }
 document.getElementById('confirmCancel').addEventListener('click', e => { e.preventDefault(); closeConfirm(false); });
 confirmOk.addEventListener('click', e => { e.preventDefault(); closeConfirm(true); });
+// Some Android WebViews do not reliably synthesize click after a touch on
+// buttons inside an overlay. Handle the actual touch/pointer at the dialog.
+function handleConfirmAction(e) {
+  const button = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!button || (button.id !== 'confirmOk' && button.id !== 'confirmCancel')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  closeConfirm(button.id === 'confirmOk');
+}
+confirmModal.addEventListener('pointerup', handleConfirmAction, true);
+confirmModal.addEventListener('touchend', handleConfirmAction, { capture: true, passive: false });
+confirmModal.addEventListener('click', handleConfirmAction, true);
 confirmModal.onclick = e => { if (e.target === confirmModal) closeConfirm(false); };
 document.addEventListener('keydown', e => {
   if (!confirmModal.classList.contains('show')) return;
