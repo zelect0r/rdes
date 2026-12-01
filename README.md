@@ -1,4 +1,4 @@
-# rdes
+# Root Enable Disable Switch
 
 Root off for daily use, root back on by booting OrangeFox. A small one-time
 hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
@@ -6,10 +6,41 @@ protected devices, the ORS and `root-on.zip` remain as fallbacks. Everything
 ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
 assets.
 
+<details>
+<summary>Changelog: changes since v1.7.5</summary>
+
+### v1.8.1: descriptive product name
+
+- The module manager and WebUI show **Root Enable Disable Switch** as the
+  product name. Module IDs and file names remain `rdes`.
+
+### v1.8.0: hook update progress
+
+- Hook repair runs in the background so the WebUI stays responsive. Percentage
+  progress covers image backup/read, unpacking, hook insertion, repacking,
+  verification, writing and standalone restore-script rebuild.
+
+### v1.7.18: background hook repair
+
+- Hook updates can rebuild the pending restore script and patch available
+  recovery slots while preserving original backups.
+
+### v1.7.8–v1.7.11: conditional Safety Check repair
+
+- Safety Check detects when the active OrangeFox slot needs its hook updated and
+  offers the repair button only when needed.
+
+### v1.7.6: active slot detection in recovery
+
+- The recovery restore script detects the active slot when OrangeFox starts, so
+  ROM updates that switch slots no longer leave it tied to the previous slot.
+
+</details>
+
 > **MMRL:** Please use [MMRL v34016](https://github.com/MMRLApp/MMRL/releases/tag/v34016) with [ZAMR](https://github.com/zelect0r/zamr) (MMRL base URL: https://zelect0r.github.io/zamr/). Other MMRL versions are currently broken.
 
 - **Module id:** `rdes`
-- **Module name:** `Root Disable Enable Switch`
+- **Module name:** `Root Enable Disable Switch`
 - **Works on:** any A/B Android device with a root manager and OrangeFox - including OnePlus 8T / KB2003 (verified there: Android 17, APatch, active slot `_b`)
 
 ## Features
@@ -181,7 +212,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.8.0.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.8.1.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
