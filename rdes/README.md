@@ -144,6 +144,18 @@ assets.
   and the download can be cancelled. **Verify ZIP** rechecks an existing file
   in the target folder against that SHA-256 without downloading it again. The
   same `200`-fallback applies. No flash and no reboot.
+- **GApps downloader** (WebUI, read-only apart from the downloaded ZIP):
+  supports **MindTheGapps** and **NikGapps** for the detected device
+  architecture, lets you pick an Android version, NikGapps release folder and
+  variant, previews the included packages, and downloads with the 1-16 range
+  engine into `/sdcard/Download/rdes/`. **Verify ZIP** checks SHA-256 when the
+  provider publishes it, or verifies size and records the SHA-256 locally. No
+  flash and no reboot.
+- **Reflash Recovery On Active Slot** (WebUI): scans `/sdcard/Download/rdes/`
+  for `recovery_a.img` and `recovery_b.img`, identifies the recovery image
+  (`OrangeFox`, `TWRP` or `StockRecovery`), verifies the `ANDROID!` magic,
+  preserves existing first-copy backups, and flashes the image to the active
+  recovery slot without rebooting.
 - **Payload tools** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
   list partitions, and extract selected images directly from a ZIP (no manual
   unpacking needed). Images are written to `/sdcard/Download/rdes/` and checked
@@ -202,8 +214,10 @@ assets.
 | `*.img` extracted from `payload.bin` | Partition images created by **Payload tools**. `boot.img` here is the stock image |
 | `payload-dump.bin`, `.payload-source` | Internal cache for the direct-ZIP payload dumper |
 | `lineage-*.zip` | OTA ZIP created by **LineageOS OTA downloader** (verified) |
+| `MindTheGapps-*.zip`, `NikGapps-*.zip` | GApps ZIP created by **Download GApps** (verified) |
 | `.ota-status`, `.ota-fetch-status`, `.ota-parts/` | Internal progress/status files for the crDroid downloader |
 | `.los-ota-status`, `.los-fetch-status`, `.los-parts/` | Internal progress/status files for the LineageOS downloader |
+| `.gapps-status`, `.gapps-fetch-status`, `.gapps-parts/` | Internal progress/status files for the GApps downloader |
 | `root-on.zip` | Manual-install fallback ZIP |
 
 `/data/adb/rdes/keybox/` holds the temporary handoff backup: `keybox.xml`,
@@ -244,7 +258,10 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Copy defaults to folder** | Copies saved images without touching existing files |
 | **Keybox → crDroid** | Optional: imports `keybox.xml`, target list, patch level and PIF config into crDroid after backing up the old values and file |
 | **Reset Play Store** | Clears Play Store / Play Services / GSF data after confirmation |
-| **Verify ZIP** | In the crDroid and LineageOS panels: checks an existing ZIP in the target folder against catalog size and SHA-256, without downloading again |
+| **Verify ZIP** | In the crDroid, LineageOS and GApps panels: checks an existing ZIP in the target folder against catalog size and SHA-256 (or size + recorded hash), without downloading again |
+| **Load GApps** | In the GApps panel: fetches available variants, release metadata and included package lists for MindTheGapps or NikGapps |
+| **Scan Recovery Images** | Scans `/sdcard/Download/rdes/` for `recovery_a.img` and `recovery_b.img` backups |
+| **Reflash Active Recovery** | Validates the selected recovery backup and flashes it to the active recovery slot (no reboot) |
 | **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img`, stages the restore and resets Play data for a fresh certification check |
 | **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
@@ -360,10 +377,10 @@ sh build.sh
 
 This produces:
 
-- `rdes-v<version>.zip` - module ZIP containing:
+- `rdes.zip` - module ZIP containing:
   - `module.prop`, `customize.sh`, `action.sh`
-  - `tools/webui.sh`
-  - `webroot/index.html`
+  - `tools/webui.sh`, `tools/patch-orangefox.sh`, `tools/payload_dump`
+  - `webroot/index.html`, `webroot/i18n.js`
   - `README.md`
   - `assets/root-on.zip` (the fallback ZIP, as in previous builds)
 - `root-on.zip` - standalone OrangeFox recovery ZIP
