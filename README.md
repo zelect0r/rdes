@@ -1,4 +1,4 @@
-# Root Enable Disable Switch
+# Root Disable Enable Switch
 
 Root off for daily use, root back on by booting OrangeFox. A small one-time
 hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
@@ -8,6 +8,17 @@ assets.
 
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
+
+### v1.8.2: GApps downloader, recovery reflash and product name
+
+- Added the **Download GApps** section (MindTheGapps and NikGapps with Android
+  version, NikGapps release selection, included package list and SHA-256/size
+  verification).
+- Added the **Reflash Recovery On Active Slot** section to scan and reflash
+  `recovery_a.img` / `recovery_b.img` onto the active slot while preserving
+  existing backups.
+- Updated the product name in module metadata, WebUI and docs to **Root Disable
+  Enable Switch**.
 
 ### v1.8.1: descriptive product name
 
@@ -40,7 +51,7 @@ assets.
 > **MMRL:** Please use [MMRL v34016](https://github.com/MMRLApp/MMRL/releases/tag/v34016) with [ZAMR](https://github.com/zelect0r/zamr) (MMRL base URL: https://zelect0r.github.io/zamr/). Other MMRL versions are currently broken.
 
 - **Module id:** `rdes`
-- **Module name:** `Root Enable Disable Switch`
+- **Module name:** `Root Disable Enable Switch`
 - **Works on:** any A/B Android device with a root manager and OrangeFox - including OnePlus 8T / KB2003 (verified there: Android 17, APatch, active slot `_b`)
 
 ## Features
@@ -212,7 +223,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.8.1.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.8.2.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.

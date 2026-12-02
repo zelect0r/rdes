@@ -29,8 +29,8 @@ const openDetails = [...html.matchAll(/<details\b[^>]*\bopen\b[^>]*>/gi)];
 if (openDetails.length) fail(`${openDetails.length} <details> element(s) are open by default`);
 const detailsCount = (html.match(/<details\b/gi) || []).length;
 const secbtnCount = (html.match(/<summary\s+class="secbtn\b/gi) || []).length;
-if (detailsCount !== 12 || secbtnCount !== 12) {
-  fail(`expected 12 sections with secbtn summaries, got details=${detailsCount} summaries=${secbtnCount}`);
+if (detailsCount !== 15 || secbtnCount !== 15) {
+  fail(`expected 15 sections with secbtn summaries, got details=${detailsCount} summaries=${secbtnCount}`);
 }
 
 // Theme matrix: 3 display modes and 8 accents with complete token sets.
@@ -85,4 +85,4 @@ for (const file of tracked) {
 }
 if (problems.length) fail(`text checks:\n  ${problems.join('\n  ')}`);
 
-console.log(`UI OK: ${scripts.length} script block(s), 12 closed secbtn sections, 3 modes x 8 accents, ${tracked.length} text files checked`);
+console.log(`UI OK: ${scripts.length} script block(s), 15 closed secbtn sections, 3 modes x 8 accents, ${tracked.length} text files checked`);

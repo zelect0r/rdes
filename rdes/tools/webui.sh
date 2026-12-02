@@ -302,6 +302,7 @@ kb_pif_source() {
             /data/adb/modules/playintegrityfix/custom.pif.prop \
             /data/adb/modules/playintegrityfix/pif.json \
             /data/adb/modules/playintegrityfix/pif.prop \
+            /data/adb/modules/integrity-box/config.meow \
             /data/adb/Box-Brain/PIF/custom-pif \
             "$MDIR/pif.json" "$DIR/pif.json" \
             "$MDIR/pif.prop" "$DIR/pif.prop"; do
@@ -649,6 +650,11 @@ pif_valid() {
   grep -q 'FINGERPRINT=' "$_F" 2>/dev/null
 }
 
+pif_value_valid() {
+  [ -n "$1" ] && [ "$1" != null ] || return 1
+  printf '%s\n' "$1" | grep -q 'FINGERPRINT=' 2>/dev/null
+}
+
 dump_on_image() {
   boot_is_patched || return 1
   B=$(bootdev) || return 1
@@ -714,7 +720,7 @@ payload_resolve() {
       unzip -p "$_S" payload.bin > "$PAYLOAD_CACHE.tmp" 2>/dev/null || return 1
       [ -s "$PAYLOAD_CACHE.tmp" ] || { rm -f "$PAYLOAD_CACHE.tmp"; return 1; }
       mv -f "$PAYLOAD_CACHE.tmp" "$PAYLOAD_CACHE" 2>/dev/null || return 1
-      printf '%s' "$_MARK" > "$PAYLOAD_MARK" 2>/dev/null
+      printf '%s' "$_MARK" > "$PAYLOAD_MARK" 2>/dev/null || return 1
       printf '%s' "$PAYLOAD_CACHE"
       ;;
     *)
@@ -1088,10 +1094,17 @@ ota_worker() {
   S=$(stat -c %s "$F.tmp" 2>/dev/null)
   [ "$S" = "$Z" ] || { ota_fail_size "$N" "$Z"; return 1; }
   G=$(sha256sum "$F.tmp" 2>/dev/null | cut -d' ' -f1)
-  [ "$G" = "$H" ] || { ota_fail_hash "$N" "$Z"; return 1; }
+  if [ -n "$H" ]; then
+    [ "$G" = "$H" ] || { ota_fail_hash "$N" "$Z"; return 1; }
+  fi
   mv -f "$F.tmp" "$F" || return 1
   rm -rf "$OTA_PARTS" 2>/dev/null
-  ota_status done 100 "$Z" "$Z" "$N" sha256_ok
+  if [ -n "$H" ]; then
+    ota_status done 100 "$Z" "$Z" "$N" sha256_ok
+  else
+    printf '%s  %s\n' "$G" "${F##*/}" > "$F.sha256" 2>/dev/null
+    ota_status done 100 "$Z" "$Z" "$N" size_ok
+  fi
 }
 
 ota_fail_size() {
@@ -1126,9 +1139,9 @@ los_versions() {
   if [ ! -s "$LOS_DEVICES" ] || [ -n "$(find "$LOS_DEVICES" -mmin +1440 2>/dev/null)" ]; then
     los_devices_fetch || return 1
   fi
-  tr '{},' '\n' < "$LOS_DEVICES" \
-    | sed -n 's/^"\([0-9][0-9.]*\)"[[:space:]]*:.*/\1/p' \
-    | sort -t. -k1,1nr -k2,2nr
+  grep -o '"[0-9][0-9.]*"[[:space:]]*:[[:space:]]*\[' "$LOS_DEVICES" \
+    | sed -n 's/^"\([0-9][0-9.]*\)".*/\1/p' \
+    | sort -t. -k1,1nr -k2,2nr -k3,3nr
 }
 
 los_devices_for() {
@@ -1266,6 +1279,651 @@ los_num() {
     | sed -n "${1}p"
 }
 
+
+# --- GApps downloader (MindTheGapps and NikGapps, metadata + ranged download) -
+# Only metadata is fetched while listing. Downloads reuse the verified OTA
+# range engine and never flash or reboot.
+GAPPS_KEY="$ROOT/gapps.key"
+GAPPS_META="$ROOT/gapps-meta"
+GAPPS_VARIANTS="$ROOT/gapps-variants"
+GAPPS_FETCH_STATE="$DIR/.gapps-fetch-status"
+GAPPS_STATE="$DIR/.gapps-status"
+GAPPS_PARTS="$DIR/.gapps-parts"
+
+gapps_fail() {
+  printf 'ERROR=%s\n' "$1"
+  exit 1
+}
+
+gapps_device() {
+  D=$(getprop ro.crdroid.device 2>/dev/null)
+  [ -n "$D" ] || D=$(getprop ro.product.device 2>/dev/null)
+  [ -n "$D" ] || return 1
+  printf '%s' "$(ota_safe "$D")"
+}
+
+gapps_android() {
+  V=$(getprop ro.build.version.release 2>/dev/null)
+  [ -n "$V" ] || return 1
+  case "$V" in *.*) V=${V%%.*} ;; esac
+  printf '%s' "$(ota_safe "$V")"
+}
+
+gapps_arch() {
+  A=$(getprop ro.product.cpu.abi 2>/dev/null)
+  case "$A" in
+    arm64*) printf 'arm64' ;;
+    arm*) printf 'arm' ;;
+    x86_64) printf 'x86_64' ;;
+    x86) printf 'x86' ;;
+    *) printf 'arm64' ;;
+  esac
+}
+
+gapps_abi() {
+  A=$(getprop ro.product.cpu.abi 2>/dev/null)
+  printf '%s' "$(ota_safe "${A:-unknown}")"
+}
+
+gapps_rom() {
+  _V=$(getprop ro.crdroid.version 2>/dev/null)
+  if [ -n "$_V" ]; then
+    printf 'crDroid %s' "$(ota_safe "$_V")"
+    return 0
+  fi
+  _V=$(getprop ro.lineage.version 2>/dev/null)
+  [ -n "$_V" ] || _V=$(getprop ro.lineage.build.version 2>/dev/null)
+  if [ -n "$_V" ]; then
+    printf 'LineageOS %s' "$(ota_safe "$_V")"
+    return 0
+  fi
+  printf 'Android %s' "$(gapps_android 2>/dev/null || printf 'unknown')"
+}
+
+gapps_month_num() {
+  case "$1" in
+    Jan) printf '01' ;; Feb) printf '02' ;; Mar) printf '03' ;;
+    Apr) printf '04' ;; May) printf '05' ;; Jun) printf '06' ;;
+    Jul) printf '07' ;; Aug) printf '08' ;; Sep) printf '09' ;;
+    Oct) printf '10' ;; Nov) printf '11' ;; Dec) printf '12' ;;
+    *) return 1 ;;
+  esac
+}
+
+gapps_month_name() {
+  case "$1" in
+    01) printf 'Jan' ;; 02) printf 'Feb' ;; 03) printf 'Mar' ;;
+    04) printf 'Apr' ;; 05) printf 'May' ;; 06) printf 'Jun' ;;
+    07) printf 'Jul' ;; 08) printf 'Aug' ;; 09) printf 'Sep' ;;
+    10) printf 'Oct' ;; 11) printf 'Nov' ;; 12) printf 'Dec' ;;
+    *) return 1 ;;
+  esac
+}
+
+gapps_mind_versions_fetch() {
+  _A="$1"
+  _T="$ROOT/.gapps-mind-repos.json"
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
+    --max-time 60 -o "$_T" \
+    'https://api.github.com/users/MindTheGapps/repos?per_page=100' || return 1
+  sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" |
+    grep -E "^[0-9]+(\.[0-9]+)*\.0-${_A}$" |
+    sed "s/\.0-${_A}$//; s/\.0$//" |
+    sort -t. -k1,1nr -k2,2nr | uniq
+}
+
+gapps_nik_versions_fetch() {
+  _T="$ROOT/.gapps-nik-dirs.html"
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T" \
+    'https://sourceforge.net/projects/nikgapps/files/Releases/' || return 1
+  grep -oE 'projects/nikgapps/files/Releases/Android-[0-9]+(\.[0-9]+)?/' "$_T" |
+    sed 's#.*Android-##; s#/$##' | sort -u |
+    sort -t. -k1,1nr -k2,2nr
+}
+
+gapps_versions() {
+  _VENDOR="$1"
+  _A="$2"
+  [ -n "$_A" ] || _A=$(gapps_arch)
+  _C="$ROOT/gapps-versions-$_VENDOR-$_A"
+  if [ ! -s "$_C" ] || [ -n "$(find "$_C" -mmin +1440 2>/dev/null)" ]; then
+    case "$_VENDOR" in
+      mindthegapps) gapps_mind_versions_fetch "$_A" > "$_C.tmp" || return 1 ;;
+      nikgapps) gapps_nik_versions_fetch > "$_C.tmp" || return 1 ;;
+      *) return 1 ;;
+    esac
+    [ -s "$_C.tmp" ] || { rm -f "$_C.tmp"; return 1; }
+    mv -f "$_C.tmp" "$_C" || return 1
+  fi
+  printf 'VERSIONS=%s CURRENT=%s\n' \
+    "$(tr '\n' ',' < "$_C" | sed 's/,$//')" "$(gapps_android 2>/dev/null || printf '')"
+}
+
+gapps_mind_repo() {
+  case "$1" in
+    *.*.*) printf '%s-%s' "$1" "$2" ;;
+    *.*) printf '%s.0-%s' "$1" "$2" ;;
+    *) printf '%s.0.0-%s' "$1" "$2" ;;
+  esac
+}
+
+gapps_mind_packages() {
+  _C="$1"
+  _A="$2"
+  [ -n "$_C" ] || return 0
+  _T="$ROOT/gapps-mind-tree-$_C.json"
+  if [ ! -s "$_T" ]; then
+    curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
+      --max-time 60 -o "$_T.tmp" \
+      "https://api.github.com/repos/MindTheGapps/vendor_gapps/git/trees/$_C?recursive=1" || {
+        rm -f "$_T.tmp"; return 0; }
+    [ -s "$_T.tmp" ] || { rm -f "$_T.tmp"; return 0; }
+    grep -q '"tree"' "$_T.tmp" || { rm -f "$_T.tmp"; return 0; }
+    mv -f "$_T.tmp" "$_T" || return 0
+  fi
+  sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" |
+    awk -F/ -v a="$_A" '
+      ($1 == a || $1 == "common") && $2 == "proprietary" && $4 ~ /^(app|priv-app|apex)$/ {
+        if ($4 == "apex") {
+          n = $5
+          sub(/\.apex\.[0-9][0-9]$/, "", n)
+          print n
+        } else if (NF >= 6 && $5 != "") {
+          print $5
+        }
+      }
+    ' | sort -u
+}
+
+gapps_mind_fetch() {
+  _V="$1"
+  _A="$2"
+  _CAND="$_V"
+  _REPO=$(gapps_mind_repo "$_CAND" "$_A")
+  _T="$ROOT/.gapps-mind-release.json"
+  _URL="https://api.github.com/repos/MindTheGapps/$_REPO/releases/latest"
+  if ! curl -fLsS -H 'Accept: application/vnd.github+json' \
+       --connect-timeout 15 --max-time 60 -o "$_T" "$_URL" 2>/dev/null; then
+    # Android 12L is published as 12.1.0 while the build property says 12.
+    if [ "$_A" = arm ] || [ "$_A" = arm64 ]; then
+      case "$_V" in
+        12) _REPO="12.1.0-$_A" ;;
+        *) return 1 ;;
+      esac
+      _URL="https://api.github.com/repos/MindTheGapps/$_REPO/releases/latest"
+      curl -fLsS -H 'Accept: application/vnd.github+json' \
+        --connect-timeout 15 --max-time 60 -o "$_T" "$_URL" 2>/dev/null || return 1
+    else
+      return 1
+    fi
+  fi
+  [ -s "$_T" ] && grep -q '"tag_name"' "$_T" || return 1
+  _TAG=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
+  _PUB=$(sed -n 's/.*"published_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
+  _BODY=$(sed -n 's/.*"body"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
+  [ -n "$_TAG" ] || return 1
+  _DATE=${_PUB%%T*}
+  [ -n "$_DATE" ] || _DATE=$(printf '%s' "$_TAG" | sed -n 's/.*-\([0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\)_.*/\1/p')
+  [ -n "$_DATE" ] || _DATE=unknown
+  _NAME=$(sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\.zip\)".*/\1/p' "$_T" | head -1)
+  [ -n "$_NAME" ] || return 1
+  _SIZE=$(awk '/"name"[[:space:]]*:[[:space:]]*"[^"]*\.zip"/ { f=1; next }
+                f && /"size"[[:space:]]*:/ { gsub(/[^0-9]/, "", $0); print; exit }' "$_T")
+  _DL=$(awk '/"name"[[:space:]]*:[[:space:]]*"[^"]*\.zip"/ { f=1; next }
+             f && /"browser_download_url"[[:space:]]*:/ {
+               s=$0; sub(/^[^"]*"browser_download_url"[[:space:]]*:[[:space:]]*"/, "", s);
+               sub(/".*$/, "", s); print s; exit }' "$_T")
+  _SHASH=$(awk '/"name"[[:space:]]*:[[:space:]]*"[^"]*\.zip\.sha256sum"/ { f=1; next }
+                f && /"browser_download_url"[[:space:]]*:/ {
+                  s=$0; sub(/^[^"]*"browser_download_url"[[:space:]]*:[[:space:]]*"/, "", s);
+                  sub(/".*$/, "", s); print s; exit }' "$_T")
+  [ -n "$_SIZE" ] && [ -n "$_DL" ] || return 1
+  _SHA=
+  if [ -n "$_SHASH" ]; then
+    _SHA=$(curl -fLsS --connect-timeout 15 --max-time 40 "$_SHASH" 2>/dev/null |
+      awk 'NR == 1 { print $1 }')
+    case "$_SHA" in *[!0-9a-fA-F]*|'') _SHA= ;; esac
+    [ "${#_SHA}" -eq 64 ] 2>/dev/null || _SHA=
+  fi
+  _COMMIT=$(printf '%s' "$_BODY" | sed -n 's#.*vendor_gapps/tree/\([0-9a-f]\{40\}\).*#\1#p' | head -1)
+  _PKGS=$(gapps_mind_packages "$_COMMIT" "$_A")
+  _COUNT=$(printf '%s\n' "$_PKGS" | grep -c . 2>/dev/null)
+  [ -n "$_COUNT" ] || _COUNT=0
+  _PKGJOIN=$(printf '%s\n' "$_PKGS" | grep . | tr '\n' '|' | sed 's/|$//')
+  GAPPS_REL_DATE=$_DATE
+  GAPPS_REL_VERSION=$(printf '%s' "$_TAG" | sed 's/^MindTheGapps-//; s/-[0-9]\{8\}_[0-9]\{6\}$//' | sed "s/-${_A}$//")
+  GAPPS_REL_TAG=$_TAG
+  printf '1\tMindTheGapps\tMindTheGapps\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$_NAME" "${_SHA:--}" "$_SIZE" "$_DL" "$_COUNT" "${_PKGJOIN:--}"
+}
+
+gapps_nik_dir_html() {
+  _V="$1"
+  _FORCE="$2"
+  _T="$ROOT/.gapps-nik-$_V-dir.html"
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  if [ "$_FORCE" = force ] || [ ! -s "$_T" ] ||
+     [ -n "$(find "$_T" -mmin +30 2>/dev/null)" ]; then
+    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp" \
+      "https://sourceforge.net/projects/nikgapps/files/Releases/Android-$_V/" ||
+      { rm -f "$_T.tmp"; return 1; }
+    [ -s "$_T.tmp" ] || { rm -f "$_T.tmp"; return 1; }
+    mv -f "$_T.tmp" "$_T" || return 1
+  fi
+  printf '%s' "$_T"
+}
+
+gapps_nik_folder_num() {
+  _F="$1"
+  _D=${_F%%-*}
+  _R=${_F#*-}
+  _M=${_R%%-*}
+  _Y=${_R##*-}
+  _MN=$(gapps_month_num "$_M") || return 1
+  printf '%s%s%s' "$_Y" "$_MN" "$_D"
+}
+
+# Release folders for one Android version, newest first.
+gapps_nik_releases() {
+  _V="$1"
+  _H=$(gapps_nik_dir_html "$_V") || return 1
+  grep -oE "projects/nikgapps/files/Releases/Android-${_V}/[0-9]{2}-[A-Za-z]{3}-[0-9]{4}/" "$_H" |
+    sed 's#/$##; s#.*/##' | sort -u |
+    while IFS= read -r _F; do
+      _N=$(gapps_nik_folder_num "$_F") || continue
+      printf '%s\t%s\n' "$_N" "$_F"
+    done | sort -rn | cut -f2
+}
+
+gapps_nik_pick_folder() {
+  _V="$1"
+  _H="$2"
+  [ -n "$_H" ] || _H=$(gapps_nik_dir_html "$_V") || return 1
+  _BEST=
+  _BESTN=0
+  for _F in $(grep -oE "projects/nikgapps/files/Releases/Android-${_V}/[0-9]{2}-[A-Za-z]{3}-[0-9]{4}/" "$_H" |
+                sed 's#/$##; s#.*/##' | sort -u); do
+    _N=$(gapps_nik_folder_num "$_F") || continue
+    if [ "$_N" -gt "$_BESTN" ] 2>/dev/null; then
+      _BESTN=$_N
+      _BEST=$_F
+    fi
+  done
+  [ -n "$_BEST" ] || return 1
+  printf '%s' "$_BEST"
+}
+
+gapps_nik_parse() {
+  _M="$1"
+  _A="$2"
+  awk -v want_arch="$_A" '
+    function quoted(line, key,   s) {
+      if (key == "") {
+        if (match(line, /"[^"]+"/)) return substr(line, RSTART + 1, RLENGTH - 2)
+        return ""
+      }
+      if (match(line, "\"" key "\"[[:space:]]*:[[:space:]]*\"[^\"]*\"")) {
+        s = substr(line, RSTART, RLENGTH)
+        sub(/^"[^"]*"[[:space:]]*:[[:space:]]*"/, "", s)
+        sub(/"$/, "", s)
+        return s
+      }
+      return ""
+    }
+    function number(line, key,   s) {
+      if (match(line, "\"" key "\"[[:space:]]*:[[:space:]]*[0-9]+")) {
+        s = substr(line, RSTART, RLENGTH)
+        sub(/^"[^"]*"[[:space:]]*:[[:space:]]*/, "", s)
+        return s
+      }
+      return ""
+    }
+    function emit(   ord) {
+      if (name == "") return
+      ord = 99
+      if (vid == "core") ord = 1
+      else if (vid == "corego") ord = 2
+      else if (vid == "basic") ord = 3
+      else if (vid == "omni") ord = 4
+      else if (vid == "stock") ord = 5
+      else if (vid == "full") ord = 6
+      else if (vid == "go") ord = 7
+      if (ord == 99) { name = ""; return }
+      printf "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", ord, vid, label, name, (sha == "" ? "-" : sha), (size == "" ? 0 : size), url, (cnt == "" ? 0 : cnt), (pkgs == "" ? "-" : pkgs)
+      name = ""
+    }
+    BEGIN { name = ""; inp = 0 }
+    /"path"[[:space:]]*:[[:space:]]*"[^"]*-signed\.zip"/ {
+      emit()
+      p = quoted($0, "path")
+      name = ""; vid = ""; label = ""; sha = ""; size = ""; cnt = ""; url = ""; pkgs = ""
+      if (p !~ /^NikGapps-(core|corego|basic|omni|stock|full|go)-/) next
+      if (want_arch == "arm64" && p !~ /-arm64-/) next
+      if (want_arch == "arm" && p !~ /-arm-/) next
+      rest = p
+      sub(/^NikGapps-/, "", rest)
+      split(rest, parts, "-")
+      vid = parts[1]
+      label = vid
+      if (vid == "corego") label = "Core Go"
+      else if (vid == "go") label = "Go"
+      else label = toupper(substr(label, 1, 1)) substr(label, 2)
+      name = p
+      next
+    }
+    name != "" && /"sha256"[[:space:]]*:/ { sha = quoted($0, "sha256") }
+    name != "" && /"size"[[:space:]]*:/ { size = number($0, "size") }
+    name != "" && /"packageCount"[[:space:]]*:/ { cnt = number($0, "packageCount") }
+    name != "" && /"downloadUrl"[[:space:]]*:/ { url = quoted($0, "downloadUrl") }
+    name != "" && /"packages"[[:space:]]*:/ { inp = 1; next }
+    name != "" && inp {
+      if ($0 ~ /\]/) { inp = 0; next }
+      p = quoted($0, "")
+      if (p != "") { if (pkgs == "") pkgs = p; else pkgs = pkgs "|" p }
+    }
+    END { emit() }
+  ' "$_M" | sort -n
+}
+
+gapps_nik_fallback() {
+  _V="$1"
+  _A="$2"
+  _FOLDER="$3"
+  _HTML="$4"
+  _BASE="https://sourceforge.net/projects/nikgapps/files/Releases/Android-$_V/$_FOLDER"
+  _DATE=$(printf '%s' "$_FOLDER" | awk -F- '{
+    m = "01"
+    if ($2 == "Jan") m = "01"; else if ($2 == "Feb") m = "02";
+    else if ($2 == "Mar") m = "03"; else if ($2 == "Apr") m = "04";
+    else if ($2 == "May") m = "05"; else if ($2 == "Jun") m = "06";
+    else if ($2 == "Jul") m = "07"; else if ($2 == "Aug") m = "08";
+    else if ($2 == "Sep") m = "09"; else if ($2 == "Oct") m = "10";
+    else if ($2 == "Nov") m = "11"; else if ($2 == "Dec") m = "12";
+    printf "%s-%s-%s", $3, m, $1
+  }')
+  GAPPS_REL_DATE=$_DATE
+  GAPPS_REL_VERSION=-
+  GAPPS_REL_TAG=$_FOLDER
+  grep -oE "NikGapps-(corego|core|basic|omni|stock|full|go)-${_A}-${_V}-[0-9]{8}-signed\.zip" "$_HTML" |
+    sort -u | awk '!seen[$0]++' | while IFS= read -r _NAME; do
+      _VID=$(printf '%s' "$_NAME" | sed 's/^NikGapps-//; s/-.*//')
+      case "$_VID" in
+        core) _ORD=1; _LABEL=Core ;;
+        corego) _ORD=2; _LABEL='Core Go' ;;
+        basic) _ORD=3; _LABEL=Basic ;;
+        omni) _ORD=4; _LABEL=Omni ;;
+        stock) _ORD=5; _LABEL=Stock ;;
+        full) _ORD=6; _LABEL=Full ;;
+        go) _ORD=7; _LABEL=Go ;;
+        *) continue ;;
+      esac
+      _URL="$_BASE/$_NAME/download"
+      _SIZE=$(ota_sf_size "$_URL")
+      case "$_SIZE" in ''|*[!0-9]*) continue ;; esac
+      printf '%s\t%s\t%s\t%s\t-\t%s\t%s\t-1\t-\n' \
+        "$_ORD" "$_VID" "$_LABEL" "$_NAME" "$_SIZE" "$_URL"
+    done | sort -n
+}
+
+gapps_nik_fetch() {
+  _V="$1"
+  _A="$2"
+  _SEL="$3"
+  _DIRHTML=$(gapps_nik_dir_html "$_V") || return 1
+  _HTML="$ROOT/.gapps-nik-$_V-$_A.html"
+  _MAN="$ROOT/.gapps-nik-$_V-manifest.json"
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  if [ -n "$_SEL" ]; then
+    _FOLDER=$(gapps_nik_releases "$_V" | grep -Fx "$_SEL" | head -1)
+    if [ -z "$_FOLDER" ]; then
+      _DIRHTML=$(gapps_nik_dir_html "$_V" force) || return 1
+      _FOLDER=$(gapps_nik_releases "$_V" | grep -Fx "$_SEL" | head -1)
+    fi
+    [ -n "$_FOLDER" ] || return 1
+  else
+    _FOLDER=$(gapps_nik_pick_folder "$_V" "$_DIRHTML") || return 1
+  fi
+  GAPPS_REL_FOLDER=$_FOLDER
+  _BASE="https://sourceforge.net/projects/nikgapps/files/Releases/Android-$_V/$_FOLDER"
+  if curl -fLsS --connect-timeout 15 --max-time 60 -o "$_MAN" \
+       "$_BASE/release-manifest.json/download" 2>/dev/null &&
+     [ -s "$_MAN" ] && grep -q '"files"' "$_MAN"; then
+    _RID=$(sed -n 's/.*"registryReleaseId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_MAN" | head -1)
+    _RDATE=$(sed -n 's/.*"releaseDate"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_MAN" | head -1)
+    _RCONF=$(sed -n 's/.*"configVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_MAN" | head -1)
+    GAPPS_REL_DATE=${_RDATE:-unknown}
+    GAPPS_REL_VERSION=${_RCONF:--}
+    GAPPS_REL_TAG=${_RID:-$_FOLDER}
+    gapps_nik_parse "$_MAN" "$_A"
+    return $?
+  fi
+  curl -fLsS --connect-timeout 15 --max-time 60 -o "$_HTML" "$_BASE/" || return 1
+  gapps_nik_fallback "$_V" "$_A" "$_FOLDER" "$_HTML"
+}
+
+gapps_fetch() {
+  _VENDOR="$1"
+  _V="$2"
+  _A="$3"
+  _SEL="$4"
+  [ -n "$_VENDOR" ] || _VENDOR=mindthegapps
+  [ -n "$_V" ] || _V=$(gapps_android) || return 1
+  [ -n "$_A" ] || _A=$(gapps_arch)
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  GAPPS_REL_DATE=unknown
+  GAPPS_REL_VERSION=-
+  GAPPS_REL_TAG=-
+  GAPPS_REL_FOLDER=
+  rm -f "$GAPPS_VARIANTS.tmp" 2>/dev/null
+  case "$_VENDOR" in
+    mindthegapps) gapps_mind_fetch "$_V" "$_A" > "$GAPPS_VARIANTS.tmp" || return 1 ;;
+    nikgapps) gapps_nik_fetch "$_V" "$_A" "$_SEL" > "$GAPPS_VARIANTS.tmp" || return 1 ;;
+    *) return 1 ;;
+  esac
+  [ -s "$GAPPS_VARIANTS.tmp" ] || { rm -f "$GAPPS_VARIANTS.tmp"; return 1; }
+  mv -f "$GAPPS_VARIANTS.tmp" "$GAPPS_VARIANTS" || return 1
+  printf '%s|%s|%s|%s\n' "$_VENDOR" "$_V" "$_A" "${_SEL:-}" > "$GAPPS_KEY.tmp" &&
+    mv -f "$GAPPS_KEY.tmp" "$GAPPS_KEY" || return 1
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$_VENDOR" "$_V" "$_A" "$(gapps_device 2>/dev/null || printf unknown)" \
+    "$GAPPS_REL_DATE" "$GAPPS_REL_VERSION" "$GAPPS_REL_TAG" \
+    "${GAPPS_REL_FOLDER:--}" > "$GAPPS_META.tmp" &&
+    mv -f "$GAPPS_META.tmp" "$GAPPS_META"
+}
+
+gapps_cache_ok() {
+  [ -s "$GAPPS_VARIANTS" ] || return 1
+  awk -F'\t' '
+    NF != 9 { bad = 1 }
+    { for (i = 1; i <= NF; i++) if ($i == "") bad = 1 }
+    END { exit bad ? 1 : 0 }
+  ' "$GAPPS_VARIANTS"
+}
+
+gapps_ensure() {
+  _VENDOR="$1"
+  _V="$2"
+  _A="$3"
+  _SEL="$4"
+  [ -n "$_VENDOR" ] || _VENDOR=mindthegapps
+  [ -n "$_V" ] || _V=$(gapps_android) || return 1
+  [ -n "$_A" ] || _A=$(gapps_arch)
+  if [ "$(cat "$GAPPS_KEY" 2>/dev/null)" != "$_VENDOR|$_V|$_A|${_SEL:-}" ] ||
+     ! gapps_cache_ok || [ ! -s "$GAPPS_META" ]; then
+    gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL" || return 1
+  fi
+}
+
+gapps_json() {
+  _OLDIFS=$IFS
+  IFS="$(printf '\t')" read -r _MV _MVER _MARCH _MDEV _MDATE _MREL _MTAG _MFOLDER < "$GAPPS_META"
+  IFS=$_OLDIFS
+  case "$_MV" in
+    nikgapps) _MVNAME=NikGapps ;;
+    *) _MVNAME=MindTheGapps ;;
+  esac
+  printf '{\n'
+  printf '  "vendor": "%s",\n' "$_MVNAME"
+  printf '  "version": "%s",\n' "$_MVER"
+  printf '  "arch": "%s",\n' "$_MARCH"
+  printf '  "device": "%s",\n' "$_MDEV"
+  printf '  "releaseDate": "%s",\n' "$_MDATE"
+  printf '  "releaseVersion": "%s",\n' "$_MREL"
+  printf '  "releaseTag": "%s",\n' "$_MTAG"
+  printf '  "releaseFolder": "%s",\n' "${_MFOLDER:--}"
+  printf '  "variants": [\n'
+  _FIRST=1
+  while IFS="$(printf '\t')" read -r _ORD _ID _LABEL _NAME _SHA _SIZE _URL _COUNT _PKGS; do
+    [ -n "$_NAME" ] || continue
+    [ "$_SHA" = "-" ] && _SHA=
+    [ "$_PKGS" = "-" ] && _PKGS=
+    _PJ=
+    _OLDIFS=$IFS
+    IFS='|'
+    for _P in $_PKGS; do
+      [ -n "$_P" ] || continue
+      if [ -n "$_PJ" ]; then _PJ="$_PJ,"; fi
+      _PJ="$_PJ\"$_P\""
+    done
+    IFS=$_OLDIFS
+    [ "$_FIRST" -eq 1 ] || printf ',\n'
+    printf '    {"id": "%s", "label": "%s", "filename": "%s", "sha256": "%s", "size": %s, "url": "%s", "count": %s, "packages": [%s]}' \
+      "$_ID" "$_LABEL" "$_NAME" "$_SHA" "${_SIZE:-0}" "$_URL" "${_COUNT:-0}" "$_PJ"
+    _FIRST=0
+  done < "$GAPPS_VARIANTS"
+  printf '\n  ]\n}\n'
+}
+
+gapps_count() {
+  [ -f "$GAPPS_VARIANTS" ] || return 1
+  wc -l < "$GAPPS_VARIANTS" | tr -d ' '
+}
+
+gapps_variant() {
+  _N="$1"
+  _F="$2"
+  case "$_N" in ''|*[!0-9]*) return 1 ;; esac
+  awk -F"$(printf '\t')" -v n="$_N" -v f="$_F" 'NR == n { print $f }' "$GAPPS_VARIANTS"
+}
+
+gapps_busy() {
+  [ -f "$GAPPS_STATE" ] || return 1
+  grep -q '^STATE=running' "$GAPPS_STATE" || return 1
+  [ -f "$GAPPS_PARTS/worker.pid" ] || return 1
+  kill -0 "$(cat "$GAPPS_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+}
+
+gapps_status_out() {
+  [ -f "$GAPPS_STATE" ] || { printf 'STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle\n'; return 0; }
+  if gapps_busy; then
+    cat "$GAPPS_STATE"
+  elif grep -q '^STATE=running' "$GAPPS_STATE" 2>/dev/null; then
+    printf 'STATE=failed PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=INTERRUPTED\n'
+  else
+    cat "$GAPPS_STATE"
+  fi
+}
+
+gapps_worker() {
+  OTA_STATE="$GAPPS_STATE" OTA_PARTS="$GAPPS_PARTS" ota_worker "$@"
+}
+
+gapps_fetch_worker() {
+  _VENDOR="$1"
+  _V="$2"
+  _A="$3"
+  _SEL="$4"
+  mkdir -p "$DIR" 2>/dev/null || return 1
+  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+  if gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL"; then
+    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+  else
+    printf 'STATE=failed DETAIL=GAPPS_FETCH_FAILED PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+  fi
+}
+
+gapps_verify() {
+  _E="$1"
+  _DEST="$2"
+  _F=$(gapps_variant "$_E" 4)
+  _H=$(gapps_variant "$_E" 5)
+  [ "$_H" = "-" ] && _H=
+  _Z=$(gapps_variant "$_E" 6)
+  [ -n "$_F" ] && [ -n "$_Z" ] || ota_fail "GAPPS_BAD_ENTRY"
+  _F=$(ota_safe "${_F##*/}")
+  _P="$_DEST/$_F"
+  [ -f "$_P" ] || ota_fail "VERIFY_MISSING"
+  _S=$(stat -c %s "$_P" 2>/dev/null)
+  [ "$_S" = "$_Z" ] || ota_fail "SIZE_MISMATCH"
+  _G=$(sha256sum "$_P" 2>/dev/null | cut -d' ' -f1)
+  if [ -n "$_H" ]; then
+    [ "$_G" = "$_H" ] || ota_fail "HASH_MISMATCH"
+    say "OK_VERIFY NAME=$_F SIZE=$_S SHA256=$_G FILE=$_P"
+    return 0
+  fi
+  if [ -f "$_P.sha256" ]; then
+    _KNOWN=$(awk 'NR == 1 { print $1 }' "$_P.sha256" 2>/dev/null)
+    [ -n "$_KNOWN" ] && [ "$_KNOWN" != "$_G" ] && ota_fail "HASH_MISMATCH"
+  fi
+  printf '%s  %s\n' "$_G" "$_F" > "$_P.sha256" 2>/dev/null
+  say "OK_VERIFY_SIZE NAME=$_F SIZE=$_S SHA256=$_G FILE=$_P"
+}
+
+recovery_identify() {
+  _F=$1
+  _K=Unknown
+  magic_ok "$_F" || { printf '%s' "$_K"; return 1; }
+
+  if strings "$_F" 2>/dev/null | grep -qi 'orangefox'; then
+    _K=OrangeFox
+  elif strings "$_F" 2>/dev/null | grep -qi 'twrp'; then
+    _K=TWRP
+  elif grep -aqi 'OrangeFox\|FOX_' "$_F" 2>/dev/null; then
+    _K=OrangeFox
+  elif grep -aqi 'TWRP\|twrp' "$_F" 2>/dev/null; then
+    _K=TWRP
+  fi
+
+  _MB=
+  if command -v magiskboot >/dev/null 2>&1; then _MB=$(command -v magiskboot); else
+    for _C in /data/adb/magisk/magiskboot /data/adb/ap/bin/magiskboot /data/adb/ksu/bin/magiskboot /data/adb/ksud/magiskboot; do
+      [ -x "$_C" ] && { _MB=$_C; break; }
+    done
+  fi
+
+  if [ -n "$_MB" ]; then
+    _TMP=/data/adb/rdes/.recovery-inspect.$$
+    mkdir -p "$_TMP/root" 2>/dev/null || _TMP=
+    if [ -n "$_TMP" ]; then
+      (cd "$_TMP" && "$_MB" unpack "$_F" >/dev/null 2>&1) || :
+      for _R in "$_TMP"/ramdisk.cpio "$_TMP"/ramdisk.cpio.*; do
+        [ -f "$_R" ] || continue
+        grep -aqi 'orangefox\|fox_' "$_R" 2>/dev/null && _K=OrangeFox
+        grep -aqi 'twrp' "$_R" 2>/dev/null && _K=TWRP
+        if command -v cpio >/dev/null 2>&1; then
+          (cd "$_TMP/root" && cpio -idu < "$_R" >/dev/null 2>&1) || :
+        fi
+      done
+      if [ -d "$_TMP/root" ]; then
+        grep -rIqi 'orangefox\|fox_' "$_TMP/root" 2>/dev/null && _K=OrangeFox
+        grep -rIqi 'twrp' "$_TMP/root" 2>/dev/null && _K=TWRP
+        if [ "$_K" = Unknown ]; then
+          grep -rIqi 'androidboot\.recovery\|/system/bin/recovery' "$_TMP/root" 2>/dev/null && _K=StockRecovery
+        fi
+      fi
+      rm -rf "$_TMP" 2>/dev/null
+    fi
+  fi
+
+  [ "$_K" = Unknown ] && grep -aq 'recovery' "$_F" 2>/dev/null && _K=StockRecovery
+  printf '%s' "$_K"
+}
+
+# Read-only check of the active recovery ramdisk. HOOK=yes in the general
+# status only says the generated restore script exists under /data; this check
+# confirms OrangeFox's active-slot runatboot/postrecovery hooks actually call it.
 recovery_hook_state() {
   # Check a pending restore script before inspecting the recovery image. If
   # its old slot is hard-coded, this alone is enough to offer the updater,
@@ -1607,8 +2265,16 @@ case "$ACT" in
     TOK=no
     target_valid && TOK=yes
     POK=no
-    PPATH=$(cat "$KBPIFPATH" 2>/dev/null)
-    [ -n "$PPATH" ] && pif_valid "$PPATH" && POK=yes
+    PVAL=$(settings get secure "$PIFKEY" 2>/dev/null)
+    pif_value_valid "$PVAL" && POK=yes
+    if [ "$POK" = no ]; then
+      PPATH=$(cat "$KBPIFPATH" 2>/dev/null)
+      [ -n "$PPATH" ] && pif_valid "$PPATH" && POK=yes
+    fi
+    if [ "$POK" = no ]; then
+      PSRC=$(kb_pif_source 2>/dev/null)
+      [ -n "$PSRC" ] && pif_valid "$PSRC" && POK=yes
+    fi
     CRD=no
     crdroid_detected && CRD=yes
     # One KEY=value line: WebUI bridges return only the last output line.
@@ -1970,8 +2636,170 @@ case "$ACT" in
     say "DUMPED=$NDUMP BAD=$BAD TARGET=$DEST FILES=$FILES"
     ;;
 
+  gapps-info)
+    say "DEVICE=$(gapps_device 2>/dev/null || printf unknown) VERSION=$(gapps_android 2>/dev/null || printf unknown) ARCH=$(gapps_arch) ABI=$(gapps_abi) ROM=$(gapps_rom 2>/dev/null | tr ' ' '_')"
+    ;;
+
+  gapps-versions)
+    gapps_versions "${2:-mindthegapps}" "${3:-$(gapps_arch)}" || ota_fail "GAPPS_VERSIONS_FAILED"
+    ;;
+
+  gapps-releases)
+    VENDOR="${2:-nikgapps}"
+    V="${3:-$(gapps_android)}"
+    case "$VENDOR" in
+      nikgapps) R=$(gapps_nik_releases "$V" 2>/dev/null) || R= ;;
+      *) R= ;;
+    esac
+    say "RELEASES=$(printf '%s' "$R" | tr '\n' ',' | sed 's/,$//')"
+    ;;
+
+  gapps-fetch-worker)
+    gapps_fetch_worker "${2:-mindthegapps}" "$3" "$4" "$5"
+    ;;
+
+  gapps-fetch-start)
+    VENDOR="${2:-mindthegapps}"
+    V="${3:-$(gapps_android)}"
+    A="${4:-$(gapps_arch)}"
+    REL="$5"
+    mkdir -p "$DIR" 2>/dev/null || ota_fail "DIR_FAILED"
+    ota_fetch_busy "$GAPPS_FETCH_STATE" && ota_fail "GAPPS_FETCH_BUSY"
+    rm -f "$GAPPS_FETCH_STATE" 2>/dev/null
+    setsid sh "$0" gapps-fetch-worker "$VENDOR" "$V" "$A" "$REL" \
+      </dev/null >/dev/null 2>&1 &
+    say "STARTED=1"
+    ;;
+
+  gapps-fetch-status)
+    say "$(ota_fetch_state "$GAPPS_FETCH_STATE")"
+    ;;
+
+  gapps-list)
+    VENDOR="${2:-mindthegapps}"
+    V="${3:-$(gapps_android)}"
+    A="${4:-$(gapps_arch)}"
+    REL="$5"
+    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
+    C=$(gapps_count) || ota_fail "GAPPS_EMPTY"
+    [ "${C:-0}" -gt 0 ] || ota_fail "GAPPS_EMPTY"
+    B=$(gapps_json | base64 -w0 2>/dev/null) || ota_fail "GAPPS_ENCODE_FAILED"
+    D=$(gapps_device 2>/dev/null || printf unknown)
+    say "COUNT=$C VENDOR=$VENDOR VERSION=$V ARCH=$A DEVICE=$D JSON=$B"
+    ;;
+
+  gapps-download)
+    E="${2:-1}"
+    T="${3:-4}"
+    DEST=$(ota_target "$4") || ota_fail "BAD_TARGET"
+    VENDOR="${5:-mindthegapps}"
+    V="${6:-$(gapps_android)}"
+    A="${7:-$(gapps_arch)}"
+    REL="$8"
+    case "$T" in ''|*[!0-9]*) ota_fail "BAD_THREADS" ;; esac
+    [ "$T" -ge 1 ] && [ "$T" -le 16 ] || ota_fail "BAD_THREADS"
+    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
+    C=$(gapps_count) || ota_fail "GAPPS_EMPTY"
+    case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+    [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
+    F=$(gapps_variant "$E" 4)
+    U=$(gapps_variant "$E" 7)
+    H=$(gapps_variant "$E" 5)
+    [ "$H" = "-" ] && H=
+    Z=$(gapps_variant "$E" 6)
+    [ -n "$F" ] && [ -n "$U" ] && [ -n "$Z" ] || ota_fail "GAPPS_BAD_ENTRY"
+    F=$(ota_safe "${F##*/}")
+    [ -n "$F" ] || ota_fail "GAPPS_BAD_ENTRY"
+    gapps_busy && ota_fail "OTA_BUSY"
+    mkdir -p "$DEST" "$DIR" "$GAPPS_PARTS" || ota_fail "DIR_FAILED"
+    rm -rf "$GAPPS_PARTS" 2>/dev/null
+    mkdir -p "$GAPPS_PARTS" || ota_fail "DIR_FAILED"
+    OTA_STATE="$GAPPS_STATE" OTA_PARTS="$GAPPS_PARTS" \
+      ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    setsid sh "$0" gapps-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
+      </dev/null >/dev/null 2>&1 &
+    say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
+    ;;
+
+  gapps-verify)
+    E="${2:-1}"
+    DEST=$(ota_target "$3") || ota_fail "BAD_TARGET"
+    VENDOR="${4:-mindthegapps}"
+    V="${5:-$(gapps_android)}"
+    A="${6:-$(gapps_arch)}"
+    REL="$7"
+    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
+    gapps_verify "$E" "$DEST"
+    ;;
+
+  gapps-status)
+    say "$(gapps_status_out)"
+    ;;
+
+  gapps-cancel)
+    gapps_busy || ota_fail "OTA_IDLE"
+    for P in "$GAPPS_PARTS"/pid.*; do
+      [ -f "$P" ] && kill -TERM "$(cat "$P" 2>/dev/null)" 2>/dev/null
+    done
+    kill -TERM "$(cat "$GAPPS_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+    OTA_STATE="$GAPPS_STATE" OTA_PARTS="$GAPPS_PARTS" \
+      ota_status cancelled 0 0 0 none cancelled
+    rm -rf "$GAPPS_PARTS" 2>/dev/null
+    say "CANCELLED=1"
+    ;;
+
+  gapps-worker)
+    gapps_worker "$2" "$3" "$4" "$5" "$6" "$7"
+    ;;
+
+  recovery-src)
+    S=$(slot)
+    [ -n "$S" ] || S=
+    SOURCES=
+    TYPES=
+    for _BASE in "$DIR" "$MDIR"; do
+      [ -d "$_BASE" ] || continue
+      for _NAME in recovery_a.img recovery_b.img; do
+        _F=$_BASE/$_NAME
+        [ -f "$_F" ] || continue
+        _K=$(recovery_identify "$_F")
+        if [ -n "$SOURCES" ]; then
+          SOURCES="$SOURCES|$_F"
+          TYPES="$TYPES|$_K"
+        else
+          SOURCES=$_F
+          TYPES=$_K
+        fi
+      done
+    done
+    say "SLOT=${S:-unknown} SOURCES=${SOURCES:-} TYPES=${TYPES:-}"
+    ;;
+
+  recovery-reflash)
+    S=$(slot)
+    [ -n "$S" ] || payload_fail "NO_SLOT"
+    S=${S#_}
+    B=/dev/block/by-name/recovery_$S
+    [ -e "$B" ] || payload_fail "RECOVERY_DEVICE_MISSING"
+    SRC=${2:-}
+    [ -n "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
+    case "$SRC" in
+      */recovery_a.img|*/recovery_b.img) ;;
+      *) payload_fail "RECOVERY_BAD_SOURCE";;
+    esac
+    [ -f "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
+    magic_ok "$SRC" || payload_fail "RECOVERY_INVALID"
+    # Preserve an existing first-copy backup before replacing the active recovery slot.
+    backup_recoveries
+    if ! dd if="$SRC" of="$B" bs=4M 2>/dev/null; then
+      payload_fail "RECOVERY_DD_FAILED"
+    fi
+    sync
+    say "OK_RECOVERY:$S:$SRC"
+    ;;
+
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker"
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker"
     exit 1
     ;;
 esac

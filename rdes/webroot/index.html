@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Root Enable Disable Switch</title>
+<title>Root Disable Enable Switch</title>
 <style>
   *{box-sizing:border-box}
   body[data-accent="blue"]{--seed:#7894b8;--accent:#7894b8;--accent-soft:rgba(120,148,184,.12);--accent-border:rgba(120,148,184,.28);--accent-ink:#3d5f85}
@@ -162,10 +162,10 @@
   #btnReboot:hover:not([disabled]),#btnPayloadAll:hover:not([disabled]){
     background:var(--md-warn-bg);
     background:color-mix(in srgb,var(--md-warn) 12%,var(--md-warn-bg))}
-  #btnPlayReset,#btnOtaCancel,#btnLosCancel,#btnClearStaged,#confirmCancel{
+  #btnPlayReset,#btnOtaCancel,#btnLosCancel,#btnGappsCancel,#btnClearStaged,#confirmCancel{
     background:var(--md-error-container);color:var(--md-on-error-container)}
   #btnPlayReset:hover:not([disabled]),#btnOtaCancel:hover:not([disabled]),
-  #btnLosCancel:hover:not([disabled]),#btnClearStaged:hover:not([disabled]),
+  #btnLosCancel:hover:not([disabled]),#btnGappsCancel:hover:not([disabled]),#btnClearStaged:hover:not([disabled]),
   #confirmCancel:hover:not([disabled]){
     background:var(--md-error-container);
     background:color-mix(in srgb,var(--md-on-error-container) 10%,var(--md-error-container))}
@@ -177,6 +177,10 @@
   .payload-tools select{flex:1 1 260px}
   .payload-tools input{flex:1 1 180px}
   .payload-checks{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
+  .gpkg{display:inline-block;background:var(--md-surface-container-high);
+        border:1px solid var(--md-outline-variant);border-radius:999px;
+        padding:3px 10px;font-size:12px;font-family:monospace;
+        overflow-wrap:anywhere;max-width:100%}
   .payload-checks label{display:inline-flex;align-items:center;gap:6px;
            font-size:14px;white-space:nowrap;color:var(--md-on-surface)}
   .payload-checks input{flex:0 0 auto;min-width:0;min-height:0;accent-color:var(--md-primary)}
@@ -289,7 +293,7 @@
 <body>
 <div class="top">
   <div class="brand">
-    <h1>Root Enable Disable Switch <span id="statePill" class="pill">?</span></h1>
+    <h1>Root Disable Enable Switch <span id="statePill" class="pill">?</span></h1>
     <div class="sub" data-i18n="sub">Root off for daily use - OrangeFox restores it automatically.</div>
   </div>
   <div class="langbar">
@@ -412,6 +416,60 @@
   </div>
   <div id="losProgress" data-i18n="otaIdle">No OTA list loaded.</div>
   <div data-i18n="losHint"></div>
+</details>
+
+<details class="payload-tools">
+  <summary class="secbtn sec-gapps" data-icon="▣︎" data-i18n="gappsTitle">Download GApps</summary>
+  <div class="row-label" data-i18n="gappsVendorLabel">GApps provider</div>
+  <div class="row">
+    <select id="gappsVendor" aria-label="GApps provider">
+      <option value="mindthegapps">MindTheGapps</option>
+      <option value="nikgapps">NikGapps</option>
+    </select>
+    <select id="gappsAndroid" aria-label="Android version"></select>
+    <button data-icon="⌕︎" class="sec" id="btnGappsFetch" type="button" data-i18n="gappsFetch">Load GApps</button>
+  </div>
+  <div id="gappsReleaseWrap" hidden>
+    <div class="row-label" data-i18n="gappsReleaseLabel">Release</div>
+    <div class="row">
+      <select id="gappsRelease" aria-label="GApps release"></select>
+    </div>
+  </div>
+  <div class="row-label" data-i18n="gappsVariantLabel">Variant</div>
+  <div class="row">
+    <select id="gappsVariant" aria-label="GApps variant"></select>
+  </div>
+  <div class="row-label" data-i18n="otaThreads">Threads (1-16)</div>
+  <div class="row">
+    <input id="gappsThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
+    <button data-icon="⇩︎" class="sec" id="btnGappsDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
+    <button data-icon="✓︎" class="sec" id="btnGappsVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
+    <button data-icon="✕︎" class="sec" id="btnGappsCancel" type="button" data-i18n="otaCancel">Cancel</button>
+  </div>
+  <div class="row-label" data-i18n="otaTarget">Target folder</div>
+  <div class="row">
+    <input id="gappsTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
+  </div>
+  <div id="gappsProgress" data-i18n="gappsIdle">No GApps list loaded.</div>
+  <div id="gappsInfo"></div>
+  <details id="gappsPackagesWrap" class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="▦︎" data-i18n="gappsPackages">Included packages</summary>
+    <div id="gappsPackages" class="payload-checks"></div>
+  </details>
+  <div data-i18n="gappsHint"></div>
+</details>
+
+<details class="payload-tools">
+  <summary class="secbtn sec-recovery" data-icon="⟳︎" data-i18n="recoveryTitle">Reflash Recovery On Active Slot</summary>
+  <div class="row">
+    <select id="recoverySource" aria-label="Recovery image"></select>
+    <button data-icon="⌕︎" class="sec" id="btnRecoveryScan" type="button" data-i18n="recoveryScan">Scan Recovery Images</button>
+  </div>
+  <div class="row">
+    <button data-icon="⟳︎" class="sec" id="btnRecoveryReflash" type="button" data-i18n="recoveryReflash">Reflash Active Recovery</button>
+  </div>
+  <div id="recoveryProgress" data-i18n="recoveryIdle">No recovery image loaded.</div>
+  <div data-i18n="recoveryHint"></div>
 </details>
 
 <details class="payload-tools">
@@ -635,6 +693,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Official LineageOS builds. Download only, no flash and no reboot.`,
 integrityTitle:`Integrity - Keybox And Play Store`,
 rootActionsTitle:`Disable/Enable Root`,
+recoveryTitle:`Reflash Recovery On Active Slot`, recoveryScan:`Scan Recovery Images`, recoveryReflash:`Reflash Active Recovery`, recoveryIdle:`No recovery image loaded.`, recoveryHint:`<p>Select <code>recovery_a.img</code> or <code>recovery_b.img</code>. The active slot must match the filename suffix (<code>_a</code> or <code>_b</code>). rdes validates the image and keeps the first-copy backup before replacing the active recovery slot. No reboot is performed.</p>`, recoveryFound:`%s recovery image(s) found.`, recoveryNoSrc:`No recovery_a.img or recovery_b.img backup found in /sdcard/Download/rdes/.`, recoveryConfirm:`Reflash the matching slot backup? The selected <code>recovery_a.img</code> or <code>recovery_b.img</code> must match the active slot. The partition will be overwritten after validation. The device will not be rebooted.`, recoveryDone:`Recovery image flashed to active slot %s.`, recoveryInvalid:`The selected file is not a valid recovery_a.img or recovery_b.img backup.`, recoveryWrongSlot:`The selected backup does not match the active recovery slot. Use recovery_a.img for slot A and recovery_b.img for slot B.`, recoverySlotHint:`Active recovery slot: %s`, recoveryBadTarget:`Only recovery images under /sdcard/Download/rdes/ or /data/media/0/Download/rdes/ are allowed.`, gappsTitle:`Download GApps`, gappsVendorLabel:`GApps provider`, gappsFetch:`Load GApps`, gappsVariantLabel:`Variant`, gappsReleaseLabel:`Release`, gappsIdle:`No GApps list loaded.`, gappsHint:`Downloads are only saved, never flashed or rebooted. SHA-256 is checked when the provider publishes it; otherwise the size is verified and the hash is stored.`, gappsPackages:`Included packages`, gappsFetching:`Fetching GApps list…`, gappsFetchFail:`Could not load the GApps list.`, gappsFound:`%s GApps variants found.`, gappsProvider:`Provider`, gappsVersion:`Android version`, gappsArch:`Architecture`, gappsDevice:`Device`, gappsReleaseDate:`Release date`, gappsReleaseVersion:`Release version`, gappsReleaseTag:`Release tag`, gappsPkgs:`packages`, gappsPkgsUnknown:`Package list not available for this release.`,
 },
 de:{
  sub:`Root aus für den Alltag - OrangeFox stellt es automatisch wieder her.`,
@@ -767,6 +826,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Offizielle LineageOS-Builds. Nur Download, kein Flash und kein Reboot.`,
 integrityTitle:`Integrität - Keybox Und Play Store`,
 rootActionsTitle:`Root Deaktivieren/Aktivieren`,
+recoveryTitle:`Recovery Im Aktiven Slot Flashen`, recoveryScan:`Recovery-Images Scannen`, recoveryReflash:`Aktive Recovery Flashen`, recoveryIdle:`Noch kein Recovery-Image geladen.`, recoveryHint:`<p>Wähle <code>recovery_a.img</code> oder <code>recovery_b.img</code>. Der aktive Slot muss zum Dateisuffix passen (<code>_a</code> oder <code>_b</code>). rdes prüft das Image und behält das erste Backup vor dem Überschreiben. Es wird kein Neustart durchgeführt.</p>`, recoveryFound:`%s Recovery-Image(s) gefunden.`, recoveryNoSrc:`Kein recovery*.img im rdes-Ordner gefunden.`, recoveryConfirm:`Das gewählte Recovery-Image in den aktiven Recovery-Slot flashen? Der aktive Slot wird nach Prüfung überschrieben. Das Gerät wird nicht neu gestartet.`, recoveryDone:`Recovery-Image in aktiven Slot %s geflasht.`, recoveryInvalid:`Die gewählte Datei ist kein gültiges Recovery-Image.`, recoveryWrongSlot:`Die gewählte Sicherung passt nicht zum aktiven Recovery-Slot. Nutze recovery_a.img für Slot A und recovery_b.img für Slot B.`, recoverySlotHint:`Aktiver Recovery-Slot: %s`, recoveryBadTarget:`Nur Recovery-Images unter /sdcard/Download/rdes/ oder /data/media/0/Download/rdes/ sind erlaubt.`, gappsTitle:`GApps herunterladen`, gappsVendorLabel:`GApps-Anbieter`, gappsFetch:`GApps laden`, gappsVariantLabel:`Variante`, gappsReleaseLabel:`Release`, gappsIdle:`Keine GApps-Liste geladen.`, gappsHint:`Downloads werden nur gespeichert, nie geflasht oder neu gestartet. SHA-256 wird geprüft, wenn der Anbieter ihn veröffentlicht; sonst wird die Größe geprüft und der Hash gespeichert.`, gappsPackages:`Enthaltene Pakete`, gappsFetching:`GApps-Liste wird geladen…`, gappsFetchFail:`GApps-Liste konnte nicht geladen werden.`, gappsFound:`%s GApps-Varianten gefunden.`, gappsProvider:`Anbieter`, gappsVersion:`Android-Version`, gappsArch:`Architektur`, gappsDevice:`Gerät`, gappsReleaseDate:`Veröffentlichungsdatum`, gappsReleaseVersion:`Release-Version`, gappsReleaseTag:`Release-Tag`, gappsPkgs:`Pakete`, gappsPkgsUnknown:`Paketliste für dieses Release nicht verfügbar.`,
 },
 fr:{
  sub:`Root désactivé au quotidien - OrangeFox le réactive automatiquement.`,
@@ -897,6 +957,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Builds LineageOS officiels. Téléchargement uniquement, pas de flash ni de reboot.`,
 integrityTitle:`Intégrité - Keybox Et Play Store`,
 rootActionsTitle:`Désactiver/Activer Le Root`,
+recoveryTitle:`Reflasher la récupération sur le slot actif`, recoveryScan:`Scanner les images de récupération`, recoveryReflash:`Reflasher la récupération active`, recoveryIdle:`Aucune image de récupération chargée.`, recoveryHint:`<p>Sélectionnez <code>recovery_a.img</code> ou <code>recovery_b.img</code>. Le slot actif doit correspondre au suffixe du fichier (<code>_a</code> ou <code>_b</code>). rdes valide l'image et conserve la sauvegarde de la première copie avant de remplacer le slot de récupération actif. Aucun redémarrage n'est effectué.</p>`, recoveryFound:`%s image(s) de récupération trouvée(s).`, recoveryNoSrc:`Aucune sauvegarde recovery_a.img ou recovery_b.img trouvée dans /sdcard/Download/rdes/.`, recoveryConfirm:`Reflasher la sauvegarde du slot correspondant ? Le fichier sélectionné <code>recovery_a.img</code> ou <code>recovery_b.img</code> doit correspondre au slot actif. La partition sera écrasée après validation. L'appareil ne sera pas redémarré.`, recoveryDone:`Image de récupération flashée sur le slot actif %s.`, recoveryInvalid:`Le fichier sélectionné n'est pas une sauvegarde recovery_a.img ou recovery_b.img valide.`, recoveryWrongSlot:`La sauvegarde sélectionnée ne correspond pas au slot de récupération actif. Utilisez recovery_a.img pour le slot A et recovery_b.img pour le slot B.`, recoverySlotHint:`Slot de récupération actif : %s`, recoveryBadTarget:`Seules les images de récupération sous /sdcard/Download/rdes/ ou /data/media/0/Download/rdes/ sont autorisées.`, gappsTitle:`Télécharger GApps`, gappsVendorLabel:`Fournisseur GApps`, gappsFetch:`Charger les GApps`, gappsVariantLabel:`Variante`, gappsReleaseLabel:`Version`, gappsIdle:`Aucune liste GApps chargée.`, gappsHint:`Les téléchargements sont seulement enregistrés, jamais flashés ni redémarrés. Le SHA-256 est vérifié lorsque le fournisseur le publie ; sinon la taille est vérifiée et le hash est enregistré.`, gappsPackages:`Paquets inclus`, gappsFetching:`Chargement de la liste GApps…`, gappsFetchFail:`Impossible de charger la liste GApps.`, gappsFound:`%s variantes GApps trouvées.`, gappsProvider:`Fournisseur`, gappsVersion:`Version Android`, gappsArch:`Architecture`, gappsDevice:`Appareil`, gappsReleaseDate:`Date de sortie`, gappsReleaseVersion:`Version de sortie`, gappsReleaseTag:`Tag de sortie`, gappsPkgs:`paquets`, gappsPkgsUnknown:`Liste des paquets indisponible pour cette version.`,
 },
 es:{
  sub:`Root desactivado para el día a día - OrangeFox lo restaura automáticamente.`,
@@ -1027,6 +1088,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Compilaciones oficiales de LineageOS. Solo descarga, sin flashear ni reiniciar.`,
 integrityTitle:`Integridad - Keybox Y Play Store`,
 rootActionsTitle:`Desactivar/Activar Root`,
+recoveryTitle:`Reflashear recuperación en el slot activo`, recoveryScan:`Escanear imágenes de recuperación`, recoveryReflash:`Reflashear recuperación activa`, recoveryIdle:`No se ha cargado ninguna imagen de recuperación.`, recoveryHint:`<p>Selecciona <code>recovery_a.img</code> o <code>recovery_b.img</code>. El slot activo debe coincidir con el sufijo del archivo (<code>_a</code> o <code>_b</code>). rdes valida la imagen y conserva la copia de seguridad original antes de reemplazar el slot de recuperación activo. No se realiza ningún reinicio.</p>`, recoveryFound:`%s imagen(es) de recuperación encontrada(s).`, recoveryNoSrc:`No se encontró ninguna copia de seguridad recovery_a.img o recovery_b.img en /sdcard/Download/rdes/.`, recoveryConfirm:`¿Reflashear la copia de seguridad del slot correspondiente? El archivo seleccionado <code>recovery_a.img</code> o <code>recovery_b.img</code> debe coincidir con el slot activo. La partición se sobrescribirá tras la validación. El dispositivo no se reiniciará.`, recoveryDone:`Imagen de recuperación flasheada en el slot activo %s.`, recoveryInvalid:`El archivo seleccionado no es una copia de seguridad recovery_a.img o recovery_b.img válida.`, recoveryWrongSlot:`La copia de seguridad seleccionada no coincide con el slot de recuperación activo. Usa recovery_a.img para el slot A y recovery_b.img para el slot B.`, recoverySlotHint:`Slot de recuperación activo: %s`, recoveryBadTarget:`Solo se permiten imágenes de recuperación en /sdcard/Download/rdes/ o /data/media/0/Download/rdes/.`, gappsTitle:`Descargar GApps`, gappsVendorLabel:`Proveedor de GApps`, gappsFetch:`Cargar GApps`, gappsVariantLabel:`Variante`, gappsReleaseLabel:`Versión`, gappsIdle:`No se ha cargado ninguna lista de GApps.`, gappsHint:`Las descargas solo se guardan, nunca se flashean ni se reinician. El SHA-256 se comprueba cuando el proveedor lo publica; de lo contrario se verifica el tamaño y se guarda el hash.`, gappsPackages:`Paquetes incluidos`, gappsFetching:`Cargando lista de GApps…`, gappsFetchFail:`No se pudo cargar la lista de GApps.`, gappsFound:`%s variantes de GApps encontradas.`, gappsProvider:`Proveedor`, gappsVersion:`Versión de Android`, gappsArch:`Arquitectura`, gappsDevice:`Dispositivo`, gappsReleaseDate:`Fecha de lanzamiento`, gappsReleaseVersion:`Versión de lanzamiento`, gappsReleaseTag:`Etiqueta de lanzamiento`, gappsPkgs:`paquetes`, gappsPkgsUnknown:`Lista de paquetes no disponible para este lanzamiento.`,
 },
 ru:{
  sub:`Root выключен в повседневном использовании - OrangeFox включает его автоматически.`,
@@ -1157,6 +1219,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Официальные сборки LineageOS. Только загрузка, без прошивки и перезагрузки.`,
 integrityTitle:`Целостность - Keybox И Play Store`,
 rootActionsTitle:`Отключить/Включить Root`,
+recoveryTitle:`Перепрошить восстановление в активный слот`, recoveryScan:`Сканировать образы восстановления`, recoveryReflash:`Перепрошить активное восстановление`, recoveryIdle:`Образ восстановления не загружен.`, recoveryHint:`<p>Выберите <code>recovery_a.img</code> или <code>recovery_b.img</code>. Активный слот должен соответствовать суффиксу файла (<code>_a</code> или <code>_b</code>). rdes проверяет образ и сохраняет первую резервную копию перед заменой активного слота восстановления. Перезагрузка не выполняется.</p>`, recoveryFound:`Найдено образов восстановления: %s.`, recoveryNoSrc:`В /sdcard/Download/rdes/ не найдено резервных копий recovery_a.img или recovery_b.img.`, recoveryConfirm:`Перепрошить резервную копию соответствующего слота? Выбранный <code>recovery_a.img</code> или <code>recovery_b.img</code> должен соответствовать активному слоту. Раздел будет перезаписан после проверки. Устройство не будет перезагружено.`, recoveryDone:`Образ восстановления прошит в активный слот %s.`, recoveryInvalid:`Выбранный файл не является допустимой резервной копией recovery_a.img или recovery_b.img.`, recoveryWrongSlot:`Выбранная копия не соответствует активному слоту восстановления. Используйте recovery_a.img для слота A и recovery_b.img для слота B.`, recoverySlotHint:`Активный слот восстановления: %s`, recoveryBadTarget:`Разрешены только образы восстановления в /sdcard/Download/rdes/ или /data/media/0/Download/rdes/.`, gappsTitle:`Скачать GApps`, gappsVendorLabel:`Поставщик GApps`, gappsFetch:`Загрузить GApps`, gappsVariantLabel:`Вариант`, gappsReleaseLabel:`Выпуск`, gappsIdle:`Список GApps не загружен.`, gappsHint:`Загрузки только сохраняются, никогда не прошиваются и не перезагружаются. SHA-256 проверяется, если поставщик его публикует; иначе проверяется размер и сохраняется хеш.`, gappsPackages:`Включённые пакеты`, gappsFetching:`Загрузка списка GApps…`, gappsFetchFail:`Не удалось загрузить список GApps.`, gappsFound:`Найдено вариантов GApps: %s.`, gappsProvider:`Поставщик`, gappsVersion:`Версия Android`, gappsArch:`Архитектура`, gappsDevice:`Устройство`, gappsReleaseDate:`Дата выпуска`, gappsReleaseVersion:`Версия выпуска`, gappsReleaseTag:`Тег выпуска`, gappsPkgs:`пакетов`, gappsPkgsUnknown:`Список пакетов для этого выпуска недоступен.`,
 },
 pl:{
  sub:`Root wyłączony na co dzień - OrangeFox przywraca go automatycznie.`,
@@ -1287,6 +1350,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Oficjalne buildy LineageOS. Tylko pobieranie, bez flashowania i restartu.`,
 integrityTitle:`Integralność - Keybox I Play Store`,
 rootActionsTitle:`Wyłącz/Włącz Root`,
+recoveryTitle:`Przywróć recovery w aktywnym slocie`, recoveryScan:`Skanuj obrazy recovery`, recoveryReflash:`Przywróć aktywne recovery`, recoveryIdle:`Nie wczytano obrazu recovery.`, recoveryHint:`<p>Wybierz <code>recovery_a.img</code> lub <code>recovery_b.img</code>. Aktywny slot musi odpowiadać sufiksowi pliku (<code>_a</code> lub <code>_b</code>). rdes weryfikuje obraz i zachowuje pierwszą kopię zapasową przed zastąpieniem aktywnego slotu recovery. Nie jest wykonywany restart.</p>`, recoveryFound:`Znaleziono obrazy recovery: %s.`, recoveryNoSrc:`Nie znaleziono kopii zapasowej recovery_a.img lub recovery_b.img w /sdcard/Download/rdes/.`, recoveryConfirm:`Przywrócić kopię zapasową odpowiedniego slotu? Wybrany plik <code>recovery_a.img</code> lub <code>recovery_b.img</code> musi odpowiadać aktywnemu slotowi. Partycja zostanie nadpisana po weryfikacji. Urządzenie nie zostanie zrestartowane.`, recoveryDone:`Obraz recovery został zapisany w aktywnym slocie %s.`, recoveryInvalid:`Wybrany plik nie jest prawidłową kopią zapasową recovery_a.img lub recovery_b.img.`, recoveryWrongSlot:`Wybrana kopia zapasowa nie odpowiada aktywnemu slotowi recovery. Użyj recovery_a.img dla slotu A i recovery_b.img dla slotu B.`, recoverySlotHint:`Aktywny slot recovery: %s`, recoveryBadTarget:`Dozwolone są tylko obrazy recovery w /sdcard/Download/rdes/ lub /data/media/0/Download/rdes/.`, gappsTitle:`Pobierz GApps`, gappsVendorLabel:`Dostawca GApps`, gappsFetch:`Wczytaj GApps`, gappsVariantLabel:`Wariant`, gappsReleaseLabel:`Wydanie`, gappsIdle:`Nie wczytano listy GApps.`, gappsHint:`Pobrania są tylko zapisywane, nigdy nie są flashowane ani nie powodują restartu. SHA-256 jest sprawdzany, gdy dostawca go publikuje; w przeciwnym razie sprawdzany jest rozmiar i zapisywany jest hash.`, gappsPackages:`Dołączone pakiety`, gappsFetching:`Wczytywanie listy GApps…`, gappsFetchFail:`Nie udało się wczytać listy GApps.`, gappsFound:`Znaleziono warianty GApps: %s.`, gappsProvider:`Dostawca`, gappsVersion:`Wersja Androida`, gappsArch:`Architektura`, gappsDevice:`Urządzenie`, gappsReleaseDate:`Data wydania`, gappsReleaseVersion:`Wersja wydania`, gappsReleaseTag:`Tag wydania`, gappsPkgs:`pakietów`, gappsPkgsUnknown:`Lista pakietów niedostępna dla tego wydania.`,
 },
 zh:{
  sub:`日常使用关闭 Root - OrangeFox 会自动恢复它。`,
@@ -1417,6 +1481,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`官方 LineageOS 构建。仅下载，不刷机也不重启。`,
 integrityTitle:`完整性 - Keybox 与 Play 商店`,
 rootActionsTitle:`关闭/开启 Root`,
+recoveryTitle:`重新刷写活动槽位恢复`, recoveryScan:`扫描恢复镜像`, recoveryReflash:`重新刷写活动恢复`, recoveryIdle:`未加载恢复镜像。`, recoveryHint:`<p>选择 <code>recovery_a.img</code> 或 <code>recovery_b.img</code>。活动槽位必须与文件名后缀匹配（<code>_a</code> 或 <code>_b</code>）。rdes 会验证镜像并在替换活动恢复槽位前保留首次备份。不会执行重启。</p>`, recoveryFound:`找到 %s 个恢复镜像。`, recoveryNoSrc:`在 /sdcard/Download/rdes/ 中未找到 recovery_a.img 或 recovery_b.img 备份。`, recoveryConfirm:`重新刷写对应槽位的备份？所选 <code>recovery_a.img</code> 或 <code>recovery_b.img</code> 必须与活动槽位匹配。验证后将覆盖分区。设备不会重启。`, recoveryDone:`恢复镜像已刷写到活动槽位 %s。`, recoveryInvalid:`所选文件不是有效的 recovery_a.img 或 recovery_b.img 备份。`, recoveryWrongSlot:`所选备份与活动恢复槽位不匹配。槽位 A 使用 recovery_a.img，槽位 B 使用 recovery_b.img。`, recoverySlotHint:`活动恢复槽位：%s`, recoveryBadTarget:`仅允许 /sdcard/Download/rdes/ 或 /data/media/0/Download/rdes/ 下的恢复镜像。`, gappsTitle:`下载 GApps`, gappsVendorLabel:`GApps 提供商`, gappsFetch:`加载 GApps`, gappsVariantLabel:`变体`, gappsReleaseLabel:`版本`, gappsIdle:`未加载 GApps 列表。`, gappsHint:`下载只会保存，绝不会刷写或重启。提供商会发布 SHA-256 时会进行校验；否则校验大小并保存哈希。`, gappsPackages:`包含的软件包`, gappsFetching:`正在加载 GApps 列表…`, gappsFetchFail:`无法加载 GApps 列表。`, gappsFound:`找到 %s 个 GApps 变体。`, gappsProvider:`提供商`, gappsVersion:`Android 版本`, gappsArch:`架构`, gappsDevice:`设备`, gappsReleaseDate:`发布日期`, gappsReleaseVersion:`发行版本`, gappsReleaseTag:`发行标签`, gappsPkgs:`软件包`, gappsPkgsUnknown:`此发行版没有可用的软件包列表。`,
 },
 da:{
  sub:`Root fra i daglig brug - OrangeFox gendanner det automatisk.`,
@@ -1547,6 +1612,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Officielle LineageOS-builds. Kun download, ingen flash og ingen genstart.`,
 integrityTitle:`Integritet - Keybox Og Play Store`,
 rootActionsTitle:`Deaktiver/Aktiver Root`,
+recoveryTitle:`Genflash gendannelse på aktiv slot`, recoveryScan:`Scan gendannelsesbilleder`, recoveryReflash:`Genflash aktiv gendannelse`, recoveryIdle:`Intet gendannelsesbillede indlæst.`, recoveryHint:`<p>Vælg <code>recovery_a.img</code> eller <code>recovery_b.img</code>. Den aktive slot skal matche filnavnets suffiks (<code>_a</code> eller <code>_b</code>). rdes validerer billedet og beholder den første backup, før den aktive gendannelsesslot erstattes. Der udføres ingen genstart.</p>`, recoveryFound:`%s gendannelsesbillede(r) fundet.`, recoveryNoSrc:`Ingen recovery_a.img- eller recovery_b.img-backup fundet i /sdcard/Download/rdes/.`, recoveryConfirm:`Genflash den matchende slot-backup? Den valgte <code>recovery_a.img</code> eller <code>recovery_b.img</code> skal matche den aktive slot. Partitionen overskrives efter validering. Enheden genstartes ikke.`, recoveryDone:`Gendannelsesbillede flash'et til aktiv slot %s.`, recoveryInvalid:`Den valgte fil er ikke en gyldig recovery_a.img- eller recovery_b.img-backup.`, recoveryWrongSlot:`Den valgte backup matcher ikke den aktive gendannelsesslot. Brug recovery_a.img til slot A og recovery_b.img til slot B.`, recoverySlotHint:`Aktiv gendannelsesslot: %s`, recoveryBadTarget:`Kun gendannelsesbilleder under /sdcard/Download/rdes/ eller /data/media/0/Download/rdes/ er tilladt.`, gappsTitle:`Download GApps`, gappsVendorLabel:`GApps-udbyder`, gappsFetch:`Indlæs GApps`, gappsVariantLabel:`Variant`, gappsReleaseLabel:`Udgivelse`, gappsIdle:`Ingen GApps-liste indlæst.`, gappsHint:`Downloads gemmes kun, flashes eller genstartes aldrig. SHA-256 kontrolleres, når udbyderen offentliggør den; ellers kontrolleres størrelsen, og hashen gemmes.`, gappsPackages:`Inkluderede pakker`, gappsFetching:`Indlæser GApps-liste…`, gappsFetchFail:`Kunne ikke indlæse GApps-listen.`, gappsFound:`%s GApps-varianter fundet.`, gappsProvider:`Udbyder`, gappsVersion:`Android-version`, gappsArch:`Arkitektur`, gappsDevice:`Enhed`, gappsReleaseDate:`Udgivelsesdato`, gappsReleaseVersion:`Udgivelsesversion`, gappsReleaseTag:`Udgivelsestag`, gappsPkgs:`pakker`, gappsPkgsUnknown:`Pakklisten er ikke tilgængelig for denne udgivelse.`,
 },
 fi:{
  sub:`Root pois päältä arjessa - OrangeFox palauttaa sen automaattisesti.`,
@@ -1677,6 +1743,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Viralliset LineageOS-versiot. Vain lataus, ei flashausta eikä uudelleenkäynnistystä.`,
 integrityTitle:`Eheys - Keybox Ja Play Store`,
 rootActionsTitle:`Poista/ota Root Käyttöön`,
+recoveryTitle:`Flashää palautus uudelleen aktiiviseen slottiin`, recoveryScan:`Skannaa palautuskuvat`, recoveryReflash:`Flashää aktiivinen palautus uudelleen`, recoveryIdle:`Palautuskuvaa ei ole ladattu.`, recoveryHint:`<p>Valitse <code>recovery_a.img</code> tai <code>recovery_b.img</code>. Aktiivisen slotin on vastattava tiedostonimen päätettä (<code>_a</code> tai <code>_b</code>). rdes validoi kuvan ja säilyttää ensimmäisen varmuuskopion ennen aktiivisen palautusslotin korvaamista. Uudelleenkäynnistystä ei tehdä.</p>`, recoveryFound:`Löytyi %s palautuskuvaa.`, recoveryNoSrc:`Hakemistosta /sdcard/Download/rdes/ ei löytynyt recovery_a.img- tai recovery_b.img-varmuuskopiota.`, recoveryConfirm:`Flashätäänkö vastaava slottivarmuuskopio uudelleen? Valitun <code>recovery_a.img</code>- tai <code>recovery_b.img</code>-tiedoston on vastattava aktiivista slottia. Osio ylikirjoitetaan validoinnin jälkeen. Laitetta ei käynnistetä uudelleen.`, recoveryDone:`Palautuskuva flashätty aktiiviseen slottiin %s.`, recoveryInvalid:`Valittu tiedosto ei ole kelvollinen recovery_a.img- tai recovery_b.img-varmuuskopio.`, recoveryWrongSlot:`Valittu varmuuskopio ei vastaa aktiivista palautusslottia. Käytä recovery_a.img slottiin A ja recovery_b.img slottiin B.`, recoverySlotHint:`Aktiivinen palautusslotti: %s`, recoveryBadTarget:`Vain palautuskuvat hakemistossa /sdcard/Download/rdes/ tai /data/media/0/Download/rdes/ ovat sallittuja.`, gappsTitle:`Lataa GApps`, gappsVendorLabel:`GApps-toimittaja`, gappsFetch:`Lataa GApps`, gappsVariantLabel:`Variantti`, gappsReleaseLabel:`Julkaisu`, gappsIdle:`GApps-luetteloa ei ole ladattu.`, gappsHint:`Lataukset vain tallennetaan, niitä ei koskaan flashata tai käynnistetä uudelleen. SHA-256 tarkistetaan, kun toimittaja julkaisee sen; muuten koko tarkistetaan ja hash tallennetaan.`, gappsPackages:`Sisältyvät paketit`, gappsFetching:`Ladataan GApps-luetteloa…`, gappsFetchFail:`GApps-luettelon lataus epäonnistui.`, gappsFound:`Löytyi %s GApps-varianttia.`, gappsProvider:`Toimittaja`, gappsVersion:`Android-versio`, gappsArch:`Arkkitehtuuri`, gappsDevice:`Laite`, gappsReleaseDate:`Julkaisupäivä`, gappsReleaseVersion:`Julkaisuversio`, gappsReleaseTag:`Julkaisutunniste`, gappsPkgs:`pakettia`, gappsPkgsUnknown:`Pakettiluettelo ei ole saatavilla tälle julkaisulle.`,
 },
 el:{
  sub:`Root ανενεργό στην καθημερινή χρήση - το OrangeFox το επαναφέρει αυτόματα.`,
@@ -1807,6 +1874,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Επίσημες εκδόσεις LineageOS. Μόνο λήψη, χωρίς εγκατάσταση ή επανεκκίνηση.`,
 integrityTitle:`Ακεραιότητα - Keybox Και Play Store`,
 rootActionsTitle:`Απενεργοποίηση/Ενεργοποίηση Root`,
+recoveryTitle:`Επαναφόρτωση ανάκτησης στο ενεργό slot`, recoveryScan:`Σάρωση εικόνων ανάκτησης`, recoveryReflash:`Επαναφόρτωση ενεργής ανάκτησης`, recoveryIdle:`Δεν φορτώθηκε εικόνα ανάκτησης.`, recoveryHint:`<p>Επιλέξτε <code>recovery_a.img</code> ή <code>recovery_b.img</code>. Το ενεργό slot πρέπει να ταιριάζει με το επίθημα του αρχείου (<code>_a</code> ή <code>_b</code>). Το rdes επικυρώνει την εικόνα και διατηρεί το πρώτο αντίγραφο ασφαλείας πριν αντικαταστήσει το ενεργό slot ανάκτησης. Δεν γίνεται επανεκκίνηση.</p>`, recoveryFound:`Βρέθηκαν %s εικόνες ανάκτησης.`, recoveryNoSrc:`Δεν βρέθηκε backup recovery_a.img ή recovery_b.img στον /sdcard/Download/rdes/.`, recoveryConfirm:`Επαναφόρτωση του αντίστοιχου backup slot; Το επιλεγμένο <code>recovery_a.img</code> ή <code>recovery_b.img</code> πρέπει να ταιριάζει με το ενεργό slot. Το partition θα αντικατασταθεί μετά την επικύρωση. Η συσκευή δεν θα επανεκκινήσει.`, recoveryDone:`Η εικόνα ανάκτησης φορτώθηκε στο ενεργό slot %s.`, recoveryInvalid:`Το επιλεγμένο αρχείο δεν είναι έγκυρο backup recovery_a.img ή recovery_b.img.`, recoveryWrongSlot:`Το επιλεγμένο backup δεν ταιριάζει με το ενεργό slot ανάκτησης. Χρησιμοποιήστε recovery_a.img για το slot A και recovery_b.img για το slot B.`, recoverySlotHint:`Ενεργό slot ανάκτησης: %s`, recoveryBadTarget:`Επιτρέπονται μόνο εικόνες ανάκτησης στους /sdcard/Download/rdes/ ή /data/media/0/Download/rdes/.`, gappsTitle:`Λήψη GApps`, gappsVendorLabel:`Πάροχος GApps`, gappsFetch:`Φόρτωση GApps`, gappsVariantLabel:`Παραλλαγή`, gappsReleaseLabel:`Έκδοση`, gappsIdle:`Δεν φορτώθηκε λίστα GApps.`, gappsHint:`Οι λήψεις αποθηκεύονται μόνο, δεν γίνονται flash ούτε επανεκκίνηση. Το SHA-256 ελέγχεται όταν το δημοσιεύει ο πάροχος· διαφορετικά ελέγχεται το μέγεθος και αποθηκεύεται το hash.`, gappsPackages:`Περιλαμβανόμενα πακέτα`, gappsFetching:`Φόρτωση λίστας GApps…`, gappsFetchFail:`Δεν ήταν δυνατή η φόρτωση της λίστας GApps.`, gappsFound:`Βρέθηκαν %s παραλλαγές GApps.`, gappsProvider:`Πάροχος`, gappsVersion:`Έκδοση Android`, gappsArch:`Αρχιτεκτονική`, gappsDevice:`Συσκευή`, gappsReleaseDate:`Ημερομηνία κυκλοφορίας`, gappsReleaseVersion:`Έκδοση κυκλοφορίας`, gappsReleaseTag:`Ετικέτα κυκλοφορίας`, gappsPkgs:`πακέτα`, gappsPkgsUnknown:`Η λίστα πακέτων δεν είναι διαθέσιμη για αυτή την κυκλοφορία.`,
 },
 it:{
  sub:`Root disattivato per l'uso quotidiano - OrangeFox lo ripristina automaticamente.`,
@@ -1937,6 +2005,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Build ufficiali LineageOS. Solo download, nessun flash e nessun reboot.`,
 integrityTitle:`Integrità - Keybox E Play Store`,
 rootActionsTitle:`Disattiva/Attiva Root`,
+recoveryTitle:`Riflashare il ripristino sullo slot attivo`, recoveryScan:`Scansiona immagini di ripristino`, recoveryReflash:`Riflashare il ripristino attivo`, recoveryIdle:`Nessuna immagine di ripristino caricata.`, recoveryHint:`<p>Seleziona <code>recovery_a.img</code> o <code>recovery_b.img</code>. Lo slot attivo deve corrispondere al suffisso del file (<code>_a</code> o <code>_b</code>). rdes convalida l'immagine e conserva il primo backup prima di sostituire lo slot di ripristino attivo. Non viene eseguito alcun riavvio.</p>`, recoveryFound:`Trovate %s immagini di ripristino.`, recoveryNoSrc:`Nessun backup recovery_a.img o recovery_b.img trovato in /sdcard/Download/rdes/.`, recoveryConfirm:`Riflashare il backup dello slot corrispondente? Il file <code>recovery_a.img</code> o <code>recovery_b.img</code> selezionato deve corrispondere allo slot attivo. La partizione verrà sovrascritta dopo la convalida. Il dispositivo non verrà riavviato.`, recoveryDone:`Immagine di ripristino flashata nello slot attivo %s.`, recoveryInvalid:`Il file selezionato non è un backup recovery_a.img o recovery_b.img valido.`, recoveryWrongSlot:`Il backup selezionato non corrisponde allo slot di ripristino attivo. Usa recovery_a.img per lo slot A e recovery_b.img per lo slot B.`, recoverySlotHint:`Slot di ripristino attivo: %s`, recoveryBadTarget:`Sono consentite solo immagini di ripristino in /sdcard/Download/rdes/ o /data/media/0/Download/rdes/.`, gappsTitle:`Scarica GApps`, gappsVendorLabel:`Provider GApps`, gappsFetch:`Carica GApps`, gappsVariantLabel:`Variante`, gappsReleaseLabel:`Versione`, gappsIdle:`Nessuna lista GApps caricata.`, gappsHint:`I download vengono solo salvati, mai flashati o riavviati. SHA-256 viene verificato quando il provider lo pubblica; altrimenti viene verificata la dimensione e salvato l'hash.`, gappsPackages:`Pacchetti inclusi`, gappsFetching:`Caricamento lista GApps…`, gappsFetchFail:`Impossibile caricare la lista GApps.`, gappsFound:`Trovate %s varianti GApps.`, gappsProvider:`Provider`, gappsVersion:`Versione Android`, gappsArch:`Architettura`, gappsDevice:`Dispositivo`, gappsReleaseDate:`Data di rilascio`, gappsReleaseVersion:`Versione di rilascio`, gappsReleaseTag:`Tag di rilascio`, gappsPkgs:`pacchetti`, gappsPkgsUnknown:`Lista pacchetti non disponibile per questa versione.`,
 },
 ja:{
  sub:`普段使いでは Root をオフ - OrangeFox が自動で戻します。`,
@@ -2067,6 +2136,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`公式 LineageOS ビルド。ダウンロードのみ、フラッシュや再起動は行いません。`,
 integrityTitle:`整合性 - Keybox と Play ストア`,
 rootActionsTitle:`Root を無効/有効にする`,
+recoveryTitle:`アクティブスロットのリカバリを再フラッシュ`, recoveryScan:`リカバリイメージをスキャン`, recoveryReflash:`アクティブリカバリを再フラッシュ`, recoveryIdle:`リカバリイメージが読み込まれていません。`, recoveryHint:`<p><code>recovery_a.img</code> または <code>recovery_b.img</code> を選択してください。アクティブスロットはファイル名の接尾辞（<code>_a</code> または <code>_b</code>）と一致する必要があります。rdes はイメージを検証し、アクティブなリカバリスロットを置き換える前に最初のバックアップを保持します。再起動は行われません。</p>`, recoveryFound:`%s 個のリカバリイメージが見つかりました。`, recoveryNoSrc:`/sdcard/Download/rdes/ に recovery_a.img または recovery_b.img バックアップが見つかりません。`, recoveryConfirm:`対応するスロットのバックアップを再フラッシュしますか？選択した <code>recovery_a.img</code> または <code>recovery_b.img</code> はアクティブスロットと一致する必要があります。検証後にパーティションが上書きされます。デバイスは再起動されません。`, recoveryDone:`リカバリイメージをアクティブスロット %s にフラッシュしました。`, recoveryInvalid:`選択したファイルは有効な recovery_a.img または recovery_b.img バックアップではありません。`, recoveryWrongSlot:`選択したバックアップはアクティブリカバリスロットと一致しません。スロット A には recovery_a.img、スロット B には recovery_b.img を使用してください。`, recoverySlotHint:`アクティブリカバリスロット: %s`, recoveryBadTarget:`/sdcard/Download/rdes/ または /data/media/0/Download/rdes/ 配下のリカバリイメージのみ許可されます。`, gappsTitle:`GApps をダウンロード`, gappsVendorLabel:`GApps プロバイダー`, gappsFetch:`GApps を読み込む`, gappsVariantLabel:`バリアント`, gappsReleaseLabel:`リリース`, gappsIdle:`GApps リストが読み込まれていません。`, gappsHint:`ダウンロードは保存のみで、フラッシュや再起動は行いません。プロバイダーが公開している場合は SHA-256 を検証し、それ以外はサイズを検証してハッシュを保存します。`, gappsPackages:`含まれるパッケージ`, gappsFetching:`GApps リストを読み込み中…`, gappsFetchFail:`GApps リストを読み込めませんでした。`, gappsFound:`%s 個の GApps バリアントが見つかりました。`, gappsProvider:`プロバイダー`, gappsVersion:`Android バージョン`, gappsArch:`アーキテクチャ`, gappsDevice:`デバイス`, gappsReleaseDate:`リリース日`, gappsReleaseVersion:`リリースバージョン`, gappsReleaseTag:`リリースタグ`, gappsPkgs:`パッケージ`, gappsPkgsUnknown:`このリリースのパッケージリストは利用できません。`,
 },
 nl:{
  sub:`Root uit in dagelijks gebruik - OrangeFox zet het automatisch weer aan.`,
@@ -2197,6 +2267,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Officiële LineageOS-builds. Alleen downloaden, geen flash en geen reboot.`,
 integrityTitle:`Integriteit - Keybox en Play Store`,
 rootActionsTitle:`Root Uitschakelen/Inschakelen`,
+recoveryTitle:`Recovery opnieuw flashen op actief slot`, recoveryScan:`Recovery-images scannen`, recoveryReflash:`Actieve recovery opnieuw flashen`, recoveryIdle:`Geen recovery-image geladen.`, recoveryHint:`<p>Selecteer <code>recovery_a.img</code> of <code>recovery_b.img</code>. Het actieve slot moet overeenkomen met het achtervoegsel van de bestandsnaam (<code>_a</code> of <code>_b</code>). rdes valideert de image en bewaart de eerste back-up voordat het actieve recoveryslot wordt vervangen. Er wordt niet herstart.</p>`, recoveryFound:`%s recovery-image(s) gevonden.`, recoveryNoSrc:`Geen recovery_a.img- of recovery_b.img-back-up gevonden in /sdcard/Download/rdes/.`, recoveryConfirm:`De bijbehorende slotback-up opnieuw flashen? Het geselecteerde <code>recovery_a.img</code> of <code>recovery_b.img</code> moet overeenkomen met het actieve slot. De partitie wordt na validatie overschreven. Het apparaat wordt niet herstart.`, recoveryDone:`Recovery-image geflasht naar actief slot %s.`, recoveryInvalid:`Het geselecteerde bestand is geen geldige recovery_a.img- of recovery_b.img-back-up.`, recoveryWrongSlot:`De geselecteerde back-up komt niet overeen met het actieve recoveryslot. Gebruik recovery_a.img voor slot A en recovery_b.img voor slot B.`, recoverySlotHint:`Actief recoveryslot: %s`, recoveryBadTarget:`Alleen recovery-images onder /sdcard/Download/rdes/ of /data/media/0/Download/rdes/ zijn toegestaan.`, gappsTitle:`GApps downloaden`, gappsVendorLabel:`GApps-provider`, gappsFetch:`GApps laden`, gappsVariantLabel:`Variant`, gappsReleaseLabel:`Release`, gappsIdle:`Geen GApps-lijst geladen.`, gappsHint:`Downloads worden alleen opgeslagen, nooit geflasht of herstart. SHA-256 wordt gecontroleerd wanneer de provider die publiceert; anders wordt de grootte gecontroleerd en de hash opgeslagen.`, gappsPackages:`Inbegrepen pakketten`, gappsFetching:`GApps-lijst laden…`, gappsFetchFail:`Kon de GApps-lijst niet laden.`, gappsFound:`%s GApps-varianten gevonden.`, gappsProvider:`Provider`, gappsVersion:`Android-versie`, gappsArch:`Architectuur`, gappsDevice:`Apparaat`, gappsReleaseDate:`Releasedatum`, gappsReleaseVersion:`Releaseversie`, gappsReleaseTag:`Releasetag`, gappsPkgs:`pakketten`, gappsPkgsUnknown:`Pakketlijst niet beschikbaar voor deze release.`,
 },
 cs:{
  sub:`Root vypnutý pro běžné použití - OrangeFox ho automaticky obnoví.`,
@@ -2327,6 +2398,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Oficiální buildy LineageOS. Pouze stažení, bez flashování a restartu.`,
 integrityTitle:`Integrita - Keybox A Play Store`,
 rootActionsTitle:`Vypnout/Zapnout Root`,
+recoveryTitle:`Přehrát obnovu v aktivním slotu`, recoveryScan:`Skenovat obnovovací obrazy`, recoveryReflash:`Přehrát aktivní obnovu`, recoveryIdle:`Není načten žádný obnovovací obraz.`, recoveryHint:`<p>Vyberte <code>recovery_a.img</code> nebo <code>recovery_b.img</code>. Aktivní slot musí odpovídat příponě názvu souboru (<code>_a</code> nebo <code>_b</code>). rdes ověří obraz a před nahrazením aktivního obnovovacího slotu zachová první zálohu. Restart se neprovádí.</p>`, recoveryFound:`Nalezeno %s obnovovacích obrazů.`, recoveryNoSrc:`V /sdcard/Download/rdes/ nebyla nalezena záloha recovery_a.img nebo recovery_b.img.`, recoveryConfirm:`Přehrát zálohu odpovídajícího slotu? Vybraný <code>recovery_a.img</code> nebo <code>recovery_b.img</code> musí odpovídat aktivnímu slotu. Po ověření bude oddíl přepsán. Zařízení nebude restartováno.`, recoveryDone:`Obraz obnovy byl zapsán do aktivního slotu %s.`, recoveryInvalid:`Vybraný soubor není platná záloha recovery_a.img nebo recovery_b.img.`, recoveryWrongSlot:`Vybraná záloha neodpovídá aktivnímu obnovovacímu slotu. Pro slot A použijte recovery_a.img a pro slot B recovery_b.img.`, recoverySlotHint:`Aktivní obnovovací slot: %s`, recoveryBadTarget:`Povoleny jsou pouze obnovovací obrazy v /sdcard/Download/rdes/ nebo /data/media/0/Download/rdes/.`, gappsTitle:`Stáhnout GApps`, gappsVendorLabel:`Poskytovatel GApps`, gappsFetch:`Načíst GApps`, gappsVariantLabel:`Varianta`, gappsReleaseLabel:`Vydání`, gappsIdle:`Seznam GApps není načten.`, gappsHint:`Stahování se pouze ukládá, nikdy se neflashuje ani nerestartuje. SHA-256 se kontroluje, když jej poskytovatel zveřejní; jinak se kontroluje velikost a hash se uloží.`, gappsPackages:`Zahrnuté balíčky`, gappsFetching:`Načítání seznamu GApps…`, gappsFetchFail:`Seznam GApps se nepodařilo načíst.`, gappsFound:`Nalezeno %s variant GApps.`, gappsProvider:`Poskytovatel`, gappsVersion:`Verze Androidu`, gappsArch:`Architektura`, gappsDevice:`Zařízení`, gappsReleaseDate:`Datum vydání`, gappsReleaseVersion:`Verze vydání`, gappsReleaseTag:`Tag vydání`, gappsPkgs:`balíčků`, gappsPkgsUnknown:`Seznam balíčků není pro toto vydání k dispozici.`,
 },
 hi:{
  sub:`रोज़मर्रा के लिए रूट बंद - OrangeFox इसे स्वतः ही वापस कर देता है।`,
@@ -2542,6 +2614,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`आधिकारिक LineageOS बिल्ड। केवल डाउनलोड, न फ़्लैश और न रीबूट।`,
 integrityTitle:`अखंडता - कीबॉक्स और Play Store`,
 rootActionsTitle:`Root बंद/चालू करें`,
+recoveryTitle:`सक्रिय स्लॉट पर रिकवरी फिर से फ्लैश करें`, recoveryScan:`रिकवरी इमेज स्कैन करें`, recoveryReflash:`सक्रिय रिकवरी फिर से फ्लैश करें`, recoveryIdle:`कोई रिकवरी इमेज लोड नहीं हुई।`, recoveryHint:`<p><code>recovery_a.img</code> या <code>recovery_b.img</code> चुनें। सक्रिय स्लॉट फ़ाइल नाम के प्रत्यय (<code>_a</code> या <code>_b</code>) से मेल खाना चाहिए। rdes इमेज सत्यापित करता है और सक्रिय रिकवरी स्लॉट बदलने से पहले पहला बैकअप रखता है। कोई रीबूट नहीं किया जाता।</p>`, recoveryFound:`%s रिकवरी इमेज मिलीं।`, recoveryNoSrc:`/sdcard/Download/rdes/ में recovery_a.img या recovery_b.img बैकअप नहीं मिला।`, recoveryConfirm:`संबंधित स्लॉट बैकअप को फिर से फ्लैश करें? चयनित <code>recovery_a.img</code> या <code>recovery_b.img</code> सक्रिय स्लॉट से मेल खाना चाहिए। सत्यापन के बाद पार्टीशन अधिलेखित होगा। डिवाइस रीबूट नहीं होगा।`, recoveryDone:`रिकवरी इमेज सक्रिय स्लॉट %s पर फ्लैश की गई।`, recoveryInvalid:`चयनित फ़ाइल मान्य recovery_a.img या recovery_b.img बैकअप नहीं है।`, recoveryWrongSlot:`चयनित बैकअप सक्रिय रिकवरी स्लॉट से मेल नहीं खाता। स्लॉट A के लिए recovery_a.img और स्लॉट B के लिए recovery_b.img का उपयोग करें।`, recoverySlotHint:`सक्रिय रिकवरी स्लॉट: %s`, recoveryBadTarget:`केवल /sdcard/Download/rdes/ या /data/media/0/Download/rdes/ के अंतर्गत रिकवरी इमेज की अनुमति है।`, gappsTitle:`GApps डाउनलोड करें`, gappsVendorLabel:`GApps प्रदाता`, gappsFetch:`GApps लोड करें`, gappsVariantLabel:`संस्करण`, gappsReleaseLabel:`रिलीज़`, gappsIdle:`कोई GApps सूची लोड नहीं हुई।`, gappsHint:`डाउनलोड केवल सहेजे जाते हैं, कभी फ्लैश या रीबूट नहीं किए जाते। SHA-256 तब जाँचा जाता है जब प्रदाता उसे प्रकाशित करता है; अन्यथा आकार जाँचा जाता है और हैश सहेजा जाता है।`, gappsPackages:`शामिल पैकेज`, gappsFetching:`GApps सूची लोड हो रही है…`, gappsFetchFail:`GApps सूची लोड नहीं हो सकी।`, gappsFound:`%s GApps संस्करण मिले।`, gappsProvider:`प्रदाता`, gappsVersion:`Android संस्करण`, gappsArch:`आर्किटेक्चर`, gappsDevice:`डिवाइस`, gappsReleaseDate:`रिलीज़ तिथि`, gappsReleaseVersion:`रिलीज़ संस्करण`, gappsReleaseTag:`रिलीज़ टैग`, gappsPkgs:`पैकेज`, gappsPkgsUnknown:`इस रिलीज़ के लिए पैकेज सूची उपलब्ध नहीं है।`,
 },
 ar:{
  sub:`إيقاف الروت للاستخدام اليومي - OrangeFox يعيده تلقائيًا.`,
@@ -2757,6 +2830,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`إصدارات LineageOS الرسمية. تنزيل فقط، بدون تفليش أو إعادة تشغيل.`,
 integrityTitle:`السلامة - Keybox و Play Store`,
 rootActionsTitle:`تعطيل/تفعيل الروت`,
+recoveryTitle:`إعادة فلاش الاسترداد في الفتحة النشطة`, recoveryScan:`فحص صور الاسترداد`, recoveryReflash:`إعادة فلاش الاسترداد النشط`, recoveryIdle:`لم يتم تحميل صورة استرداد.`, recoveryHint:`<p>اختر <code>recovery_a.img</code> أو <code>recovery_b.img</code>. يجب أن تطابق الفتحة النشطة لاحقة اسم الملف (<code>_a</code> أو <code>_b</code>). يتحقق rdes من الصورة ويحتفظ بأول نسخة احتياطية قبل استبدال فتحة الاسترداد النشطة. لا تتم إعادة التشغيل.</p>`, recoveryFound:`تم العثور على %s صورة استرداد.`, recoveryNoSrc:`لم يتم العثور على نسخة احتياطية recovery_a.img أو recovery_b.img في /sdcard/Download/rdes/.`, recoveryConfirm:`إعادة فلاش نسخة احتياطية للفتحة المطابقة؟ يجب أن يطابق <code>recovery_a.img</code> أو <code>recovery_b.img</code> المحدد الفتحة النشطة. ستُكتب فوق القسم بعد التحقق. لن يُعاد تشغيل الجهاز.`, recoveryDone:`تم فلاش صورة الاسترداد إلى الفتحة النشطة %s.`, recoveryInvalid:`الملف المحدد ليس نسخة احتياطية صالحة recovery_a.img أو recovery_b.img.`, recoveryWrongSlot:`النسخة الاحتياطية المحددة لا تطابق فتحة الاسترداد النشطة. استخدم recovery_a.img للفتحة A وrecovery_b.img للفتحة B.`, recoverySlotHint:`فتحة الاسترداد النشطة: %s`, recoveryBadTarget:`يُسمح فقط بصور الاسترداد الموجودة تحت /sdcard/Download/rdes/ أو /data/media/0/Download/rdes/.`, gappsTitle:`تنزيل GApps`, gappsVendorLabel:`مزوّد GApps`, gappsFetch:`تحميل GApps`, gappsVariantLabel:`النسخة`, gappsReleaseLabel:`الإصدار`, gappsIdle:`لم يتم تحميل قائمة GApps.`, gappsHint:`يتم حفظ التنزيلات فقط، ولا يتم تفليشها أو إعادة تشغيلها أبدًا. يتم التحقق من SHA-256 عندما ينشره المزوّد؛ وإلا يتم التحقق من الحجم وحفظ التجزئة.`, gappsPackages:`الحزم المضمنة`, gappsFetching:`جارٍ تحميل قائمة GApps…`, gappsFetchFail:`تعذّر تحميل قائمة GApps.`, gappsFound:`تم العثور على %s نسخ من GApps.`, gappsProvider:`المزوّد`, gappsVersion:`إصدار Android`, gappsArch:`البنية`, gappsDevice:`الجهاز`, gappsReleaseDate:`تاريخ الإصدار`, gappsReleaseVersion:`إصدار النسخة`, gappsReleaseTag:`وسم الإصدار`, gappsPkgs:`حزم`, gappsPkgsUnknown:`قائمة الحزم غير متاحة لهذا الإصدار.`,
 },
 pt:{
  sub:`Root desligado para uso diário - o OrangeFox restaura automaticamente.`,
@@ -2972,6 +3046,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Builds oficiais do LineageOS. Apenas download, sem flash e sem reboot.`,
 integrityTitle:`Integridade - Keybox E Play Store`,
 rootActionsTitle:`Desativar/Ativar Root`,
+recoveryTitle:`Reflashear recuperação no slot ativo`, recoveryScan:`Escaniar imagens de recuperação`, recoveryReflash:`Reflashear recuperação ativa`, recoveryIdle:`Nenhuma imagem de recuperação carregada.`, recoveryHint:`<p>Selecione <code>recovery_a.img</code> ou <code>recovery_b.img</code>. O slot ativo deve corresponder ao sufixo do nome do arquivo (<code>_a</code> ou <code>_b</code>). O rdes valida a imagem e mantém o primeiro backup antes de substituir o slot de recuperação ativo. Nenhuma reinicialização é realizada.</p>`, recoveryFound:`%s imagem(ns) de recuperação encontrada(s).`, recoveryNoSrc:`Nenhum backup recovery_a.img ou recovery_b.img encontrado em /sdcard/Download/rdes/.`, recoveryConfirm:`Reflashear o backup do slot correspondente? O arquivo <code>recovery_a.img</code> ou <code>recovery_b.img</code> selecionado deve corresponder ao slot ativo. A partição será sobrescrita após a validação. O dispositivo não será reiniciado.`, recoveryDone:`Imagem de recuperação gravada no slot ativo %s.`, recoveryInvalid:`O arquivo selecionado não é um backup recovery_a.img ou recovery_b.img válido.`, recoveryWrongSlot:`O backup selecionado não corresponde ao slot de recuperação ativo. Use recovery_a.img para o slot A e recovery_b.img para o slot B.`, recoverySlotHint:`Slot de recuperação ativo: %s`, recoveryBadTarget:`Apenas imagens de recuperação em /sdcard/Download/rdes/ ou /data/media/0/Download/rdes/ são permitidas.`, gappsTitle:`Baixar GApps`, gappsVendorLabel:`Provedor de GApps`, gappsFetch:`Carregar GApps`, gappsVariantLabel:`Variante`, gappsReleaseLabel:`Versão`, gappsIdle:`Nenhuma lista de GApps carregada.`, gappsHint:`Os downloads são apenas salvos, nunca flashados ou reiniciados. O SHA-256 é verificado quando o provedor o publica; caso contrário, o tamanho é verificado e o hash é salvo.`, gappsPackages:`Pacotes incluídos`, gappsFetching:`Carregando lista de GApps…`, gappsFetchFail:`Não foi possível carregar a lista de GApps.`, gappsFound:`%s variantes de GApps encontradas.`, gappsProvider:`Provedor`, gappsVersion:`Versão do Android`, gappsArch:`Arquitetura`, gappsDevice:`Dispositivo`, gappsReleaseDate:`Data de lançamento`, gappsReleaseVersion:`Versão de lançamento`, gappsReleaseTag:`Tag de lançamento`, gappsPkgs:`pacotes`, gappsPkgsUnknown:`Lista de pacotes indisponível para este lançamento.`,
 },
 id:{
  sub:`Matikan root untuk penggunaan sehari-hari - OrangeFox memulihkannya otomatis.`,
@@ -3187,6 +3262,7 @@ losTitle:`Download Rom - LineageOS`,
 losHint:`Build LineageOS resmi. Hanya unduh, tidak flash dan tidak reboot.`,
 integrityTitle:`Integritas - Keybox Dan Play Store`,
 rootActionsTitle:`Nonaktifkan/Aktifkan Root`,
+recoveryTitle:`Flash ulang pemulihan pada slot aktif`, recoveryScan:`Pindai image pemulihan`, recoveryReflash:`Flash ulang pemulihan aktif`, recoveryIdle:`Tidak ada image pemulihan yang dimuat.`, recoveryHint:`<p>Pilih <code>recovery_a.img</code> atau <code>recovery_b.img</code>. Slot aktif harus cocok dengan akhiran nama file (<code>_a</code> atau <code>_b</code>). rdes memvalidasi image dan menyimpan cadangan pertama sebelum mengganti slot pemulihan aktif. Tidak ada reboot yang dilakukan.</p>`, recoveryFound:`%s image pemulihan ditemukan.`, recoveryNoSrc:`Tidak ada cadangan recovery_a.img atau recovery_b.img di /sdcard/Download/rdes/.`, recoveryConfirm:`Flash ulang cadangan slot yang sesuai? File <code>recovery_a.img</code> atau <code>recovery_b.img</code> yang dipilih harus cocok dengan slot aktif. Partisi akan ditimpa setelah validasi. Perangkat tidak akan di-reboot.`, recoveryDone:`Image pemulihan telah di-flash ke slot aktif %s.`, recoveryInvalid:`File yang dipilih bukan cadangan recovery_a.img atau recovery_b.img yang valid.`, recoveryWrongSlot:`Cadangan yang dipilih tidak cocok dengan slot pemulihan aktif. Gunakan recovery_a.img untuk slot A dan recovery_b.img untuk slot B.`, recoverySlotHint:`Slot pemulihan aktif: %s`, recoveryBadTarget:`Hanya image pemulihan di /sdcard/Download/rdes/ atau /data/media/0/Download/rdes/ yang diizinkan.`, gappsTitle:`Unduh GApps`, gappsVendorLabel:`Penyedia GApps`, gappsFetch:`Muat GApps`, gappsVariantLabel:`Varian`, gappsReleaseLabel:`Rilis`, gappsIdle:`Tidak ada daftar GApps yang dimuat.`, gappsHint:`Unduhan hanya disimpan, tidak pernah di-flash atau di-reboot. SHA-256 diperiksa saat penyedia mempublikasikannya; jika tidak, ukuran diperiksa dan hash disimpan.`, gappsPackages:`Paket yang disertakan`, gappsFetching:`Memuat daftar GApps…`, gappsFetchFail:`Tidak dapat memuat daftar GApps.`, gappsFound:`%s varian GApps ditemukan.`, gappsProvider:`Penyedia`, gappsVersion:`Versi Android`, gappsArch:`Arsitektur`, gappsDevice:`Perangkat`, gappsReleaseDate:`Tanggal rilis`, gappsReleaseVersion:`Versi rilis`, gappsReleaseTag:`Tag rilis`, gappsPkgs:`paket`, gappsPkgsUnknown:`Daftar paket tidak tersedia untuk rilis ini.`,
 }
 };
 
@@ -3641,8 +3717,18 @@ document.addEventListener('keydown', e => {
 });
 
 function busy(on) {
-  ['btnRefresh','btnDoctor','btnHookUpdate','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot','btnOtaDevices','btnOtaFetch','btnOtaDownload','btnOtaVerify','btnOtaCancel','btnLosDevices','btnLosFetch','btnLosDownload','btnLosVerify','btnLosCancel','btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump']
-    .forEach(id => document.getElementById(id).disabled = on);
+  const controls = [
+    'btnRefresh','btnDoctor','btnHookUpdate','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot',
+    'btnOtaDevices','btnOtaFetch','btnOtaDownload','btnOtaVerify','btnOtaCancel',
+    'btnLosDevices','btnLosFetch','btnLosDownload','btnLosVerify','btnLosCancel',
+    'btnGappsFetch','btnGappsDownload','btnGappsVerify','btnGappsCancel',
+    'btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump',
+    'btnRecoveryScan','btnRecoveryReflash'
+  ];
+  for (const id of controls) {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !!on;
+  }
 }
 
 function bridgeList() {
@@ -3972,6 +4058,51 @@ document.getElementById('btnPayloadList').onclick = () => listPayload();
 document.getElementById('btnPayloadAll').onclick = () => setPayloadChecks(true);
 document.getElementById('btnPayloadNone').onclick = () => setPayloadChecks(false);
 document.getElementById('btnPayloadDump').onclick = () => dumpPayload();
+
+// --- Reflash recovery on the active slot ------------------------------------
+const recoverySource = document.getElementById('recoverySource');
+const recoveryProgress = document.getElementById('recoveryProgress');
+
+async function scanRecovery(silent) {
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' recovery-src'));
+    const m = raw.match(/SOURCES=(.*)/);
+    const sources = m ? m[1].split('|').filter(Boolean) : [];
+    recoverySource.innerHTML = '';
+    sources.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p;
+      o.textContent = p;
+      recoverySource.appendChild(o);
+    });
+    if (!silent) sayT(sources.length ? 'recoveryFound' : 'recoveryNoSrc',
+                      sources.length ? 'ok' : 'err', String(sources.length));
+    return sources;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return [];
+  } finally { busy(false); }
+}
+
+async function reflashRecovery() {
+  const src = recoverySource.value;
+  if (!src) { sayT('recoveryNoSrc', 'err'); return; }
+  if (!await ask(t('recoveryReflash'), t('recoveryConfirm'), t('confirm'))) return;
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' recovery-reflash ' + shQuote(src)));
+    const m = raw.match(/OK_RECOVERY:([^:]+):(.*)/);
+    if (!m) throw new Error(t('recoveryInvalid'));
+    recoveryProgress.textContent = t('recoveryDone', m[1]);
+    sayT('recoveryDone', 'ok', m[1]);
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  } finally { busy(false); }
+}
+
+document.getElementById('btnRecoveryScan').onclick = () => scanRecovery(false);
+document.getElementById('btnRecoveryReflash').onclick = () => reflashRecovery();
 
 // --- crDroid OTA downloader: fetch JSON, ranged download, verify SHA-256 ----
 const otaDevice = document.getElementById('otaDevice');
@@ -4356,6 +4487,320 @@ document.getElementById('btnLosDownload').onclick = () => downloadLos();
 document.getElementById('btnLosVerify').onclick = () => verifyLos();
 document.getElementById('btnLosCancel').onclick = () => cancelLos();
 
+// --- GApps downloader: MindTheGapps / NikGapps, metadata + SHA-256 ----------
+const gappsVendor = document.getElementById('gappsVendor');
+const gappsAndroid = document.getElementById('gappsAndroid');
+const gappsVariant = document.getElementById('gappsVariant');
+const gappsReleaseWrap = document.getElementById('gappsReleaseWrap');
+const gappsRelease = document.getElementById('gappsRelease');
+const gappsThreads = document.getElementById('gappsThreads');
+const gappsTarget = document.getElementById('gappsTarget');
+const gappsProgress = document.getElementById('gappsProgress');
+const gappsInfo = document.getElementById('gappsInfo');
+const gappsPackages = document.getElementById('gappsPackages');
+const gappsPackagesWrap = document.getElementById('gappsPackagesWrap');
+let gappsData = null;
+let gappsArch = '';
+let gappsTimer = null;
+let gappsReleaseSeq = 0;
+
+async function loadGappsVersions(silent) {
+  try {
+    const vendor = gappsVendor.value || 'mindthegapps';
+    const info = parseKv(payloadMsg(await execRoot(HELPER + ' gapps-info')));
+    gappsArch = info.ARCH || '';
+    const raw = payloadMsg(await execRoot(
+      HELPER + ' gapps-versions ' + shQuote(vendor) + ' ' + shQuote(gappsArch)));
+    const vers = ((raw.match(/VERSIONS=([^\s]*)/) || [])[1] || '')
+      .split(',').filter(Boolean);
+    const cur = (raw.match(/CURRENT=([^\s]*)/) || [])[1] || info.VERSION || '';
+    gappsAndroid.innerHTML = '';
+    vers.forEach(v => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = 'Android ' + v;
+      gappsAndroid.appendChild(o);
+    });
+    if (vers.length) {
+      gappsAndroid.value = vers.indexOf(cur) >= 0 ? cur : vers[0];
+    }
+    return vers;
+  } catch (e) {
+    if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
+    return [];
+  }
+}
+
+function formatGappsRelease(folder) {
+  const m = /^(\d{2})-([A-Za-z]{3})-(\d{4})$/.exec(folder || '');
+  if (!m) return folder || '';
+  const months = {
+    Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06',
+    Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12'
+  };
+  const mm = months[m[2]];
+  return mm ? `${m[3]}-${mm}-${m[1]}` : folder;
+}
+
+function gappsReleaseArg() {
+  return (gappsVendor.value || '') === 'nikgapps' ? (gappsRelease.value || '') : '';
+}
+
+async function loadGappsReleases(keep, silent) {
+  const seq = ++gappsReleaseSeq;
+  gappsRelease.innerHTML = '';
+  const nik = (gappsVendor.value || '') === 'nikgapps';
+  gappsReleaseWrap.hidden = !nik;
+  if (!nik) return;
+  const version = gappsAndroid.value || '';
+  if (!version) return;
+  gappsRelease.disabled = true;
+  try {
+    const raw = payloadMsg(await execRoot(
+      HELPER + ' gapps-releases ' + shQuote(gappsVendor.value) + ' ' +
+      shQuote(version)));
+    if (seq !== gappsReleaseSeq) return;
+    const rel = ((raw.match(/RELEASES=([^\s]*)/) || [])[1] || '')
+      .split(',').filter(Boolean);
+    gappsRelease.innerHTML = '';
+    rel.forEach(f => {
+      const o = document.createElement('option');
+      o.value = f;
+      o.textContent = formatGappsRelease(f);
+      gappsRelease.appendChild(o);
+    });
+    if (keep && rel.indexOf(keep) >= 0) gappsRelease.value = keep;
+    else if (rel.length) gappsRelease.selectedIndex = 0;
+  } catch (e) {
+    if (seq === gappsReleaseSeq && !silent) {
+      sayRaw(localizeOut(String(e.message || e)), 'err');
+    }
+  } finally {
+    if (seq === gappsReleaseSeq) gappsRelease.disabled = false;
+  }
+}
+
+async function waitGappsFetch() {
+  for (let i = 0; i < 600; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    const st = parseKv(payloadMsg(await execRoot(HELPER + ' gapps-fetch-status')));
+    if (st.STATE === 'done') return;
+    if (st.STATE === 'failed') throw new Error(t('gappsFetchFail'));
+  }
+  throw new Error(t('gappsFetchFail'));
+}
+
+function resetGappsList() {
+  gappsData = null;
+  gappsVariant.innerHTML = '';
+  gappsInfo.innerHTML = '';
+  gappsPackages.innerHTML = '';
+  gappsProgress.textContent = t('gappsIdle');
+}
+
+function renderGappsInfo() {
+  gappsInfo.innerHTML = '';
+  if (!gappsData) return;
+  const d = gappsData;
+  const rows = [
+    ['gappsProvider', d.vendor],
+    ['gappsVersion', d.version],
+    ['gappsArch', d.arch],
+    ['gappsDevice', d.device],
+    ['gappsReleaseDate', d.releaseDate],
+    ['gappsReleaseVersion', d.releaseVersion],
+    ['gappsReleaseTag', d.releaseTag]
+  ];
+  rows.forEach(pair => {
+    const row = document.createElement('div');
+    row.className = 'drow';
+    const k = document.createElement('span');
+    k.className = 'k';
+    k.textContent = t(pair[0]);
+    const v = document.createElement('span');
+    v.className = 'v';
+    v.textContent = String(pair[1] || '-');
+    row.appendChild(k);
+    row.appendChild(v);
+    gappsInfo.appendChild(row);
+  });
+}
+
+function renderGappsPackages() {
+  gappsPackages.innerHTML = '';
+  if (!gappsData) return;
+  const idx = (parseInt(gappsVariant.value, 10) || 1) - 1;
+  const v = (gappsData.variants || [])[idx];
+  if (!v) return;
+  const pkgs = v.packages || [];
+  if (!pkgs.length) {
+    const chip = document.createElement('span');
+    chip.className = 'gpkg';
+    chip.textContent = t('gappsPkgsUnknown');
+    gappsPackages.appendChild(chip);
+  } else {
+    pkgs.forEach(p => {
+      const chip = document.createElement('span');
+      chip.className = 'gpkg';
+      chip.textContent = p;
+      gappsPackages.appendChild(chip);
+    });
+  }
+}
+
+async function fetchGapps(silent) {
+  resetGappsList();
+  busy(true);
+  try {
+    const vendor = gappsVendor.value || 'mindthegapps';
+    const version = gappsAndroid.value || '';
+    const release = gappsReleaseArg();
+    gappsProgress.textContent = t('gappsFetching');
+    payloadMsg(await execRoot(
+      HELPER + ' gapps-fetch-start ' + shQuote(vendor) + ' ' +
+      shQuote(version) + ' ' + shQuote(gappsArch) + ' ' + shQuote(release)));
+    await waitGappsFetch();
+    const raw = payloadMsg(await execRoot(
+      HELPER + ' gapps-list ' + shQuote(vendor) + ' ' +
+      shQuote(version) + ' ' + shQuote(gappsArch) + ' ' + shQuote(release)));
+    const b64 = (raw.match(/JSON=([A-Za-z0-9+/=]+)/) || [])[1];
+    if (!b64) throw new Error(t('gappsFetchFail'));
+    const data = JSON.parse(decodeB64(b64));
+    gappsData = data;
+    const rf = data.releaseFolder;
+    if (rf && rf !== '-' && (gappsVendor.value || '') === 'nikgapps') {
+      if (!Array.from(gappsRelease.options).some(o => o.value === rf)) {
+        const o = document.createElement('option');
+        o.value = rf;
+        o.textContent = formatGappsRelease(rf);
+        gappsRelease.appendChild(o);
+      }
+      gappsRelease.value = rf;
+    }
+    gappsVariant.innerHTML = '';
+    (data.variants || []).forEach((v, i) => {
+      const o = document.createElement('option');
+      o.value = String(i + 1);
+      o.textContent = v.label + ' · ' + otaMiB(v.size) + ' MiB · ' +
+                      (v.count >= 0 ? v.count : '?') + ' ' + t('gappsPkgs');
+      gappsVariant.appendChild(o);
+    });
+    renderGappsInfo();
+    renderGappsPackages();
+    const n = (data.variants || []).length;
+    gappsProgress.textContent = t('gappsFound', String(n));
+    if (!silent) sayT('gappsFound', 'ok', String(n));
+    return data;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return null;
+  } finally { busy(false); }
+}
+
+async function showGappsProgress(arg) {
+  if (gappsTimer) { clearTimeout(gappsTimer); gappsTimer = null; }
+  let raw;
+  try { raw = payloadMsg(await execRoot(HELPER + ' gapps-status')); }
+  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  const s = parseKv(raw);
+  const name = s.NAME || (arg && arg.name) || '';
+  gappsProgress.textContent = t('otaProgress', s.PCT || '0',
+    otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name);
+  if (s.STATE === 'running') {
+    gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
+  } else if (s.STATE === 'done') {
+    sayT('otaDone', 'ok', name);
+  } else if (s.STATE === 'cancelled') {
+    sayT('otaCancelled', 'ok', name);
+  } else if (s.STATE === 'idle') {
+    if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
+  } else {
+    sayT('otaFailed', 'err', s.DETAIL || 'failed');
+  }
+}
+
+async function downloadGapps() {
+  if (!gappsData || !gappsVariant.value) {
+    sayT('gappsIdle', 'err');
+    return;
+  }
+  const entry = gappsVariant.value;
+  const threads = parseInt(gappsThreads.value, 10);
+  if (!threads || threads < 1 || threads > 16) {
+    sayT('otaBadThreads', 'err', '16');
+    return;
+  }
+  const target = gappsTarget.value.trim() || '/sdcard/Download/rdes';
+  if (!await ask(t('otaDownload'), t('otaConfirm', target), t('confirm'))) return;
+  busy(true);
+  try {
+    const cmd = HELPER + ' gapps-download ' + entry + ' ' + threads +
+                ' ' + shQuote(target) + ' ' + shQuote(gappsVendor.value || 'mindthegapps') +
+                ' ' + shQuote(gappsAndroid.value || '') + ' ' + shQuote(gappsArch) +
+                ' ' + shQuote(gappsReleaseArg());
+    const raw = payloadMsg(await execRoot(cmd));
+    const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
+    sayT('otaStarted', 'ok', name);
+    showGappsProgress({ name, size });
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+async function verifyGapps() {
+  if (!gappsData || !gappsVariant.value) {
+    sayT('gappsIdle', 'err');
+    return;
+  }
+  const entry = gappsVariant.value;
+  const target = gappsTarget.value.trim() || '/sdcard/Download/rdes';
+  busy(true);
+  try {
+    const cmd = HELPER + ' gapps-verify ' + entry + ' ' + shQuote(target) +
+                ' ' + shQuote(gappsVendor.value || 'mindthegapps') +
+                ' ' + shQuote(gappsAndroid.value || '') + ' ' + shQuote(gappsArch) +
+                ' ' + shQuote(gappsReleaseArg());
+    const raw = payloadMsg(await execRoot(cmd));
+    const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    sayT('otaVerifyOk', 'ok', name);
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+async function cancelGapps() {
+  if (gappsTimer) { clearTimeout(gappsTimer); gappsTimer = null; }
+  try {
+    payloadMsg(await execRoot(HELPER + ' gapps-cancel'));
+    sayT('otaCancelled', 'ok');
+    gappsProgress.textContent = t('gappsIdle');
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+}
+
+document.getElementById('btnGappsFetch').onclick = async () => {
+  busy(true);
+  try {
+    await loadGappsVersions(false);
+    await loadGappsReleases(gappsRelease.value, false);
+  } finally { busy(false); }
+  await fetchGapps(false);
+};
+gappsVendor.onchange = async () => {
+  gappsReleaseSeq++;
+  resetGappsList();
+  await loadGappsVersions(true);
+  await loadGappsReleases('', true);
+};
+gappsAndroid.onchange = async () => {
+  resetGappsList();
+  await loadGappsReleases('', true);
+};
+gappsRelease.onchange = () => resetGappsList();
+gappsVariant.onchange = () => renderGappsPackages();
+document.getElementById('btnGappsDownload').onclick = () => downloadGapps();
+document.getElementById('btnGappsVerify').onclick = () => verifyGapps();
+document.getElementById('btnGappsCancel').onclick = () => cancelGapps();
+loadGappsVersions(true).then(() => loadGappsReleases('', true));
+
 document.getElementById('btnDisable').onclick = async () => {
   if (!disableArmed) {
     setDisableArmed(true);
@@ -4406,6 +4851,7 @@ applyLang();
 applyIntegrityVisibility();
 refresh(true);
 scanPayload(true);
+scanRecovery(true);
 Promise.all([fetchOtaBranches(), fetchOtaDevices(true), fetchLosVersions()]);
 </script>
 </body>
