@@ -1100,7 +1100,7 @@ ota_worker() {
     [ "$END" -ge "$Z" ] && END=$((Z - 1))
     curl -fLsS --retry 5 --retry-delay 2 --connect-timeout 20 \
       -r "$START-$END" -o "$OTA_PARTS/part.$I" \
-      -w '%{http_code}' "$U" > "$OTA_PARTS/code.$I" 2> "$OTA_PARTS/log.$I" &
+      -w '%{http_code}\n' "$U" > "$OTA_PARTS/code.$I" 2> "$OTA_PARTS/log.$I" &
     printf '%s\n' "$!" > "$OTA_PARTS/pid.$I"
     printf '%s %s\n' "$START" "$END" > "$OTA_PARTS/range.$I"
     START=$((END + 1))
