@@ -129,7 +129,9 @@ slot() {
 }
 
 bootdev() {
-  S=$(slot)
+  # Optional argument: a slot already resolved by the caller. Avoids a second
+  # getprop/cmdline read in status/doctor, which need the slot as well.
+  S=${1:-$(slot)}
   [ -n "$S" ] || return 1
   printf '/dev/block/by-name/boot%s' "$S"
 }
@@ -179,13 +181,47 @@ have_on_image() {
 magic_ok() {
   # Block devices (boot_<slot>) are not regular files - accept any existing node.
   [ -e "$1" ] || return 1
-  dd if="$1" bs=8 count=1 2>/dev/null | grep -q 'ANDROID!'
+  dd if="$1" bs=8 count=1 2>/dev/null | LC_ALL=C grep -qF 'ANDROID!'
 }
 
 boot_is_patched() {
-  B=$(bootdev) || return 1
-  [ -e "$B" ] || return 1
-  grep -a -m1 -q 'KernelPatch' "$B" 2>/dev/null
+  # Optional argument: the boot device, so callers that already resolved it
+  # skip another bootdev()/slot() lookup.
+  B=${1:-$(bootdev)}
+  [ -n "$B" ] && [ -e "$B" ] || return 1
+  # Fixed-string search in the C locale: this scans the boot partition on a
+  # stock image until the (absent) marker, so regex/locale overhead matters.
+  LC_ALL=C grep -a -m1 -qF 'KernelPatch' "$B" 2>/dev/null
+}
+
+hash_file() {
+  _HF=$(sha256sum "$1" 2>/dev/null)
+  printf '%s' "${_HF%% *}"
+}
+
+# Diagnostic hash with a size:mtime cache for regular files. Doctor otherwise
+# re-reads every image on each run; block devices are always hashed directly.
+sha_file_cached() {
+  _SP=$1
+  _SG=
+  if [ -f "$_SP" ]; then
+    _SG=$(stat -c '%s:%Y' "$_SP" 2>/dev/null)
+    if [ -n "$_SG" ] && [ -f "$ROOT/.sha-cache" ]; then
+      _SH=$(awk -F'\t' -v p="$_SP" -v s="$_SG" '$1 == p && $2 == s { print $3; exit }' "$ROOT/.sha-cache" 2>/dev/null)
+      [ -n "$_SH" ] && { printf '%s' "$_SH"; return 0; }
+    fi
+  fi
+  _SH=$(hash_file "$_SP")
+  [ -n "$_SH" ] || { printf 'none'; return 0; }
+  if [ -n "$_SG" ] && mkdir -p "$ROOT" 2>/dev/null; then
+    {
+      [ -f "$ROOT/.sha-cache" ] && awk -F'\t' -v p="$_SP" '$1 != p' "$ROOT/.sha-cache" 2>/dev/null
+      printf '%s\t%s\t%s\n' "$_SP" "$_SG" "$_SH"
+    } > "$ROOT/.sha-cache.tmp" 2>/dev/null \
+      && mv -f "$ROOT/.sha-cache.tmp" "$ROOT/.sha-cache" 2>/dev/null \
+      || rm -f "$ROOT/.sha-cache.tmp" 2>/dev/null
+  fi
+  printf '%s' "$_SH"
 }
 
 # FBE devices skip the ORS before the PIN prompt. The real restore therefore
@@ -314,17 +350,25 @@ kb_pif_source() {
 }
 
 kb_read_xml() {
-  _X=$(cat "$1" 2>/dev/null) || return 1
+  _X=$(awk '
+    BEGIN { buf = "" }
+    {
+      sub(/\r$/, "")
+      if (buf == "") {
+        sub(/^[ \t]+/, "")
+        if ($0 == "") next
+        buf = $0
+      } else {
+        buf = buf "\n" $0
+      }
+    }
+    END {
+      sub(/[ \t\n]+$/, "", buf)
+      printf "%s", buf
+    }
+  ' "$1" 2>/dev/null) || return 1
   _BOM=$(printf '\357\273\277')
   case "$_X" in "$_BOM"*) _X=${_X#"$_BOM"};; esac
-  # Strip leading whitespace one character at a time. PEM blocks inside the
-  # XML keep their newlines.
-  while :; do
-    case "$_X" in [[:space:]]*) _X=${_X#?};; *) break;; esac
-  done
-  while :; do
-    case "$_X" in *[[:space:]]) _X=${_X%?};; *) break;; esac
-  done
   case "$_X" in \<*) ;; *) return 1;; esac
   printf '%s' "$_X" | grep -Eq '<Keybox|<AndroidAttestation' || return 1
   printf '%s' "$_X"
@@ -656,8 +700,8 @@ pif_value_valid() {
 }
 
 dump_on_image() {
-  boot_is_patched || return 1
   B=$(bootdev) || return 1
+  boot_is_patched "$B" || return 1
   [ -e "$B" ] || return 1
   mkdir -p "$DIR" 2>/dev/null || return 1
   TS=$(date +%Y%m%d-%H%M%S 2>/dev/null)
@@ -769,7 +813,7 @@ verify_entry() {
   [ -f "$P" ] || ota_fail "VERIFY_MISSING"
   S=$(stat -c %s "$P" 2>/dev/null)
   [ "$S" = "$Z" ] || ota_fail "SIZE_MISMATCH"
-  G=$(sha256sum "$P" 2>/dev/null | cut -d' ' -f1)
+  G=$(hash_file "$P")
   [ "$G" = "$H" ] || ota_fail "HASH_MISMATCH"
   say "OK_VERIFY NAME=$F SIZE=$S SHA256=$G FILE=$P"
 }
@@ -1000,6 +1044,37 @@ ota_busy() {
   kill -0 "$(cat "$OTA_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
 }
 
+# Print a persisted download state, but never keep reporting "running" for a
+# worker that crashed, was killed, or disappeared across a reboot. Otherwise
+# the WebUI polls forever. A state file that was updated within the last 20s,
+# or whose worker process is still alive, is trusted as running; a stale
+# "running" record becomes INTERRUPTED so the poller stops.
+ota_state_out() {
+  _STF=$1
+  if [ ! -f "$_STF" ]; then
+    printf 'STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle\n'
+    return 0
+  fi
+  if grep -q '^STATE=running' "$_STF" 2>/dev/null; then
+    # Fast path: a live worker PID is authoritative. Only when the worker is
+    # gone do we pay for date/stat to distinguish a just-finished run from a
+    # crashed one.
+    if "$2"; then
+      cat "$_STF"
+    else
+      _NOW=$(date +%s 2>/dev/null)
+      _MT=$(stat -c %Y "$_STF" 2>/dev/null)
+      if [ -n "$_NOW" ] && [ -n "$_MT" ] && [ $((_NOW - _MT)) -lt 20 ]; then
+        cat "$_STF"
+      else
+        printf 'STATE=failed PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=INTERRUPTED\n'
+      fi
+    fi
+    return 0
+  fi
+  cat "$_STF"
+}
+
 ota_status() {
   [ -n "$DIR" ] || return 1
   mkdir -p "$DIR" 2>/dev/null || return 1
@@ -1012,7 +1087,6 @@ ota_status() {
 ota_worker() {
   U="$1" F="$2" H="$3" Z="$4" T="$5" N="$6"
   mkdir -p "$OTA_PARTS" 2>/dev/null || return 1
-  printf '%s\n' "$$" > "$OTA_PARTS/worker.pid"
   rm -f "$OTA_PARTS"/* 2>/dev/null
   printf '%s\n' "$$" > "$OTA_PARTS/worker.pid"
   ota_status running 0 0 "$Z" "$N" starting || return 1
@@ -1037,18 +1111,15 @@ ota_worker() {
     ALIVE=0
     J=0
     while [ "$J" -lt "$R" ]; do
-      if [ -f "$OTA_PARTS/pid.$J" ] &&
-         kill -0 "$(cat "$OTA_PARTS/pid.$J" 2>/dev/null)" 2>/dev/null; then
+      if read -r _PID < "$OTA_PARTS/pid.$J" 2>/dev/null &&
+         kill -0 "$_PID" 2>/dev/null; then
         ALIVE=1
       fi
       J=$((J + 1))
     done
     GOT=0
-    J=0
-    while [ "$J" -lt "$R" ]; do
-      S=$(stat -c %s "$OTA_PARTS/part.$J" 2>/dev/null)
-      [ -n "$S" ] && GOT=$((GOT + S))
-      J=$((J + 1))
+    for _SZ in $(stat -c %s "$OTA_PARTS"/part.* 2>/dev/null); do
+      case "$_SZ" in ''|*[!0-9]*) ;; *) GOT=$((GOT + _SZ)) ;; esac
     done
     PCT=$(awk -v g="$GOT" -v z="$Z" 'BEGIN {
       p = (z > 0) ? (g * 100 / z) : 0
@@ -1062,7 +1133,7 @@ ota_worker() {
   wait 2>/dev/null
   J=0
   while [ "$J" -lt "$R" ]; do
-    C=$(cat "$OTA_PARTS/code.$J" 2>/dev/null)
+    read -r C < "$OTA_PARTS/code.$J" 2>/dev/null || C=
     case "$C" in
       206) ;;
       200) [ "$R" -eq 1 ] || {
@@ -1073,38 +1144,41 @@ ota_worker() {
           ota_worker "$U" "$F" "$H" "$Z" 1 "$N" 1
           return $?
         fi
+        rm -rf "$OTA_PARTS" 2>/dev/null
         ota_fail_status BAD_RANGE "$N" "$Z"
         return 1
       } ;;
-      *) ota_fail_status "HTTP_${C:-none}" "$N" "$Z"; return 1 ;;
+      *) rm -rf "$OTA_PARTS" 2>/dev/null; ota_fail_status "HTTP_${C:-none}" "$N" "$Z"; return 1 ;;
     esac
     read -r A B < "$OTA_PARTS/range.$J"
     WANT=$((B - A + 1))
     S=$(stat -c %s "$OTA_PARTS/part.$J" 2>/dev/null)
-    [ "$S" = "$WANT" ] || { ota_fail_status PART_SIZE "$N" "$Z"; return 1; }
+    [ "$S" = "$WANT" ] || { rm -rf "$OTA_PARTS" 2>/dev/null; ota_fail_status PART_SIZE "$N" "$Z"; return 1; }
     J=$((J + 1))
   done
   rm -f "$F.tmp" 2>/dev/null
-  : > "$F.tmp" || return 1
+  : > "$F.tmp" || { rm -rf "$OTA_PARTS" 2>/dev/null; return 1; }
   J=0
   while [ "$J" -lt "$R" ]; do
-    cat "$OTA_PARTS/part.$J" >> "$F.tmp" || return 1
+    cat "$OTA_PARTS/part.$J" >> "$F.tmp" || { rm -f "$F.tmp" 2>/dev/null; rm -rf "$OTA_PARTS" 2>/dev/null; return 1; }
     J=$((J + 1))
   done
   S=$(stat -c %s "$F.tmp" 2>/dev/null)
-  [ "$S" = "$Z" ] || { ota_fail_size "$N" "$Z"; return 1; }
-  G=$(sha256sum "$F.tmp" 2>/dev/null | cut -d' ' -f1)
+  [ "$S" = "$Z" ] || { rm -f "$F.tmp" 2>/dev/null; rm -rf "$OTA_PARTS" 2>/dev/null; ota_fail_size "$N" "$Z"; return 1; }
+  G=$(hash_file "$F.tmp")
   if [ -n "$H" ]; then
-    [ "$G" = "$H" ] || { ota_fail_hash "$N" "$Z"; return 1; }
+    [ "$G" = "$H" ] || { rm -f "$F.tmp" 2>/dev/null; rm -rf "$OTA_PARTS" 2>/dev/null; ota_fail_hash "$N" "$Z"; return 1; }
   fi
-  mv -f "$F.tmp" "$F" || return 1
-  rm -rf "$OTA_PARTS" 2>/dev/null
+  mv -f "$F.tmp" "$F" || { rm -f "$F.tmp" 2>/dev/null; rm -rf "$OTA_PARTS" 2>/dev/null; return 1; }
+  # Publish the final state before removing the worker pid dir, so a status poll
+  # can never observe "running" without a live worker right after success.
   if [ -n "$H" ]; then
     ota_status done 100 "$Z" "$Z" "$N" sha256_ok
   else
     printf '%s  %s\n' "$G" "${F##*/}" > "$F.sha256" 2>/dev/null
     ota_status done 100 "$Z" "$Z" "$N" size_ok
   fi
+  rm -rf "$OTA_PARTS" 2>/dev/null
 }
 
 ota_fail_size() {
@@ -1462,7 +1536,6 @@ gapps_mind_fetch() {
   [ -s "$_T" ] && grep -q '"tag_name"' "$_T" || return 1
   _TAG=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
   _PUB=$(sed -n 's/.*"published_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
-  _BODY=$(sed -n 's/.*"body"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
   [ -n "$_TAG" ] || return 1
   _DATE=${_PUB%%T*}
   [ -n "$_DATE" ] || _DATE=$(printf '%s' "$_TAG" | sed -n 's/.*-\([0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]\)_.*/\1/p')
@@ -1487,7 +1560,7 @@ gapps_mind_fetch() {
     case "$_SHA" in *[!0-9a-fA-F]*|'') _SHA= ;; esac
     [ "${#_SHA}" -eq 64 ] 2>/dev/null || _SHA=
   fi
-  _COMMIT=$(printf '%s' "$_BODY" | sed -n 's#.*vendor_gapps/tree/\([0-9a-f]\{40\}\).*#\1#p' | head -1)
+  _COMMIT=$(sed -n 's#.*vendor_gapps/tree/\([0-9a-f]\{40\}\).*#\1#p' "$_T" | head -1)
   _PKGS=$(gapps_mind_packages "$_COMMIT" "$_A")
   _COUNT=$(printf '%s\n' "$_PKGS" | grep -c . 2>/dev/null)
   [ -n "$_COUNT" ] || _COUNT=0
@@ -1530,27 +1603,24 @@ gapps_nik_releases() {
   _V="$1"
   _H=$(gapps_nik_dir_html "$_V") || return 1
   grep -oE "projects/nikgapps/files/Releases/Android-${_V}/[0-9]{2}-[A-Za-z]{3}-[0-9]{4}/" "$_H" |
-    sed 's#/$##; s#.*/##' | sort -u |
-    while IFS= read -r _F; do
-      _N=$(gapps_nik_folder_num "$_F") || continue
-      printf '%s\t%s\n' "$_N" "$_F"
-    done | sort -rn | cut -f2
+    awk -F/ '
+      BEGIN {
+        m["Jan"]="01"; m["Feb"]="02"; m["Mar"]="03"; m["Apr"]="04";
+        m["May"]="05"; m["Jun"]="06"; m["Jul"]="07"; m["Aug"]="08";
+        m["Sep"]="09"; m["Oct"]="10"; m["Nov"]="11"; m["Dec"]="12";
+      }
+      {
+        f = $(NF - 1)
+        if (seen[f]++) next
+        split(f, p, "-")
+        if (p[2] in m) printf "%s%s%s\t%s\n", p[3], m[p[2]], p[1], f
+      }
+    ' | sort -rn | cut -f2
 }
 
 gapps_nik_pick_folder() {
   _V="$1"
-  _H="$2"
-  [ -n "$_H" ] || _H=$(gapps_nik_dir_html "$_V") || return 1
-  _BEST=
-  _BESTN=0
-  for _F in $(grep -oE "projects/nikgapps/files/Releases/Android-${_V}/[0-9]{2}-[A-Za-z]{3}-[0-9]{4}/" "$_H" |
-                sed 's#/$##; s#.*/##' | sort -u); do
-    _N=$(gapps_nik_folder_num "$_F") || continue
-    if [ "$_N" -gt "$_BESTN" ] 2>/dev/null; then
-      _BESTN=$_N
-      _BEST=$_F
-    fi
-  done
+  _BEST=$(gapps_nik_releases "$_V" | head -1)
   [ -n "$_BEST" ] || return 1
   printf '%s' "$_BEST"
 }
@@ -1724,7 +1794,7 @@ gapps_fetch() {
   esac
   [ -s "$GAPPS_VARIANTS.tmp" ] || { rm -f "$GAPPS_VARIANTS.tmp"; return 1; }
   mv -f "$GAPPS_VARIANTS.tmp" "$GAPPS_VARIANTS" || return 1
-  printf '%s|%s|%s|%s\n' "$_VENDOR" "$_V" "$_A" "${_SEL:-}" > "$GAPPS_KEY.tmp" &&
+  printf '%s|%s|%s|%s\n' "$_VENDOR" "$_V" "$_A" "${_SEL:-$GAPPS_REL_FOLDER}" > "$GAPPS_KEY.tmp" &&
     mv -f "$GAPPS_KEY.tmp" "$GAPPS_KEY" || return 1
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
     "$_VENDOR" "$_V" "$_A" "$(gapps_device 2>/dev/null || printf unknown)" \
@@ -1750,50 +1820,65 @@ gapps_ensure() {
   [ -n "$_VENDOR" ] || _VENDOR=mindthegapps
   [ -n "$_V" ] || _V=$(gapps_android) || return 1
   [ -n "$_A" ] || _A=$(gapps_arch)
-  if [ "$(cat "$GAPPS_KEY" 2>/dev/null)" != "$_VENDOR|$_V|$_A|${_SEL:-}" ] ||
-     ! gapps_cache_ok || [ ! -s "$GAPPS_META" ]; then
+  _CURKEY=$(cat "$GAPPS_KEY" 2>/dev/null)
+  _MATCH=0
+  if [ "$_CURKEY" = "$_VENDOR|$_V|$_A|${_SEL:-}" ]; then
+    _MATCH=1
+  elif [ -z "$_SEL" ] && [ "$_VENDOR" = nikgapps ]; then
+    case "$_CURKEY" in
+      "$_VENDOR|$_V|$_A|"*) _MATCH=1 ;;
+    esac
+  fi
+  if [ "$_MATCH" -ne 1 ] || ! gapps_cache_ok || [ ! -s "$GAPPS_META" ]; then
     gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL" || return 1
   fi
 }
 
 gapps_json() {
-  _OLDIFS=$IFS
-  IFS="$(printf '\t')" read -r _MV _MVER _MARCH _MDEV _MDATE _MREL _MTAG _MFOLDER < "$GAPPS_META"
-  IFS=$_OLDIFS
-  case "$_MV" in
-    nikgapps) _MVNAME=NikGapps ;;
-    *) _MVNAME=MindTheGapps ;;
-  esac
-  printf '{\n'
-  printf '  "vendor": "%s",\n' "$_MVNAME"
-  printf '  "version": "%s",\n' "$_MVER"
-  printf '  "arch": "%s",\n' "$_MARCH"
-  printf '  "device": "%s",\n' "$_MDEV"
-  printf '  "releaseDate": "%s",\n' "$_MDATE"
-  printf '  "releaseVersion": "%s",\n' "$_MREL"
-  printf '  "releaseTag": "%s",\n' "$_MTAG"
-  printf '  "releaseFolder": "%s",\n' "${_MFOLDER:--}"
-  printf '  "variants": [\n'
-  _FIRST=1
-  while IFS="$(printf '\t')" read -r _ORD _ID _LABEL _NAME _SHA _SIZE _URL _COUNT _PKGS; do
-    [ -n "$_NAME" ] || continue
-    [ "$_SHA" = "-" ] && _SHA=
-    [ "$_PKGS" = "-" ] && _PKGS=
-    _PJ=
-    _OLDIFS=$IFS
-    IFS='|'
-    for _P in $_PKGS; do
-      [ -n "$_P" ] || continue
-      if [ -n "$_PJ" ]; then _PJ="$_PJ,"; fi
-      _PJ="$_PJ\"$_P\""
-    done
-    IFS=$_OLDIFS
-    [ "$_FIRST" -eq 1 ] || printf ',\n'
-    printf '    {"id": "%s", "label": "%s", "filename": "%s", "sha256": "%s", "size": %s, "url": "%s", "count": %s, "packages": [%s]}' \
-      "$_ID" "$_LABEL" "$_NAME" "$_SHA" "${_SIZE:-0}" "$_URL" "${_COUNT:-0}" "$_PJ"
-    _FIRST=0
-  done < "$GAPPS_VARIANTS"
-  printf '\n  ]\n}\n'
+  awk -F'\t' '
+    function esc(s) {
+      gsub(/\\/, "\\\\", s)
+      gsub(/"/, "\\\"", s)
+      return s
+    }
+    NR == FNR {
+      if (NR == 1) {
+        mv = ($1 == "nikgapps") ? "NikGapps" : "MindTheGapps"
+        printf "{\n"
+        printf "  \"vendor\": \"%s\",\n", esc(mv)
+        printf "  \"version\": \"%s\",\n", esc($2)
+        printf "  \"arch\": \"%s\",\n", esc($3)
+        printf "  \"device\": \"%s\",\n", esc($4)
+        printf "  \"releaseDate\": \"%s\",\n", esc($5)
+        printf "  \"releaseVersion\": \"%s\",\n", esc($6)
+        printf "  \"releaseTag\": \"%s\",\n", esc($7)
+        printf "  \"releaseFolder\": \"%s\",\n", esc($8 != "" ? $8 : "-")
+        printf "  \"variants\": [\n"
+        first = 1
+      }
+      next
+    }
+    $4 != "" {
+      sha = ($5 == "-") ? "" : $5
+      pkgs = ($9 == "-") ? "" : $9
+      pj = ""
+      if (pkgs != "") {
+        n = split(pkgs, arr, "|")
+        for (i = 1; i <= n; i++) {
+          if (arr[i] == "") continue
+          if (pj != "") pj = pj ","
+          pj = pj "\"" esc(arr[i]) "\""
+        }
+      }
+      if (!first) printf ",\n"
+      printf "    {\"id\": \"%s\", \"label\": \"%s\", \"filename\": \"%s\", \"sha256\": \"%s\", \"size\": %s, \"url\": \"%s\", \"count\": %s, \"packages\": [%s]}",
+        esc($2), esc($3), esc($4), esc(sha), ($6 != "" ? $6 : "0"), esc($7), ($8 != "" ? $8 : "0"), pj
+      first = 0
+    }
+    END {
+      printf "\n  ]\n}\n"
+    }
+  ' "$GAPPS_META" "$GAPPS_VARIANTS"
 }
 
 gapps_count() {
@@ -1816,14 +1901,7 @@ gapps_busy() {
 }
 
 gapps_status_out() {
-  [ -f "$GAPPS_STATE" ] || { printf 'STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle\n'; return 0; }
-  if gapps_busy; then
-    cat "$GAPPS_STATE"
-  elif grep -q '^STATE=running' "$GAPPS_STATE" 2>/dev/null; then
-    printf 'STATE=failed PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=INTERRUPTED\n'
-  else
-    cat "$GAPPS_STATE"
-  fi
+  ota_state_out "$GAPPS_STATE" gapps_busy
 }
 
 gapps_worker() {
@@ -1847,17 +1925,27 @@ gapps_fetch_worker() {
 gapps_verify() {
   _E="$1"
   _DEST="$2"
-  _F=$(gapps_variant "$_E" 4)
-  _H=$(gapps_variant "$_E" 5)
+  case "$_E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+  _LINE=$(sed -n "${_E}p" "$GAPPS_VARIANTS" 2>/dev/null)
+  # Split on tabs without globbing: URLs contain ? and [ which pathname
+  # expansion would otherwise mangle.
+  _OLDIFS=$IFS
+  IFS="$(printf '\t')"
+  case $- in *f*) _NOGLOB=on ;; *) _NOGLOB=off; set -f ;; esac
+  set -- $_LINE
+  [ "$_NOGLOB" = on ] || set +f
+  IFS=$_OLDIFS
+  _F="${4:-}"
+  _H="${5:-}"
   [ "$_H" = "-" ] && _H=
-  _Z=$(gapps_variant "$_E" 6)
+  _Z="${6:-}"
   [ -n "$_F" ] && [ -n "$_Z" ] || ota_fail "GAPPS_BAD_ENTRY"
   _F=$(ota_safe "${_F##*/}")
   _P="$_DEST/$_F"
   [ -f "$_P" ] || ota_fail "VERIFY_MISSING"
   _S=$(stat -c %s "$_P" 2>/dev/null)
   [ "$_S" = "$_Z" ] || ota_fail "SIZE_MISMATCH"
-  _G=$(sha256sum "$_P" 2>/dev/null | cut -d' ' -f1)
+  _G=$(hash_file "$_P")
   if [ -n "$_H" ]; then
     [ "$_G" = "$_H" ] || ota_fail "HASH_MISMATCH"
     say "OK_VERIFY NAME=$_F SIZE=$_S SHA256=$_G FILE=$_P"
@@ -1876,48 +1964,67 @@ recovery_identify() {
   _K=Unknown
   magic_ok "$_F" || { printf '%s' "$_K"; return 1; }
 
-  if strings "$_F" 2>/dev/null | grep -qi 'orangefox'; then
-    _K=OrangeFox
-  elif strings "$_F" 2>/dev/null | grep -qi 'twrp'; then
-    _K=TWRP
-  elif grep -aqi 'OrangeFox\|FOX_' "$_F" 2>/dev/null; then
-    _K=OrangeFox
-  elif grep -aqi 'TWRP\|twrp' "$_F" 2>/dev/null; then
-    _K=TWRP
-  fi
-
-  _MB=
-  if command -v magiskboot >/dev/null 2>&1; then _MB=$(command -v magiskboot); else
-    for _C in /data/adb/magisk/magiskboot /data/adb/ap/bin/magiskboot /data/adb/ksu/bin/magiskboot /data/adb/ksud/magiskboot; do
-      [ -x "$_C" ] && { _MB=$_C; break; }
-    done
-  fi
-
-  if [ -n "$_MB" ]; then
-    _TMP=/data/adb/rdes/.recovery-inspect.$$
-    mkdir -p "$_TMP/root" 2>/dev/null || _TMP=
-    if [ -n "$_TMP" ]; then
-      (cd "$_TMP" && "$_MB" unpack "$_F" >/dev/null 2>&1) || :
-      for _R in "$_TMP"/ramdisk.cpio "$_TMP"/ramdisk.cpio.*; do
-        [ -f "$_R" ] || continue
-        grep -aqi 'orangefox\|fox_' "$_R" 2>/dev/null && _K=OrangeFox
-        grep -aqi 'twrp' "$_R" 2>/dev/null && _K=TWRP
-        if command -v cpio >/dev/null 2>&1; then
-          (cd "$_TMP/root" && cpio -idu < "$_R" >/dev/null 2>&1) || :
-        fi
-      done
-      if [ -d "$_TMP/root" ]; then
-        grep -rIqi 'orangefox\|fox_' "$_TMP/root" 2>/dev/null && _K=OrangeFox
-        grep -rIqi 'twrp' "$_TMP/root" 2>/dev/null && _K=TWRP
-        if [ "$_K" = Unknown ]; then
-          grep -rIqi 'androidboot\.recovery\|/system/bin/recovery' "$_TMP/root" 2>/dev/null && _K=StockRecovery
-        fi
-      fi
-      rm -rf "$_TMP" 2>/dev/null
+  _SIG=$(stat -c '%s:%Y' "$_F" 2>/dev/null)
+  _CACHE="$ROOT/.rec-id-cache"
+  if [ -n "$_SIG" ] && [ -f "$_CACHE" ]; then
+    _HIT=$(awk -F'\t' -v f="$_F" -v s="$_SIG" '$1 == f && $2 == s { print $3; exit }' "$_CACHE" 2>/dev/null)
+    if [ -n "$_HIT" ]; then
+      printf '%s' "$_HIT"
+      return 0
     fi
   fi
 
-  [ "$_K" = Unknown ] && grep -aq 'recovery' "$_F" 2>/dev/null && _K=StockRecovery
+  # A single grep pass per signature instead of strings+grep pairs: a recovery
+  # image can be 100 MB+, so the old code scanned it up to four times.
+  if LC_ALL=C grep -aqiF -e 'orangefox' -e 'fox_' "$_F" 2>/dev/null; then
+    _K=OrangeFox
+  elif LC_ALL=C grep -aqiF 'twrp' "$_F" 2>/dev/null; then
+    _K=TWRP
+  fi
+
+  if [ "$_K" = Unknown ]; then
+    _MB=
+    if command -v magiskboot >/dev/null 2>&1; then _MB=$(command -v magiskboot); else
+      for _C in /data/adb/magisk/magiskboot /data/adb/ap/bin/magiskboot /data/adb/ksu/bin/magiskboot /data/adb/ksud/magiskboot; do
+        [ -x "$_C" ] && { _MB=$_C; break; }
+      done
+    fi
+
+    if [ -n "$_MB" ]; then
+      _TMP=/data/adb/rdes/.recovery-inspect.$$
+      mkdir -p "$_TMP/root" 2>/dev/null || _TMP=
+      if [ -n "$_TMP" ]; then
+        (cd "$_TMP" && "$_MB" unpack "$_F" >/dev/null 2>&1) || :
+        for _R in "$_TMP"/ramdisk.cpio "$_TMP"/ramdisk.cpio.*; do
+          [ -f "$_R" ] || continue
+          LC_ALL=C grep -aqiF -e 'orangefox' -e 'fox_' "$_R" 2>/dev/null && { _K=OrangeFox; break; }
+          LC_ALL=C grep -aqiF 'twrp' "$_R" 2>/dev/null && { _K=TWRP; break; }
+          if command -v cpio >/dev/null 2>&1; then
+            (cd "$_TMP/root" && cpio -idu < "$_R" >/dev/null 2>&1) || :
+          fi
+        done
+        if [ "$_K" = Unknown ] && [ -d "$_TMP/root" ]; then
+          if grep -rIqi 'orangefox\|fox_' "$_TMP/root" 2>/dev/null; then
+            _K=OrangeFox
+          elif grep -rIqi 'twrp' "$_TMP/root" 2>/dev/null; then
+            _K=TWRP
+          elif grep -rIqi 'androidboot\.recovery\|/system/bin/recovery' "$_TMP/root" 2>/dev/null; then
+            _K=StockRecovery
+          fi
+        fi
+        rm -rf "$_TMP" 2>/dev/null
+      fi
+    fi
+
+    [ "$_K" = Unknown ] && LC_ALL=C grep -aqF 'recovery' "$_F" 2>/dev/null && _K=StockRecovery
+  fi
+
+  if [ -n "$_SIG" ] && mkdir -p "$ROOT" 2>/dev/null; then
+    {
+      [ -f "$_CACHE" ] && awk -F'\t' -v f="$_F" '$1 != f' "$_CACHE" 2>/dev/null
+      printf '%s\t%s\t%s\n' "$_F" "$_SIG" "$_K"
+    } > "$_CACHE.tmp" 2>/dev/null && mv -f "$_CACHE.tmp" "$_CACHE" 2>/dev/null || rm -f "$_CACHE.tmp" 2>/dev/null
+  fi
   printf '%s' "$_K"
 }
 
@@ -1940,7 +2047,8 @@ recovery_hook_state() {
     fi
   fi
 
-  _S=$(slot)
+  # Optional argument: the active slot already resolved by the caller.
+  _S=${1:-$(slot)}
   case "$_S" in _a|a) _S=a ;; _b|b) _S=b ;; *) printf 'unknown'; return ;; esac
   _P=/dev/block/by-name/recovery_$_S
   [ -e "$_P" ] || { printf 'unknown'; return; }
@@ -1957,7 +2065,7 @@ recovery_hook_state() {
   # Match patch-orangefox.sh: some APatch releases ship magiskboot inside
   # the app APK's extracted lib directory rather than at a fixed data path.
   if [ -z "$_MB" ]; then
-    _SRC=$(find /data/app -name libmagiskboot.so 2>/dev/null | head -1)
+    _SRC=$(find /data/app -maxdepth 5 -name libmagiskboot.so 2>/dev/null | head -1)
     if [ -n "$_SRC" ] && cp "$_SRC" "$_T/magiskboot" 2>/dev/null; then
       chmod 0755 "$_T/magiskboot" 2>/dev/null
       _MB=$_T/magiskboot
@@ -1968,9 +2076,22 @@ recovery_hook_state() {
     printf 'unknown'
     return
   fi
-  if ! dd if="$_P" of="$_T/recovery.img" bs=4M 2>/dev/null \
-      || ! magic_ok "$_T/recovery.img" \
-      || ! (cd "$_T" && "$_MB" unpack -h recovery.img >/dev/null 2>&1); then
+  # Unpack straight from the block device when magiskboot supports it: this
+  # avoids writing a full 64-100 MB recovery copy to /data just to inspect it.
+  # Fall back to the copy path for magiskboot builds that cannot read nodes.
+  _UNPACKED=no
+  if magic_ok "$_P" && (cd "$_T" && "$_MB" unpack -h "$_P" >/dev/null 2>&1); then
+    _UNPACKED=yes
+  else
+    rm -rf "$_T" 2>/dev/null
+    mkdir -p "$_T" 2>/dev/null || { printf 'unknown'; return; }
+    if dd if="$_P" of="$_T/recovery.img" bs=4M 2>/dev/null \
+        && magic_ok "$_T/recovery.img" \
+        && (cd "$_T" && "$_MB" unpack -h recovery.img >/dev/null 2>&1); then
+      _UNPACKED=yes
+    fi
+  fi
+  if [ "$_UNPACKED" != yes ]; then
     rm -rf "$_T" 2>/dev/null
     printf 'unknown'
     return
@@ -1990,6 +2111,7 @@ recovery_hook_state() {
         && grep -q 'rdes-restore.sh post' "$_T/postrecoveryboot.sh" 2>/dev/null; then
       _POST=yes
     fi
+    [ "$_EARLY" = yes ] && [ "$_POST" = yes ] && break
   done
   rm -rf "$_T" 2>/dev/null
 
@@ -2005,10 +2127,10 @@ recovery_hook_state() {
 case "$ACT" in
   status)
     S=$(slot)
-    B=$(bootdev)
+    B=$(bootdev "$S")
     OFF=$(off_image)
     ON=$(on_image)
-    if [ -n "$B" ] && [ -e "$B" ] && boot_is_patched; then BSD=on; else BSD=off; fi
+    if [ -n "$B" ] && [ -e "$B" ] && boot_is_patched "$B"; then BSD=on; else BSD=off; fi
     magic_ok "$OFF" && OOK=yes || OOK=no
     magic_ok "$ON" && NOK=yes || NOK=no
     if [ -f "$DIR/root-on.zip" ] || [ -f "$MDIR/root-on.zip" ]; then ZIP=yes; else ZIP=no; fi
@@ -2061,12 +2183,14 @@ case "$ACT" in
     ;;
 
   disable)
-    backup_recoveries
     if [ ! -f "$MARK" ]; then
       : > "$MARK" 2>/dev/null
       say "CONFIRM"
       exit 0
     fi
+    # Back up both recovery slots only after the two-tap confirmation, so the
+    # first tap returns immediately instead of reading two partitions.
+    backup_recoveries
     OFF=$(off_image)
     if ! magic_ok "$OFF"; then
       rm -f "$MARK"
@@ -2076,7 +2200,10 @@ case "$ACT" in
     B=$(bootdev) || { rm -f "$MARK"; say "ERROR: Boot-Slot unbekannt."; exit 1; }
     [ -e "$B" ] || { rm -f "$MARK"; say "ERROR: $B fehlt."; exit 1; }
     ON=$(on_image)
-    if ! have_on_image && [ -f "$ROOT/images/boot-on.img" ]; then
+    # on_image() already searched dumps/Download; falling back to the default
+    # image means no user image exists. This replaces a second full scan via
+    # have_on_image().
+    if [ "$ON" = "$ROOT/images/boot-on.img" ]; then
       cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
       [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
     fi
@@ -2204,9 +2331,9 @@ case "$ACT" in
 
   doctor)
     # Read-only pre-flight check. Nothing is written or flashed here.
-    OFHOOK=$(recovery_hook_state)
     S=$(slot)
-    B=$(bootdev)
+    OFHOOK=$(recovery_hook_state "$S")
+    B=$(bootdev "$S")
     OFF=$(off_image)
     ON=$(on_image)
     ST=/data/unencrypted/rdes-on.img
@@ -2214,7 +2341,7 @@ case "$ACT" in
     [ -n "$S" ] && SOK=yes || SOK=no
     [ -n "$B" ] && [ -e "$B" ] && DOK=yes || DOK=no
     magic_ok "$B" && BM=yes || BM=no
-    boot_is_patched && BP=yes || BP=no
+    boot_is_patched "$B" && BP=yes || BP=no
     magic_ok "$OFF" && OM=yes || OM=no
     magic_ok "$ON" && NM=yes || NM=no
     magic_ok "$ST" && SM=yes || SM=no
@@ -2232,10 +2359,10 @@ case "$ACT" in
     command -v sha256sum >/dev/null 2>&1 && HT=yes
     BH=none; OH=none; NH=none; SH=none; RH=none
     if [ "$HT" = yes ]; then
-      [ "$DOK" = yes ] && BH=$(sha256sum "$B" 2>/dev/null | cut -d' ' -f1)
-      [ "$OM" = yes ] && OH=$(sha256sum "$OFF" 2>/dev/null | cut -d' ' -f1)
-      [ "$NM" = yes ] && NH=$(sha256sum "$ON" 2>/dev/null | cut -d' ' -f1)
-      [ -f "$ST" ] && SH=$(sha256sum "$ST" 2>/dev/null | cut -d' ' -f1)
+      [ "$DOK" = yes ] && BH=$(hash_file "$B")
+      [ "$OM" = yes ] && OH=$(sha_file_cached "$OFF")
+      [ "$NM" = yes ] && NH=$(sha_file_cached "$ON")
+      [ -f "$ST" ] && SH=$(sha_file_cached "$ST")
       if [ "$BP" = yes ]; then RH=$NH; else RH=$OH; fi
     fi
     RM=skip; BMAT=skip; BSM=skip
@@ -2346,11 +2473,7 @@ case "$ACT" in
     ;;
 
   ota-status)
-    if [ -f "$OTA_STATE" ]; then
-      cat "$OTA_STATE"
-    else
-      say "STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle"
-    fi
+    ota_state_out "$OTA_STATE" ota_busy
     ;;
 
   ota-device)
@@ -2488,16 +2611,12 @@ case "$ACT" in
     ;;
 
   los-status)
-    if [ -f "$LOS_STATE" ]; then
-      cat "$LOS_STATE"
-    else
-      say "STATE=idle PCT=0 GOT=0 TOTAL=0 NAME=none DETAIL=idle"
-    fi
+    ota_state_out "$LOS_STATE" los_busy
     ;;
 
   los-devices)
     C=$(los_versions | paste -sd, -)
-    D=$(ota_device 2>/dev/null) || D=none
+    D=$(los_device 2>/dev/null) || D=none
     say "VERSIONS=$C CURRENT=$D"
     ;;
 
@@ -2628,7 +2747,7 @@ case "$ACT" in
       H=${E#*:}
       F="$DEST/$N.img"
       [ -f "$F" ] || { BAD=$((BAD + 1)); continue; }
-      G=$(sha256sum "$F" 2>/dev/null | cut -d' ' -f1)
+      G=$(hash_file "$F")
       [ "$G" = "$H" ] || BAD=$((BAD + 1))
       FILES="$FILES $N.img"
     done
@@ -2702,11 +2821,19 @@ case "$ACT" in
     C=$(gapps_count) || ota_fail "GAPPS_EMPTY"
     case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
     [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
-    F=$(gapps_variant "$E" 4)
-    U=$(gapps_variant "$E" 7)
-    H=$(gapps_variant "$E" 5)
+    _LINE=$(sed -n "${E}p" "$GAPPS_VARIANTS" 2>/dev/null)
+    # Tab split with globbing disabled so URLs are taken verbatim.
+    _OLDIFS=$IFS
+    IFS="$(printf '\t')"
+    case $- in *f*) _NOGLOB=on ;; *) _NOGLOB=off; set -f ;; esac
+    set -- $_LINE
+    [ "$_NOGLOB" = on ] || set +f
+    IFS=$_OLDIFS
+    F="${4:-}"
+    H="${5:-}"
     [ "$H" = "-" ] && H=
-    Z=$(gapps_variant "$E" 6)
+    Z="${6:-}"
+    U="${7:-}"
     [ -n "$F" ] && [ -n "$U" ] && [ -n "$Z" ] || ota_fail "GAPPS_BAD_ENTRY"
     F=$(ota_safe "${F##*/}")
     [ -n "$F" ] || ota_fail "GAPPS_BAD_ENTRY"
@@ -2757,11 +2884,17 @@ case "$ACT" in
     [ -n "$S" ] || S=
     SOURCES=
     TYPES=
+    SEEN=
     for _BASE in "$DIR" "$MDIR"; do
       [ -d "$_BASE" ] || continue
       for _NAME in recovery_a.img recovery_b.img; do
         _F=$_BASE/$_NAME
         [ -f "$_F" ] || continue
+        # /sdcard and /data/media/0 often resolve to the same file; list each
+        # physical image once instead of twice under different paths.
+        _ID=$(stat -c '%d:%i' "$_F" 2>/dev/null) || _ID=$_F
+        case " $SEEN " in *" $_ID "*) continue ;; esac
+        SEEN="$SEEN $_ID"
         _K=$(recovery_identify "$_F")
         if [ -n "$SOURCES" ]; then
           SOURCES="$SOURCES|$_F"
@@ -2779,13 +2912,18 @@ case "$ACT" in
     S=$(slot)
     [ -n "$S" ] || payload_fail "NO_SLOT"
     S=${S#_}
+    case "$S" in a|b) ;; *) payload_fail "NO_SLOT" ;; esac
     B=/dev/block/by-name/recovery_$S
     [ -e "$B" ] || payload_fail "RECOVERY_DEVICE_MISSING"
     SRC=${2:-}
     [ -n "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
     case "$SRC" in
-      */recovery_a.img|*/recovery_b.img) ;;
-      *) payload_fail "RECOVERY_BAD_SOURCE";;
+      "$DIR"/recovery_a.img|"$DIR"/recovery_b.img|"$MDIR"/recovery_a.img|"$MDIR"/recovery_b.img) ;;
+      *) payload_fail "RECOVERY_BAD_TARGET" ;;
+    esac
+    case "$SRC" in
+      */recovery_"$S".img) ;;
+      *) payload_fail "RECOVERY_WRONG_SLOT" ;;
     esac
     [ -f "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
     magic_ok "$SRC" || payload_fail "RECOVERY_INVALID"

@@ -9,6 +9,22 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v1.8.3: reliability, performance and documentation
+
+- Fixed stale download states that could leave crDroid, LineageOS or GApps
+  polling forever after a worker crash or reboot.
+- Sped up recovery identification with a size/mtime cache and single-pass
+  signature detection, and reuse resolved slots and boot devices.
+- Moved recovery backups after the two-tap confirmation, so the first tap no
+  longer reads both recovery partitions.
+- Deduplicated recovery sources that point to the same file through `/sdcard`
+  and `/data/media/0`.
+- Hardened OTA and GApps field parsing against pathname expansion and cached
+  hash and manager bridge lookups.
+- Corrected the Undo/Restore instructions in all 18 languages and added
+  contextual help for **Update OrangeFox Hook** and **Delete Old Restore File**.
+- Documented the automatic Play Store reset and refreshed the READMEs.
+
 ### v1.8.2: GApps downloader, recovery reflash and product name
 
 - Added the **Download GApps** section (MindTheGapps and NikGapps with Android
@@ -59,10 +75,10 @@ assets.
 - `boot.img` is the **stock / root-off** image.
 - `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
 - User-supplied images always take priority over the built-in defaults.
-- One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
+- Two-tap **Disable Root** and confirmed **Undo Disable Root** in the WebUI.
 - **Prepare folder** and **Disable Root** both back up `recovery_a.img` and
   `recovery_b.img` into `/sdcard/Download/rdes/` before anything is flashed.
-  existing backups are never overwritten.
+  Existing backups are never overwritten.
 - OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN).
   `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
 - WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
@@ -237,7 +253,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.8.2.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v1.8.3.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
@@ -245,8 +261,10 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
    `magisk_patched*.img`) in `/sdcard/Download/rdes/`.
 5. Tap **Prepare folder** once to stage `root-on.zip` and back up the current
    patched boot image.
-6. On FBE devices, run Safety Check after an active slot change. Use **Update OrangeFox Hook** only
-   when it reports a missing hook or a pending restore script for the previous slot.
+6. On FBE devices, run Safety Check after an active slot change. Use
+   **Update OrangeFox Hook** only when it reports a missing hook or a pending
+   restore script for the previous slot. The button and its explanation appear
+   only while that check is relevant.
 
 ## WebUI
 
@@ -318,6 +336,22 @@ While the running system is still rooted, **Undo Disable Root** flashes the
 patched image back and removes the marker, ORS and staged files. After that, a
 reboot stays rooted and OrangeFox will not restore anything.
 
+### Conditional WebUI buttons
+
+Two buttons appear only when their check finds a matching condition:
+
+- **Update OrangeFox Hook** is shown in Safety Check when the active recovery
+  hook is missing or a pending restore script still targets the previous slot.
+  If only the script is missing, it rewrites the script and leaves the staged
+  image and recovery partitions untouched. If the hook is missing, it patches
+  the available recovery slots, keeps the first backups and refreshes a pending
+  script. It runs in the background and reports progress in percent.
+- **Delete Old Restore File** is shown under Instructions - Safety and Notes
+  only when a staged restore image is stale and no restore is pending. It
+  removes the outdated copy from `/data/unencrypted` and `/data/cache` without
+  flashing or rebooting. It is blocked while a restore is pending. Long-press
+  the button for a short help text in the current language.
+
 ### Optional crDroid keybox handoff
 
 crDroid keeps its TrickyStore keybox in `Settings.Secure`, which can only be
@@ -364,10 +398,22 @@ installed in this version. The WebUI shows a toast when a keybox file is found
 
 ### Reset Play Store data
 
-**Reset Play Store** force-stops Google Play Services, Play Store and GSF,
-then clears their data. It is a separate, confirmed action: it never runs as
-part of Disable Root, Undo or the keybox handoff. Use it if Play Integrity still
-shows a cached result after the keybox change.
+Both **Disable Root** and **Undo Disable Root** clear Play Store, Play Services
+and GSF data automatically after the boot image is written and before the
+reboot. This is deliberate:
+
+- The toggle still runs with root available. After the reboot root is off, so
+  the WebUI can no longer run `pm clear`.
+- Play Integrity and Play Store cache the previous certification result.
+  Clearing the data forces a fresh check against the new boot state, so a
+  cached result cannot make the toggle look unsuccessful.
+- The reset is best effort. If it fails, the toggle still completes and the
+  WebUI shows a note. The manual button remains available.
+
+**Reset Play Store** next to the keybox button runs the same reset on demand.
+It force-stops Google Play Services, Play Store and GSF, then clears their data.
+Google accounts normally remain, but Play services and the store reconfigure
+and resync. The keybox handoff itself never starts this reset automatically.
 
 ### Manual fallback
 

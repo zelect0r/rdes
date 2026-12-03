@@ -6,6 +6,7 @@ set -e
 W=/data/local/tmp/rdes-patch
 B=/sdcard/Download/rdes/recovery-backup
 mkdir -p "$W" "$B" /sdcard/Download/rdes
+trap 'rm -rf "$W"' EXIT INT TERM
 
 say() { printf '%s\n' "$*"; }
 die() { say "ERROR: $*"; exit 1; }
@@ -33,7 +34,7 @@ find_magiskboot() {
            /data/adb/ksu/bin/magiskboot /data/adb/modules/*/tools/magiskboot; do
     [ -f "$f" ] && { printf '%s' "$f"; return; }
   done
-  find /data/app -name libmagiskboot.so 2>/dev/null | head -1
+  find /data/app -maxdepth 5 -name libmagiskboot.so 2>/dev/null | head -1
 }
 
 progress 1 locating_magiskboot
@@ -63,6 +64,7 @@ patch_slot() {
   fi
   progress_slot 15 backed_up
 
+  rm -rf "$D"
   mkdir -p "$D"
   dd if="$P" of="$D/current.img" bs=4M 2>/dev/null || die "cannot read recovery_$S"
   [ "$(dd if="$D/current.img" bs=8 count=1 2>/dev/null)" = ANDROID! ] || die "recovery_$S is not an Android boot image"
