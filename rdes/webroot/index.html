@@ -479,6 +479,7 @@
     <button data-icon="⌕︎" class="sec" id="btnOtaFetch" type="button" data-i18n="otaFetch">Fetch OTA List</button>
     <select id="otaEntry" aria-label="OTA build"></select>
   </div>
+  <div id="otaFetchLine" data-i18n="otaIdle">No OTA list loaded.</div>
   <div class="row-label" data-i18n="otaThreads">Threads (1-16)</div>
   <div class="row">
     <input id="otaThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
@@ -11292,7 +11293,8 @@ async function waitOtaFetch() {
     if (st.STATE === 'done') return;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
     if (st.DETAIL && st.DETAIL !== 'idle') {
-      otaProgress.textContent = t('otaFetching') + ' · ' + st.DETAIL;
+      const fl = document.getElementById('otaFetchLine');
+      if (fl) fl.textContent = t('otaFetching') + ' · ' + st.DETAIL;
     }
     await new Promise(r => setTimeout(r, 500));
   }
