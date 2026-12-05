@@ -199,6 +199,79 @@ hash_file() {
   printf '%s' "${_HF%% *}"
 }
 
+# True when a basename is a recovery image candidate. The slot backups plus
+# custom builds such as OrangeFox-R11.3-OPKONA-V33.img are accepted, so a
+# recovery kept in the working folder is never invisible to the UI.
+recovery_name_ok() {
+  case "$1" in
+    recovery_a.img|recovery_b.img) return 0 ;;
+  esac
+  _RN=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  case "$_RN" in
+    *orangefox*.img|*twrp*.img|*recovery*.img) return 0 ;;
+  esac
+  return 1
+}
+
+# Validate a recovery path coming from the WebUI. Only the working folder is
+# accepted, and the other slot's named backup is refused by the caller.
+recovery_src_ok() {
+  _RP=$1
+  case "$_RP" in
+    *..*|*'|'*|*';'*|*'&'*|*"'"*) return 1 ;;
+  esac
+  case "$_RP" in
+    "$DIR"/*|"$MDIR"/*) ;;
+    *) return 1 ;;
+  esac
+  [ -f "$_RP" ] || return 1
+  recovery_name_ok "${_RP##*/}" || return 1
+  return 0
+}
+
+# Compare the first SIZE bytes of a written partition with the source image.
+# A silent short write or a wrong target then fails loudly instead of ending in
+# an unbootable slot. Both files are around 100 MB, so one extra pass is cheap.
+verify_write() {
+  _VS=$1
+  _VD=$2
+  [ -f "$_VS" ] && [ -e "$_VD" ] || return 1
+  _VZ=$(stat -c '%s' "$_VS" 2>/dev/null) || return 1
+  case "$_VZ" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$_VZ" -gt 0 ] || return 1
+  _VW=$(hash_file "$_VS")
+  [ -n "$_VW" ] || return 1
+  _VB=$(( (_VZ + 1048575) / 1048576 ))
+  _VG=$(dd if="$_VD" bs=1048576 count="$_VB" 2>/dev/null | head -c "$_VZ" | sha256sum 2>/dev/null)
+  _VG=${_VG%% *}
+  [ "$_VG" = "$_VW" ] || return 1
+  printf '%s' "$_VW"
+}
+
+# Bounded audit trail for partition writes, readable after a failed flash.
+sysupd_log() {
+  mkdir -p "$ROOT" 2>/dev/null || return 0
+  _LT=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+  printf '%s %s\n' "$_LT" "$*" >> "$ROOT/sysupd-actions.log" 2>/dev/null
+  _LN=$(wc -l < "$ROOT/sysupd-actions.log" 2>/dev/null)
+  case "$_LN" in ''|*[!0-9]*) _LN=0 ;; esac
+  if [ "$_LN" -gt 200 ]; then
+    tail -n 100 "$ROOT/sysupd-actions.log" > "$ROOT/sysupd-actions.log.tmp" 2>/dev/null \
+      && mv -f "$ROOT/sysupd-actions.log.tmp" "$ROOT/sysupd-actions.log" 2>/dev/null
+  fi
+  return 0
+}
+
+# The boot/recovery partitions are read-only at the block layer after an OTA
+# (sysfs ro=1, visible as EPERM on write even for root). Clear the flag so
+# the reflash can land. Best effort: the dd error capture reports the real
+# failure when this cannot clear it.
+blk_setrw() {
+  _BD=$1
+  [ -e "$_BD" ] || return 1
+  blockdev --setrw "$_BD" 2>/dev/null || return 1
+}
+
 # Diagnostic hash with a size:mtime cache for regular files. Doctor otherwise
 # re-reads every image on each run; block devices are always hashed directly.
 sha_file_cached() {
@@ -674,6 +747,17 @@ crdroid_detected() {
   return 1
 }
 
+lineageos_detected() {
+  # A crDroid fork also carries ro.lineage.* properties. Only report real
+  # LineageOS so the updater panel appears solely when LineageOS is active.
+  crdroid_detected && return 1
+  for _P in ro.lineage.version ro.lineage.device ro.lineage.build.version org.lineageos.version; do
+    _V=$(getprop "$_P" 2>/dev/null)
+    [ -n "$_V" ] && [ "$_V" != null ] && return 0
+  done
+  return 1
+}
+
 keybox_valid() {
   _F=$1
   [ -n "$_F" ] && [ -s "$_F" ] || return 1
@@ -776,6 +860,15 @@ payload_resolve() {
 payload_fail() {
   printf 'ERROR=%s\n' "$1"
   exit 1
+}
+
+# Remove the extracted payload cache after a successful dump or ROM flash, so
+# the working folder does not keep a ~1.6 GB payload-dump.bin around. The
+# source marker is removed too, so a later dump re-extracts instead of using a
+# deleted cache file.
+payload_cache_clear() {
+  rm -f "$PAYLOAD_CACHE" "$PAYLOAD_CACHE.tmp" "$PAYLOAD_MARK" 2>/dev/null
+  return 0
 }
 
 # --- crDroid OTA downloader (16 ranges, verified, never flashes/reboots) ----
@@ -1082,6 +1175,772 @@ ota_status() {
     "$1" "${2:-0}" "${3:-0}" "${4:-0}" "$(ota_safe "${5:-none}")" \
     "$(ota_safe "${6:-idle}")" > "$OTA_STATE.tmp" 2>/dev/null || return 1
   mv -f "$OTA_STATE.tmp" "$OTA_STATE" 2>/dev/null
+}
+
+# --- crDroid system updater (A/B OTA apply, never reboots) ------------------
+# The crDroid updater applies an OTA ZIP to the inactive slot through
+# update_engine. We reuse the same path instead of extracting the payload: read
+# the payload offsets from META-INF/com/android/metadata, pass the properties
+# from payload_properties.txt as headers, and follow the update_engine status.
+SU_STATE="$ROOT/sysupd-status"
+SU_LOG="$ROOT/sysupd.log"
+SU_DONE="$ROOT/sysupd-done"
+SU_WORK="$ROOT/sysupd-work"
+# update_engine cannot read /sdcard (fuse). Packages selected there are staged
+# into /data/ota_package, which carries the ota_package_file label.
+SU_STAGE=/data/ota_package/rdes-sysupd.zip
+
+# The LineageOS updater is the same engine with its own state, so both
+# sections can run independently and never confuse their status or done
+# marker. The shared functions read these globals, so a losupd action sets
+# them before calling the common implementation.
+LU_STATE="$ROOT/losupd-status"
+LU_LOG="$ROOT/losupd.log"
+LU_DONE="$ROOT/losupd-done"
+LU_WORK="$ROOT/losupd-work"
+LU_STAGE=/data/ota_package/rdes-losupd.zip
+
+losupd_setvars() {
+  SU_STATE=$LU_STATE
+  SU_LOG=$LU_LOG
+  SU_DONE=$LU_DONE
+  SU_WORK=$LU_WORK
+  SU_STAGE=$LU_STAGE
+  SU_MODE=lineage
+  SU_WORKER=losupd-worker
+  SU_LOG_LABEL=los
+}
+
+# LineageOS OTA ZIPs: the official updater folder plus Downloads, newest first,
+# each physical file once. crDroid ZIPs are excluded by name.
+losupd_sources() {
+  _SEEN=' '
+  {
+    ls -t /data/lineageos_updates/*.zip 2>/dev/null
+    ls -t /sdcard/Download/*[Ll][Ii][Nn][Ee][Aa][Gg][Ee]*.zip 2>/dev/null
+    ls -t "$DIR"/*[Ll][Ii][Nn][Ee][Aa][Gg][Ee]*.zip 2>/dev/null
+    ls -t "$MDIR"/*[Ll][Ii][Nn][Ee][Aa][Gg][Ee]*.zip 2>/dev/null
+  } | while IFS= read -r _F; do
+    [ -f "$_F" ] || continue
+    case "$_F" in *' '*) continue ;; esac
+    _FL=$(printf '%s' "$_F" | tr 'A-Z' 'a-z')
+    case "$_FL" in *crdroid*) continue ;; esac
+    _ID=$(stat -c '%d:%i' "$_F" 2>/dev/null) || _ID=$_F
+    case " $_SEEN " in *" $_ID "*) continue ;; esac
+    _SEEN="$_SEEN $_ID"
+    printf '%s|' "$_F"
+  done
+}
+
+# Shared post-flash recovery write. Uses the active global state (SU_DONE,
+# SU_WORK, ...), so both the crDroid and the LineageOS sections run the exact
+# same, verified write.
+sysupd_recovery_run() {
+  S=$(sysupd_done_slot) || payload_fail "SYSUPD_NOT_FLASHED"
+  _AV=$(slot); _AV=${_AV#_}
+  case "$_AV" in a|b) ;; *) _AV= ;; esac
+  if [ -n "$_AV" ] && [ "$_AV" = "$S" ]; then
+    sysupd_log "recovery refused: target slot $S is the active slot"
+    payload_fail "SYSUPD_WRONG_SLOT"
+  fi
+  B=/dev/block/by-name/recovery_$S
+  [ -e "$B" ] || payload_fail "RECOVERY_DEVICE_MISSING"
+  SRC=${1:-}
+  if [ -n "$SRC" ]; then
+    recovery_src_ok "$SRC" || payload_fail "RECOVERY_BAD_TARGET"
+    # A slot-named backup must match the slot that received the OTA.
+    case "${SRC##*/}" in
+      recovery_a.img) [ "$S" = a ] || payload_fail "RECOVERY_WRONG_SLOT" ;;
+      recovery_b.img) [ "$S" = b ] || payload_fail "RECOVERY_WRONG_SLOT" ;;
+    esac
+  else
+    for _BASE in "$DIR" "$MDIR"; do
+      if [ -f "$_BASE/recovery_$S.img" ]; then
+        SRC=$_BASE/recovery_$S.img
+        break
+      fi
+    done
+  fi
+  [ -n "$SRC" ] || payload_fail "SYSUPD_RECOVERY_MISSING"
+  magic_ok "$SRC" || payload_fail "RECOVERY_INVALID"
+  _VA=$(slot)
+  sysupd_log "recovery start slot=$S active=${_VA#_} src=$SRC dev=$B"
+  backup_recoveries
+  if blk_setrw "$B"; then
+    sysupd_log "recovery setrw ok dev=$B"
+  else
+    sysupd_log "recovery setrw fail dev=$B"
+  fi
+  mkdir -p "$SU_WORK" 2>/dev/null || :
+  _DDERR=$SU_WORK/dd-err.$$
+  if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
+    # A transient device busy right after the OTA is possible; retry once
+    # before giving up.
+    sleep 2
+    if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
+      sysupd_log "recovery FAIL dd slot=$S src=$SRC dev=$B err=$(tr '\n' ' ' < "$_DDERR" 2>/dev/null | head -c 200)"
+      rm -f "$_DDERR" 2>/dev/null
+      payload_fail "RECOVERY_DD_FAILED"
+    fi
+  fi
+  rm -f "$_DDERR" 2>/dev/null
+  sync
+  if ! _VR=$(verify_write "$SRC" "$B"); then
+    sysupd_log "recovery FAIL verify slot=$S src=$SRC dev=$B"
+    payload_fail "RECOVERY_VERIFY"
+  fi
+  sysupd_log "recovery OK slot=$S src=$SRC dev=$B sha=$_VR"
+  say "OK_SYSUPD_RECOVERY:$S:$SRC"
+}
+
+# Shared post-flash boot write, same pattern as the recovery write.
+sysupd_boot_run() {
+  root_kind >/dev/null || payload_fail "SYSUPD_NO_APATCH"
+  S=$(sysupd_done_slot) || payload_fail "SYSUPD_NOT_FLASHED"
+  _AV=$(slot); _AV=${_AV#_}
+  case "$_AV" in a|b) ;; *) _AV= ;; esac
+  if [ -n "$_AV" ] && [ "$_AV" = "$S" ]; then
+    sysupd_log "boot refused: target slot $S is the active slot"
+    payload_fail "SYSUPD_WRONG_SLOT"
+  fi
+  B=/dev/block/by-name/boot_$S
+  [ -e "$B" ] || payload_fail "SYSUPD_BOOT_DEV_MISSING"
+  IMG=${1:-}
+  if [ -n "$IMG" ]; then
+    case "$IMG" in
+      *..*|*'|'*|*';'*|*'&'*|*"'"*) payload_fail "SYSUPD_BAD_TARGET" ;;
+      "$DIR"/*|"$MDIR"/*|"$ROOT/images/"*|"$SU_WORK/"*) ;;
+      *) payload_fail "SYSUPD_BAD_TARGET" ;;
+    esac
+    [ -f "$IMG" ] || payload_fail "SYSUPD_NO_BOOT"
+  else
+    # The already patched boot image from the working folder is used first.
+    # That is the image the user prepared for APatch, KernelSU or Magisk.
+    # The live boot image of the running slot is only the fallback.
+    IMG=$(on_image) || IMG=
+    if [ -z "$IMG" ] || [ ! -f "$IMG" ]; then
+      IMG=$(sysupd_carry_boot) || IMG=
+    fi
+  fi
+  [ -n "$IMG" ] && [ -f "$IMG" ] || payload_fail "SYSUPD_NO_BOOT"
+  magic_ok "$IMG" || payload_fail "SYSUPD_BOOT_INVALID"
+  _VA=$(slot)
+  sysupd_log "boot start slot=$S active=${_VA#_} src=$IMG dev=$B"
+  if blk_setrw "$B"; then
+    sysupd_log "boot setrw ok dev=$B"
+  else
+    sysupd_log "boot setrw fail dev=$B"
+  fi
+  mkdir -p "$SU_WORK" 2>/dev/null || :
+  _DDERR=$SU_WORK/dd-err.$$
+  if ! dd if="$IMG" of="$B" bs=4M 2>"$_DDERR"; then
+    sleep 2
+    if ! dd if="$IMG" of="$B" bs=4M 2>"$_DDERR"; then
+      sysupd_log "boot FAIL dd slot=$S src=$IMG dev=$B err=$(tr '\n' ' ' < "$_DDERR" 2>/dev/null | head -c 200)"
+      rm -f "$_DDERR" 2>/dev/null
+      payload_fail "SYSUPD_BOOT_DD_FAILED"
+    fi
+  fi
+  rm -f "$_DDERR" 2>/dev/null
+  sync
+  if ! _VB=$(verify_write "$IMG" "$B"); then
+    sysupd_log "boot FAIL verify slot=$S src=$IMG dev=$B"
+    payload_fail "SYSUPD_BOOT_VERIFY"
+  fi
+  sysupd_log "boot OK slot=$S src=$IMG dev=$B sha=$_VB"
+  say "OK_SYSUPD_BOOT:$S:$IMG"
+}
+
+apatch_detected() {
+  [ -e /data/adb/apd ] && return 0
+  [ -e /data/adb/ap/bin/kptools ] && return 0
+  [ -d /data/adb/ap ] && return 0
+  return 1
+}
+
+# Which root system patched the boot image of the running slot. APatch,
+# KernelSU and Magisk all patch the boot partition in place, so the patched
+# image can be carried over to the slot that received the OTA.
+root_kind() {
+  if apatch_detected; then printf 'apatch'; return 0; fi
+  if [ -d /data/adb/ksu ] || [ -e /data/adb/ksu/bin/ksud ]; then
+    printf 'kernelsu'; return 0
+  fi
+  if [ -d /data/adb/magisk ] || [ -e /data/adb/magisk/magiskinit ] ||
+     [ -x /sbin/magisk ] || [ -x /debug_ramdisk/magisk ]; then
+    printf 'magisk'; return 0
+  fi
+  if command -v magisk >/dev/null 2>&1; then printf 'magisk'; return 0; fi
+  return 1
+}
+
+# Copy the boot image of the running slot. The live partition already carries
+# the root patch of APatch, KernelSU or Magisk, so it is a safe fallback when
+# the working folder holds no patched boot image.
+sysupd_carry_boot() {
+  _A=$(slot); _A=${_A#_}
+  case "$_A" in a|b) ;; *) return 1 ;; esac
+  _SRC=/dev/block/by-name/boot_$_A
+  [ -e "$_SRC" ] || return 1
+  mkdir -p "$SU_WORK" 2>/dev/null || return 1
+  _DST=$SU_WORK/boot-carry.img
+  rm -f "$_DST" 2>/dev/null
+  dd if="$_SRC" of="$_DST" bs=4M 2>/dev/null || {
+    rm -f "$_DST" 2>/dev/null
+    return 1
+  }
+  sync
+  printf '%s' "$_DST"
+}
+
+inactive_slot() {
+  _S=$(slot)
+  _S=${_S#_}
+  case "$_S" in
+    a) printf 'b' ;;
+    b) printf 'a' ;;
+    *) return 1 ;;
+  esac
+}
+
+# SPL of the installed ROM. The runtime property can be raised by an integrity
+# module, so the value is read from the build.prop of the running ROM instead
+# of the spoofable runtime property.
+installed_spl() {
+  _S=
+  for _F in /system/build.prop /system/etc/build.prop; do
+    [ -f "$_F" ] || continue
+    _S=$(sed -n 's/^ro\.build\.version\.security_patch=//p' "$_F" 2>/dev/null \
+      | head -1 | tr -d '\r')
+    [ -n "$_S" ] && break
+  done
+  [ -n "$_S" ] || _S=$(getprop ro.build.version.security_patch 2>/dev/null)
+  printf '%s' "$_S"
+}
+
+# Post-flash target slot, or nothing once the reboot already switched to it.
+sysupd_done_slot() {
+  [ -f "$SU_DONE" ] || return 1
+  _D=$(cat "$SU_DONE" 2>/dev/null)
+  case "$_D" in a|b) ;; *) return 1 ;; esac
+  _A=$(slot)
+  _A=${_A#_}
+  if [ "$_D" = "$_A" ]; then
+    rm -f "$SU_DONE" 2>/dev/null
+    return 1
+  fi
+  printf '%s' "$_D"
+}
+
+sysupd_busy() {
+  [ -f "$SU_STATE" ] || return 1
+  grep -q '^STATE=running' "$SU_STATE" 2>/dev/null || return 1
+  _P=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$SU_STATE" 2>/dev/null)
+  [ -n "$_P" ] && kill -0 "$_P" 2>/dev/null
+}
+
+sysupd_status() {
+  # state pct detail [slot] [pid] [size]
+  mkdir -p "$ROOT" 2>/dev/null || return 1
+  printf 'STATE=%s PCT=%s DETAIL=%s SLOT=%s PID=%s SIZE=%s\n' \
+    "$1" "${2:-0}" "$(ota_safe "${3:-idle}")" "${4:-none}" "${5:-}" "${6:-${SU_SIZE:-0}}" \
+    > "$SU_STATE.tmp" 2>/dev/null || return 1
+  mv -f "$SU_STATE.tmp" "$SU_STATE" 2>/dev/null
+}
+
+# Never report a crashed worker as running forever. A record touched within the
+# last 20 seconds or owned by a live worker is trusted; anything else becomes
+# INTERRUPTED so the WebUI can stop polling.
+sysupd_state_out() {
+  if [ ! -f "$SU_STATE" ]; then
+    printf 'STATE=idle PCT=0 DETAIL=idle SLOT=none SIZE=0\n'
+    return 0
+  fi
+  if grep -q '^STATE=running' "$SU_STATE" 2>/dev/null && ! sysupd_busy; then
+    _NOW=$(date +%s 2>/dev/null)
+    _MT=$(stat -c %Y "$SU_STATE" 2>/dev/null)
+    if [ -n "$_NOW" ] && [ -n "$_MT" ] && [ $((_NOW - _MT)) -ge 20 ]; then
+      printf 'STATE=failed PCT=0 DETAIL=INTERRUPTED SLOT=none SIZE=0\n'
+      return 0
+    fi
+  fi
+  cat "$SU_STATE"
+}
+
+# List candidate OTA ZIPs, newer folders first, each physical file once.
+sysupd_sources() {
+  {
+    ls -t /data/crdroid_updates/*.zip 2>/dev/null
+    ls -t /sdcard/Download/*[Cc][Rr][Dd][Rr][Oo][Ii][Dd]*.zip 2>/dev/null
+    ls -t "$DIR"/*[Cc][Rr][Dd][Rr][Oo][Ii][Dd]*.zip 2>/dev/null
+    ls -t "$MDIR"/*[Cc][Rr][Dd][Rr][Oo][Ii][Dd]*.zip 2>/dev/null
+  } | while IFS= read -r _F; do
+    [ -f "$_F" ] || continue
+    case "$_F" in *' '*) continue ;; esac
+    _ID=$(stat -c '%d:%i' "$_F" 2>/dev/null) || _ID=$_F
+    case " $_SEEN " in *" $_ID "*) continue ;; esac
+    _SEEN="$_SEEN $_ID"
+    printf '%s|' "$_F"
+  done
+}
+
+# Recovery images that can be written to the slot that received the OTA.
+sysupd_recovery_list() {
+  _S=$1
+  _MODE=${2:-paths}
+  case "$_S" in a|b) ;; *) _S= ;; esac
+  _SEEN=' '
+  # The slot backups first, then custom recovery builds from the folder. The
+  # target-slot filter only applies to the named backups; a custom image is
+  # always listed and can be written to either slot. The same physical file
+  # is listed once even when both folder paths resolve, so the name is the
+  # dedup key (dev:ino differs across the /sdcard fuse mount).
+  for _N in recovery_a.img recovery_b.img; do
+    if [ -n "$_S" ]; then
+      case "$_N" in recovery_"$_S".img) ;; *) continue ;; esac
+    fi
+    for _B in "$DIR" "$MDIR"; do
+      if [ -f "$_B/$_N" ]; then
+        sysupd_recovery_emit "$_B/$_N" "$_MODE"
+        _SEEN="$_SEEN$_N "
+        break
+      fi
+    done
+  done
+  for _B in "$DIR" "$MDIR"; do
+    [ -d "$_B" ] || continue
+    for _F in "$_B"/*.img; do
+      [ -f "$_F" ] || continue
+      _N=${_F##*/}
+      case "$_N" in recovery_a.img|recovery_b.img) continue ;; esac
+      recovery_name_ok "$_N" || continue
+      case "$_SEEN" in *" $_N "*) continue ;; esac
+      _SEEN="$_SEEN$_N "
+      sysupd_recovery_emit "$_F" "$_MODE"
+    done
+  done
+}
+
+sysupd_recovery_emit() {
+  if [ "$2" = types ]; then
+    _ET=$(recovery_identify "$1" 2>/dev/null) || _ET=Unknown
+    [ -n "$_ET" ] || _ET=Unknown
+    printf '%s|' "$_ET"
+  else
+    printf '%s|' "$1"
+  fi
+}
+
+# Patched boot images that can be written to the slot that received the OTA.
+# The same physical file is listed once even when both folder paths resolve.
+sysupd_boot_list() {
+  _SEEN=' '
+  for _P in 'apatch-on-*.img' 'apatch*.img' 'magisk_patched*.img' \
+            'magisk*.img' 'kernelsu*.img' 'ksu*.img' 'rooted*.img' \
+            'boot-patched*.img' 'boot_patched*.img' 'patched*.img'; do
+    for _B in "$DIR" "$MDIR"; do
+      for _F in "$_B"/$_P; do
+        [ -f "$_F" ] || continue
+        case "$_F" in *' '*) continue ;; esac
+        _N=${_F##*/}
+        case "$_SEEN" in *" $_N "*) continue ;; esac
+        _SEEN="$_SEEN$_N "
+        printf '%s|' "$_F"
+      done
+    done
+  done
+  if [ -f "$ROOT/images/boot-on.img" ]; then
+    printf '%s|' "$ROOT/images/boot-on.img"
+  fi
+}
+
+# Validate a crDroid A/B OTA ZIP and print the payload offsets update_engine
+# needs. Rejects metadata that does not name this device.
+sysupd_meta() {
+  _Z=$1
+  [ -f "$_Z" ] && [ -r "$_Z" ] || return 1
+  unzip -l "$_Z" 2>/dev/null | grep -q 'payload.bin' || return 1
+  unzip -l "$_Z" 2>/dev/null | grep -q 'payload_properties.txt' || return 1
+  _M=$(unzip -p "$_Z" META-INF/com/android/metadata 2>/dev/null | tr -d '\r')
+  [ -n "$_M" ] || return 1
+  printf '%s\n' "$_M" | grep -qx 'ota-type=AB' || return 1
+  _PRE=$(printf '%s\n' "$_M" | sed -n 's/^pre-device=//p' | head -1)
+  [ -n "$_PRE" ] || return 1
+  # The pre-device codename differs per ROM (e.g. `kebab` vs `OnePlus8T`).
+  # Match any identity property, case-insensitively.
+  _PM=$(printf '%s' "$_PRE" | tr 'A-Z' 'a-z')
+  _MATCH=
+  for _P in ro.product.device ro.crdroid.device ro.lineage.device ro.build.product ro.product.name ro.product.model; do
+    _PV=$(getprop "$_P" 2>/dev/null)
+    [ -n "$_PV" ] || continue
+    _PL=$(printf '%s' "$_PV" | tr 'A-Z' 'a-z')
+    [ "$_PL" = "$_PM" ] && { _MATCH=1; break; }
+  done
+  [ -n "$_MATCH" ] || return 1
+  _FILES=$(printf '%s\n' "$_M" | sed -n 's/^ota-streaming-property-files=//p' | head -1)
+  [ -n "$_FILES" ] || _FILES=$(printf '%s\n' "$_M" | sed -n 's/^ota-property-files=//p' | head -1)
+  [ -n "$_FILES" ] || return 1
+  _POFF=$(printf '%s\n' "$_FILES" | tr ',' '\n' | awk -F: '$1=="payload.bin" {print $2; exit}')
+  _PSIZE=$(printf '%s\n' "$_FILES" | tr ',' '\n' | awk -F: '$1=="payload.bin" {print $3; exit}')
+  _HOFF=$(printf '%s\n' "$_FILES" | tr ',' '\n' | awk -F: '$1=="payload_properties.txt" {print $2; exit}')
+  _HSIZE=$(printf '%s\n' "$_FILES" | tr ',' '\n' | awk -F: '$1=="payload_properties.txt" {print $3; exit}')
+  for _N in "$_POFF" "$_PSIZE" "$_HOFF" "$_HSIZE"; do
+    case "$_N" in ''|*[!0-9]*) return 1 ;; esac
+  done
+  [ "$_POFF" -gt 0 ] 2>/dev/null || return 1
+  [ "$_PSIZE" -gt 0 ] 2>/dev/null || return 1
+  [ "$_HSIZE" -gt 0 ] 2>/dev/null || return 1
+  _POST_TS=$(printf '%s\n' "$_M" | sed -n 's/^post-timestamp=//p' | head -1)
+  _POST_SPL=$(printf '%s\n' "$_M" | sed -n 's/^post-security-patch-level=//p' | head -1)
+  printf 'PAYLOAD_OFF=%s PAYLOAD_SIZE=%s PROPS_OFF=%s PROPS_SIZE=%s POST_TS=%s POST_SPL=%s\n' \
+    "$_POFF" "$_PSIZE" "$_HOFF" "$_HSIZE" "${_POST_TS:-0}" "${_POST_SPL:-}"
+}
+
+# Compare a candidate ZIP against the installed build.
+#   _DG=0  normal update
+#   _DG=1  downgrade: older build with the installed or a newer SPL
+#   _DG=2  rejected: lower SPL, or a downgrade that cannot be verified
+# The security patch level is the anti-rollback gate. A build that is older
+# but carries the same or a newer SPL is a legal downgrade.
+sysupd_eval_build() {
+  _PTS=$(printf '%s\n' "$1" | sed -n 's/.*POST_TS=\([0-9]*\).*/\1/p')
+  _SPL=$(printf '%s\n' "$1" | sed -n 's/.*POST_SPL=\([^ ]*\).*/\1/p')
+  case "$_PTS" in ''|*[!0-9]*) _PTS=0 ;; esac
+  _CUR=$(getprop ro.build.date.utc 2>/dev/null)
+  case "$_CUR" in ''|*[!0-9]*) _CUR=0 ;; esac
+  _INST_SPL=$(installed_spl)
+  _DG=0
+  if [ -n "$_SPL" ] && [ -n "$_INST_SPL" ]; then
+    # A lower SPL is an anti-rollback risk, even when the build timestamp is
+    # equal or newer.
+    awk -v a="$_SPL" -v b="$_INST_SPL" 'BEGIN{exit !(a<b)}' && _DG=2
+  fi
+  if [ "$_DG" -eq 0 ] && [ "$_PTS" -gt 0 ] && [ "$_PTS" -lt "$_CUR" ] 2>/dev/null; then
+    # An older build is accepted when its SPL can be compared and is not
+    # lower than the installed one.
+    if [ -n "$_SPL" ] && [ -n "$_INST_SPL" ]; then
+      _DG=1
+    else
+      _DG=2
+    fi
+  fi
+}
+
+# Make the target slot active so the next reboot boots the new build.
+# update_engine asks the boot control HAL to switch on reboot, but that switch
+# can fail on devices without a working HAL. The slot number convention is
+# read back from the tool instead of being guessed.
+sysupd_activate_slot() {
+  _S=$1
+  case "$_S" in a|b) ;; *) return 1 ;; esac
+  _C=
+  for _P in /system/bin/bootctl /vendor/bin/bootctl /system/bin/bootctl.sh; do
+    [ -x "$_P" ] && { _C=$_P; break; }
+  done
+  [ -n "$_C" ] || return 1
+  _NOW=$("$_C" get-current-slot 2>/dev/null | tr -d '\r\n ')
+  case "$_NOW" in
+    0|a|_a) _NOW=0 ;;
+    1|b|_b) _NOW=1 ;;
+    *) return 1 ;;
+  esac
+  case "$_S" in
+    a) _WANT=0 ;;
+    b) _WANT=1 ;;
+  esac
+  # Only ever activate the slot that is not current, so a wrong target cannot
+  # make the running slot unbootable.
+  [ "$_NOW" != "$_WANT" ] || return 1
+  "$_C" set-active-boot-slot "$_WANT" >/dev/null 2>&1 && return 0
+  "$_C" set-active "$_WANT" >/dev/null 2>&1 || return 1
+  return 0
+}
+
+# Read only pre-check for the WebUI. Reports what a flash would do before the
+# user confirms, so an unusable ZIP never reaches the writer.
+sysupd_meta_info() {
+  _Z=$1
+  [ -n "$_Z" ] || payload_fail "SYSUPD_SOURCE_MISSING"
+  case "$_Z" in
+    /sdcard/Download/*|/data/media/0/Download/*|/data/crdroid_updates/*|/data/lineageos_updates/*) ;;
+    *) payload_fail "SYSUPD_BAD_TARGET" ;;
+  esac
+  case "$_Z" in
+    *..*|*'|'*|*';'*|*'&'*|*"'"*) payload_fail "SYSUPD_BAD_TARGET" ;;
+  esac
+  [ -f "$_Z" ] || payload_fail "SYSUPD_SOURCE_MISSING"
+  _META=$(sysupd_meta "$_Z") || payload_fail "SYSUPD_INVALID"
+  sysupd_eval_build "$_META"
+  _SLOT=$(inactive_slot) || _SLOT=none
+  _RSPL=$(printf '%s\n' "$_META" | sed -n 's/.*POST_SPL=\([^ ]*\).*/\1/p')
+  [ -n "$_RSPL" ] || _RSPL=none
+  _INST=$(installed_spl)
+  [ -n "$_INST" ] || _INST=none
+  _RTS=$(printf '%s\n' "$_META" | sed -n 's/.*POST_TS=\([0-9]*\).*/\1/p')
+  [ -n "$_RTS" ] || _RTS=0
+  say "OK=1 SLOT=$_SLOT DG=$_DG SPL=$_RSPL INST_SPL=$_INST POST_TS=$_RTS"
+}
+
+sysupd_start() {
+  _Z=$1
+  if [ "$SU_MODE" != lineage ]; then
+    crdroid_detected || payload_fail "SYSUPD_NO_CRDROID"
+  fi
+  [ -n "$_Z" ] || payload_fail "SYSUPD_SOURCE_MISSING"
+  case "$_Z" in
+    /sdcard/Download/*|/data/media/0/Download/*|/data/crdroid_updates/*|/data/lineageos_updates/*) ;;
+    *) payload_fail "SYSUPD_BAD_TARGET" ;;
+  esac
+  case "$_Z" in
+    *..*|*'|'*|*';'*|*'&'*|*"'"*) payload_fail "SYSUPD_BAD_TARGET" ;;
+  esac
+  [ -f "$_Z" ] || payload_fail "SYSUPD_SOURCE_MISSING"
+  _META=$(sysupd_meta "$_Z") || payload_fail "SYSUPD_INVALID"
+  _CLIENT_BIN=
+  for _P in /system/bin/update_engine_client /vendor/bin/update_engine_client; do
+    [ -x "$_P" ] && { _CLIENT_BIN=$_P; break; }
+  done
+  [ -n "$_CLIENT_BIN" ] || payload_fail "SYSUPD_NO_CLIENT"
+  _SLOT=$(inactive_slot) || payload_fail "NO_SLOT"
+  case "$_SLOT" in a|b) ;; *) payload_fail "NO_SLOT" ;; esac
+  command -v setsid >/dev/null 2>&1 || payload_fail "SYSUPD_NO_SETSID"
+  mkdir -p "$SU_WORK" 2>/dev/null || payload_fail "SYSUPD_WORK_FAILED"
+  rm -f "$SU_DONE" 2>/dev/null
+  _POFF=$(printf '%s\n' "$_META" | sed -n 's/.*PAYLOAD_OFF=\([0-9]*\).*/\1/p')
+  _PSIZE=$(printf '%s\n' "$_META" | sed -n 's/.*PAYLOAD_SIZE=\([0-9]*\).*/\1/p')
+  _HOFF=$(printf '%s\n' "$_META" | sed -n 's/.*PROPS_OFF=\([0-9]*\).*/\1/p')
+  _HSIZE=$(printf '%s\n' "$_META" | sed -n 's/.*PROPS_SIZE=\([0-9]*\).*/\1/p')
+  _PTS=$(printf '%s\n' "$_META" | sed -n 's/.*POST_TS=\([0-9]*\).*/\1/p')
+  _SPL=$(printf '%s\n' "$_META" | sed -n 's/.*POST_SPL=\([^ ]*\).*/\1/p')
+  case "$_PTS" in ''|*[!0-9]*) _PTS=0 ;; esac
+  [ "$_PTS" -gt 0 ] 2>/dev/null || payload_fail "SYSUPD_INVALID"
+  # Only the installed security patch level or a newer one may be flashed.
+  # An older build with the same SPL is a legal downgrade.
+  sysupd_eval_build "$_META"
+  [ "$_DG" = 2 ] && payload_fail "SYSUPD_OLD_BUILD"
+  _OLD=0
+  [ "$_DG" = 1 ] && _OLD=1
+  {
+    printf "JOB_ZIP='%s'\n" "$_Z"
+    printf 'JOB_OFF=%s\nJOB_SIZE=%s\nJOB_HOFF=%s\nJOB_HSIZE=%s\nJOB_SLOT=%s\n' \
+      "$_POFF" "$_PSIZE" "$_HOFF" "$_HSIZE" "$_SLOT"
+    printf "JOB_OLD=%s\nJOB_SPL='%s'\n" "$_OLD" "$_SPL"
+  } > "$SU_WORK/job" 2>/dev/null || payload_fail "SYSUPD_WORK_FAILED"
+  rm -f "$SU_STATE" "$SU_WORK/client.pid" 2>/dev/null
+  _VA=$(slot)
+  sysupd_log "${SU_LOG_LABEL:-ota} start target=$_SLOT active=${_VA#_} zip=$_Z ts=$_PTS spl=$_SPL dg=$_DG"
+  sysupd_status running 0 starting "$_SLOT" "" || payload_fail "SYSUPD_WORK_FAILED"
+  setsid sh "$0" "${SU_WORKER:-sysupd-worker}" "$SU_WORK/job" </dev/null >/dev/null 2>&1 &
+  say "STARTED=1"
+}
+
+# Prefer the APatch resetprop, then Magisk and KernelSU. update_engine reads
+# these properties at apply time, so they only need to be adjusted for the
+# duration of the worker.
+sysupd_resetprop() {
+  for _R in "$(command -v resetprop 2>/dev/null)" \
+            /data/adb/ap/bin/resetprop /data/adb/magisk/resetprop \
+            /data/adb/ksu/bin/resetprop; do
+    [ -n "$_R" ] && [ -x "$_R" ] && { printf '%s' "$_R"; return 0; }
+  done
+  return 1
+}
+
+sysupd_restore_props() {
+  [ "${_SU_PROP_SET:-0}" = 1 ] || return 0
+  [ -n "${_SU_RP:-}" ] || { _SU_PROP_SET=0; return 0; }
+  [ "${_SU_CH_SPL:-0}" = 1 ] && \
+    "$_SU_RP" -n ro.build.version.security_patch "$_SU_OLD_SPL" 2>/dev/null
+  [ "${_SU_CH_DBG:-0}" = 1 ] && \
+    "$_SU_RP" -n ro.debuggable "$_SU_OLD_DBG" 2>/dev/null
+  [ "${_SU_CH_ALLOW:-0}" = 1 ] && \
+    "$_SU_RP" -n ro.ota.allow_downgrade "$_SU_OLD_ALLOW" 2>/dev/null
+  _SU_PROP_SET=0
+  :
+}
+
+sysupd_worker() {
+  _JOB=$1
+  [ -f "$_JOB" ] || return 1
+  . "$_JOB"
+  _ZIP=${JOB_ZIP:-}
+  _OFF=${JOB_OFF:-}
+  _SIZE=${JOB_SIZE:-}
+  _HOFF=${JOB_HOFF:-}
+  _HSIZE=${JOB_HSIZE:-}
+  _TARGET=${JOB_SLOT:-}
+  _OLD=${JOB_OLD:-0}
+  _SPL=${JOB_SPL:-}
+  _ZSIZE=$(stat -c '%s' "$_ZIP" 2>/dev/null) || _ZSIZE=0
+  SU_SIZE=$_ZSIZE
+  mkdir -p "$SU_WORK" 2>/dev/null || return 1
+  trap 'sysupd_restore_props' 0
+  trap 'sysupd_restore_props; exit 143' 1 2 15
+  sysupd_status running 0 starting "$_TARGET" "$$" || return 1
+  _RUNTIME_SPL=$(getprop ro.build.version.security_patch 2>/dev/null)
+  if [ -n "$_SPL" ] && [ "$_SPL" != "$_RUNTIME_SPL" ]; then
+    # update_engine compares the runtime security patch level with the target
+    # build. Align it with the payload so the comparison uses the SPL of the
+    # ROM that is really installed.
+    _SU_RP=$(sysupd_resetprop) || {
+      sysupd_status failed 0 SYSUPD_PROP_FAILED "$_TARGET"
+      return 1
+    }
+    _SU_OLD_SPL=$_RUNTIME_SPL
+    _SU_CH_SPL=1
+    "$_SU_RP" -n ro.build.version.security_patch "$_SPL" 2>/dev/null || {
+      sysupd_status failed 0 SYSUPD_PROP_FAILED "$_TARGET"
+      return 1
+    }
+    _SU_PROP_SET=1
+  fi
+  if [ "$_OLD" = 1 ]; then
+    [ -n "${_SU_RP:-}" ] || _SU_RP=$(sysupd_resetprop) || {
+      sysupd_status failed 0 SYSUPD_PROP_FAILED "$_TARGET"
+      return 1
+    }
+    _SU_OLD_DBG=$(getprop ro.debuggable 2>/dev/null)
+    if [ "$_SU_OLD_DBG" != 1 ]; then
+      "$_SU_RP" -n ro.debuggable 1 2>/dev/null || {
+        sysupd_status failed 0 SYSUPD_PROP_FAILED "$_TARGET"
+        return 1
+      }
+      _SU_CH_DBG=1
+      _SU_PROP_SET=1
+    fi
+    _SU_OLD_ALLOW=$(getprop ro.ota.allow_downgrade 2>/dev/null)
+    if [ "$_SU_OLD_ALLOW" != true ]; then
+      "$_SU_RP" -n ro.ota.allow_downgrade true 2>/dev/null || {
+        sysupd_status failed 0 SYSUPD_PROP_FAILED "$_TARGET"
+        return 1
+      }
+      _SU_CH_ALLOW=1
+      _SU_PROP_SET=1
+    fi
+    sysupd_status running 0 preparing "$_TARGET" "$$"
+  fi
+  : > "$SU_LOG" 2>/dev/null
+  dd if="$_ZIP" bs=1 skip="$_HOFF" count="$_HSIZE" \
+    of="$SU_WORK/props" 2>/dev/null || {
+    sysupd_status failed 0 PROPS_READ "$_TARGET"; return 1; }
+  _HEADERS=$(cat "$SU_WORK/props" 2>/dev/null)
+  case "$_HEADERS" in
+    *FILE_HASH=*) ;;
+    *) sysupd_status failed 0 PROPS_INVALID "$_TARGET"; return 1 ;;
+  esac
+  # update_engine opens the payload itself. /sdcard is a fuse mount it cannot
+  # read, so stage those ZIPs into /data/ota_package first.
+  _APPLY=$_ZIP
+  _STAGED=
+  case "$_ZIP" in
+    /data/ota_package/*|/data/crdroid_updates/*) ;;
+    *)
+      _APPLY=$SU_STAGE
+      _STAGED=1
+      sysupd_status running 0 staging "$_TARGET" "$$"
+      rm -f "$_APPLY" 2>/dev/null
+      mkdir -p /data/ota_package 2>/dev/null || {
+        sysupd_status failed 0 STAGE_FAILED "$_TARGET"
+        return 1
+      }
+      cp -f "$_ZIP" "$_APPLY" 2>/dev/null || {
+        rm -f "$_APPLY" 2>/dev/null
+        sysupd_status failed 0 STAGE_FAILED "$_TARGET"
+        return 1
+      }
+      chmod 644 "$_APPLY" 2>/dev/null
+      chcon u:object_r:ota_package_file:s0 "$_APPLY" 2>/dev/null || :
+      ;;
+  esac
+  /system/bin/update_engine_client \
+    --payload="file://$_APPLY" --offset="$_OFF" --size="$_SIZE" \
+    --headers="$_HEADERS" --update --follow > "$SU_LOG" 2>&1 &
+  _CLIENT=$!
+  printf '%s\n' "$_CLIENT" > "$SU_WORK/client.pid" 2>/dev/null
+  _PCT=0
+  _DETAIL=starting
+  _RESULT=
+  while kill -0 "$_CLIENT" 2>/dev/null; do
+    _LINE=$(grep 'onStatusUpdate' "$SU_LOG" 2>/dev/null | tail -1)
+    if [ -n "$_LINE" ]; then
+      _CODE=$(printf '%s\n' "$_LINE" | sed -n 's/.*(\([0-9][0-9]*\)), *[0-9.]*).*/\1/p')
+      _FRAC=$(printf '%s\n' "$_LINE" | sed -n 's/.*), *\([0-9.][0-9.]*\)).*/\1/p')
+      case "$_LINE" in
+        *UPDATED_NEED_REBOOT*) _RESULT=ok ;;
+        *REPORTING_ERROR_EVENT*|*ATTEMPTING_ROLLBACK*) _RESULT=fail ;;
+      esac
+      case "$_CODE" in
+        6) _RESULT=ok ;;
+        7|8) _RESULT=fail ;;
+      esac
+      if [ -n "$_FRAC" ]; then
+        _PCT=$(awk -v f="$_FRAC" 'BEGIN {
+          p = int(f * 100 + 0.5)
+          if (p < 0) p = 0
+          if (p > 100) p = 100
+          printf "%d", p
+        }')
+      fi
+      _NAME=$(printf '%s\n' "$_LINE" | sed -n 's/.*\(UPDATE_STATUS_[A-Z_]*\).*/\1/p')
+      [ -n "$_NAME" ] && _DETAIL=$_NAME
+      sysupd_status running "$_PCT" "$_DETAIL" "$_TARGET" "$$"
+    fi
+    sleep 1
+  done
+  wait "$_CLIENT" 2>/dev/null
+  _RC=$?
+  rm -f "$SU_WORK/client.pid" 2>/dev/null
+  if [ "$_RESULT" != ok ]; then
+    _ERR=$(sed -n 's/.*onPayloadApplicationComplete(ErrorCode::\([A-Za-z0-9_]*\).*/\1/p' "$SU_LOG" 2>/dev/null | tail -1)
+    [ -n "$_ERR" ] && _DETAIL=$_ERR
+  fi
+  [ -n "$_STAGED" ] && rm -f "$SU_STAGE" 2>/dev/null
+  _FINAL=fail
+  [ "$_RESULT" = ok ] && _FINAL=ok
+  [ "$_RESULT" = fail ] && _FINAL=fail
+  [ "$_RC" -eq 0 ] 2>/dev/null && [ "$_RESULT" != fail ] && _FINAL=ok
+  if [ "$_FINAL" = ok ] && grep -q 'kUpdatedButNotActive' "$SU_LOG" 2>/dev/null; then
+    # The payload was written but the new slot was not made active. Activate
+    # it here, otherwise the next reboot would stay on the old slot.
+    if sysupd_activate_slot "$_TARGET"; then
+      _DETAIL=SLOT_ACTIVATED
+    else
+      _FINAL=notactive
+    fi
+  fi
+  if [ "$_FINAL" = ok ]; then
+    # update_engine marks the slot for the next reboot. Set it explicitly as
+    # well, so the reboot always lands in the slot that received the OTA.
+    if sysupd_activate_slot "$_TARGET"; then _DETAIL=SLOT_ACTIVATED; fi
+    printf '%s\n' "$_TARGET" > "$SU_DONE" 2>/dev/null
+    _VA=$(slot)
+    sysupd_log "${SU_LOG_LABEL:-ota} done target=$_TARGET active=${_VA#_} detail=$_DETAIL log=$SU_LOG"
+    payload_cache_clear
+    sysupd_status done 100 UPDATED_NEED_REBOOT "$_TARGET"
+    return 0
+  fi
+  if [ "$_FINAL" = notactive ]; then
+    printf '%s\n' "$_TARGET" > "$SU_DONE" 2>/dev/null
+    sysupd_status notactive 100 SYSUPD_NOT_ACTIVE "$_TARGET"
+    return 1
+  fi
+  _LAST=$(sed -n 's/.*PCT=\([0-9][0-9]*\).*/\1/p' "$SU_STATE" 2>/dev/null)
+  [ -n "$_LAST" ] && _PCT=$_LAST
+  sysupd_status failed "$_PCT" "$_DETAIL" "$_TARGET"
+  return 1
+}
+
+sysupd_cancel() {
+  sysupd_busy || payload_fail "SYSUPD_IDLE"
+  /system/bin/update_engine_client --cancel >/dev/null 2>&1 || :
+  _CL=$(cat "$SU_WORK/client.pid" 2>/dev/null)
+  [ -n "$_CL" ] && kill -TERM "$_CL" 2>/dev/null
+  _WP=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$SU_STATE" 2>/dev/null)
+  [ -n "$_WP" ] && kill -TERM "$_WP" 2>/dev/null
+  rm -f "$SU_STAGE" 2>/dev/null
+  sysupd_status cancelled 0 cancelled "$(inactive_slot)"
+  rm -f "$SU_WORK/client.pid" 2>/dev/null
+  say "CANCELLED=1"
 }
 
 ota_worker() {
@@ -2016,6 +2875,17 @@ recovery_identify() {
       fi
     fi
 
+    # A custom build is usually named after the project. Use that hint when
+    # the content scan could not find a signature, e.g. a compressed ramdisk
+    # that magiskboot cannot unpack without root.
+    if [ "$_K" = Unknown ]; then
+      _BL=$(printf '%s' "${_F##*/}" | tr 'A-Z' 'a-z')
+      case "$_BL" in
+        *orangefox*) _K=OrangeFox ;;
+        *twrp*) _K=TWRP ;;
+      esac
+    fi
+
     [ "$_K" = Unknown ] && LC_ALL=C grep -aqF 'recovery' "$_F" 2>/dev/null && _K=StockRecovery
   fi
 
@@ -2146,12 +3016,107 @@ case "$ACT" in
     [ -f "$KBFILE" ] && KBB=yes || KBB=no
     [ -f "$KBKEYFILE" ] && KBK=$(cat "$KBKEYFILE" 2>/dev/null) || KBK=none
     [ -f "$KBFMTFILE" ] && KBF=$(cat "$KBFMTFILE" 2>/dev/null) || KBF=none
+    KBP=no
     KPV=$(settings get secure "$PIFKEY" 2>/dev/null)
-    if [ "$KPV" = null ] || [ -z "$KPV" ]; then KBP=no; else KBP=yes; fi
+    pif_value_valid "$KPV" && KBP=yes
+    if [ "$KBP" = no ]; then
+      [ -f "$KBPIFPATH" ] && pif_valid "$(cat "$KBPIFPATH" 2>/dev/null)" && KBP=yes
+    fi
+    if [ "$KBP" = no ]; then
+      PSRC=$(kb_pif_source 2>/dev/null)
+      [ -n "$PSRC" ] && pif_valid "$PSRC" && KBP=yes
+    fi
     [ -f "$KBPIFPATH" ] && KBPATH=$(cat "$KBPIFPATH" 2>/dev/null) || KBPATH=none
+    # Detect the ROM once: lineageos_detected() itself calls
+    # crdroid_detected(), so computing CR first avoids running the property
+    # scan twice per status call.
+    if crdroid_detected; then CR=yes; else CR=no; fi
+    if [ "$CR" = yes ]; then
+      LOS=no
+    elif lineageos_detected; then
+      LOS=yes
+    else
+      LOS=no
+    fi
+    SU_DONE=none
+    if [ -f "$ROOT/sysupd-done" ]; then
+      _SD=$(cat "$ROOT/sysupd-done" 2>/dev/null)
+      case "$_SD" in a|b) SU_DONE=$_SD ;; esac
+    fi
+    LOS_DONE=none
+    if [ -f "$ROOT/losupd-done" ]; then
+      _LD=$(cat "$ROOT/losupd-done" 2>/dev/null)
+      case "$_LD" in a|b) LOS_DONE=$_LD ;; esac
+    fi
+    # Battery and Wi-Fi state for the download/flash warnings in the WebUI.
+    _BAT=/sys/class/power_supply/battery
+    BAT_PCT=0
+    [ -r "$_BAT/capacity" ] && BAT_PCT=$(cat "$_BAT/capacity" 2>/dev/null)
+    case "$BAT_PCT" in ''|*[!0-9]*) BAT_PCT=0 ;; esac
+    BAT_CHARGING=no
+    if [ -r "$_BAT/status" ]; then
+      _BS=$(cat "$_BAT/status" 2>/dev/null)
+      case "$_BS" in *[Cc]harging*) BAT_CHARGING=yes ;; esac
+    fi
+    WIFI=no
+    if [ -e /sys/class/net/wlan0 ] && [ -r /sys/class/net/wlan0/carrier ]; then
+      [ "$(cat /sys/class/net/wlan0/carrier 2>/dev/null)" = 1 ] && WIFI=yes
+    fi
     # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
     # therefore the whole status must fit into a single line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF KB_SOURCE=$KBS KB_PATH=${KBS_PATH:-none} KB_IMPORTED=$KBI KB_BACKUP=$KBB KB_KEY=${KBK:-none} KB_FORMAT=${KBF:-none} KB_PIF=$KBP KB_PIF_PATH=${KBPATH:-none}"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF KB_SOURCE=$KBS KB_PATH=${KBS_PATH:-none} KB_IMPORTED=$KBI KB_BACKUP=$KBB KB_KEY=${KBK:-none} KB_FORMAT=${KBF:-none} KB_PIF=$KBP KB_PIF_PATH=${KBPATH:-none} CR=$CR LOS=$LOS SU_DONE=$SU_DONE LOS_DONE=$LOS_DONE BAT_PCT=$BAT_PCT BAT_CHARGING=$BAT_CHARGING WIFI=$WIFI"
+    ;;
+
+  log)
+    LOGNAME=${2:-}
+    case "$LOGNAME" in
+      actions) LOGF=$ROOT/sysupd-actions.log ;;
+      sysupd) LOGF=$ROOT/sysupd.log ;;
+      losupd) LOGF=$ROOT/losupd.log ;;
+      *) payload_fail "LOG_UNKNOWN" ;;
+    esac
+    [ -f "$LOGF" ] || payload_fail "LOG_MISSING"
+    _LSZ=$(wc -c < "$LOGF" 2>/dev/null)
+    case "$_LSZ" in ''|*[!0-9]*) _LSZ=0 ;; esac
+    if [ "$_LSZ" -gt 262144 ]; then
+      _LTMP=$ROOT/.log-view.$$
+      tail -c 262144 "$LOGF" > "$_LTMP" 2>/dev/null || payload_fail "LOG_MISSING"
+      LOGF=$_LTMP
+    else
+      _LTMP=
+    fi
+    _LB64=$(base64 < "$LOGF" 2>/dev/null | tr -d '\n')
+    [ -n "$_LTMP" ] && rm -f "$_LTMP" 2>/dev/null
+    [ -n "$_LB64" ] || payload_fail "LOG_MISSING"
+    say "LOG_B64=$_LB64"
+    ;;
+
+  flash-stats)
+    # Summarize recorded flash outcomes from the actions log. Lines look like
+    # "2026-12-05 00:20:26 recovery OK slot=a ... sha=..." or "... FAIL ...".
+    _FSLOG=$ROOT/sysupd-actions.log
+    if [ ! -f "$_FSLOG" ]; then
+      say "FLASHES=0 LAST=none OK=0 FAIL=0 RATE=0"
+      exit 0
+    fi
+    set -- $(awk '
+      / (recovery|boot|recovery-reflash) (OK|FAIL) / {
+        if ($4 == "OK") ok++
+        else fail++
+        last = $1 " " $2
+      }
+      END {
+        total = ok + fail
+        rate = (total > 0) ? int(ok * 100 / total + 0.5) : 0
+        print ok+0, fail+0, rate, last
+      }
+    ' "$_FSLOG")
+    _FOK=${1:-0}
+    _FFAIL=${2:-0}
+    _FRATE=${3:-0}
+    _FLAST=${4:-none}
+    _FTOTAL=$((_FOK + _FFAIL))
+    say "FLASHES=$_FTOTAL LAST=$_FLAST OK=$_FOK FAIL=$_FFAIL RATE=$_FRATE"
     ;;
 
   prepare)
@@ -2414,6 +3379,28 @@ case "$ACT" in
 
   crdroid)
     if crdroid_detected; then say "CRDROID=yes"; else say "CRDROID=no"; fi
+    ;;
+
+  space)
+    # Free and total storage in MiB for /data and /sdcard, so downloads can
+    # be refused before they fail on a full disk. df -P -k prints one line of
+    # 1K-blocks: total, used, available. The header is skipped with tail.
+    _DT=0; _DF=0; _ST=0; _SF=0
+    _L=$(df -P -k /data 2>/dev/null | tail -n 1)
+    if [ -n "$_L" ]; then
+      _DT=$(printf '%s\n' "$_L" | awk 'NR==1{print int($2/1024)}')
+      _DF=$(printf '%s\n' "$_L" | awk 'NR==1{print int($4/1024)}')
+    fi
+    _L=$(df -P -k /sdcard 2>/dev/null | tail -n 1)
+    if [ -n "$_L" ]; then
+      _ST=$(printf '%s\n' "$_L" | awk 'NR==1{print int($2/1024)}')
+      _SF=$(printf '%s\n' "$_L" | awk 'NR==1{print int($4/1024)}')
+    fi
+    case "$_DT" in ''|*[!0-9]*) _DT=0 ;; esac
+    case "$_DF" in ''|*[!0-9]*) _DF=0 ;; esac
+    case "$_ST" in ''|*[!0-9]*) _ST=0 ;; esac
+    case "$_SF" in ''|*[!0-9]*) _SF=0 ;; esac
+    say "DATA_TOTAL_MB=$_DT DATA_FREE_MB=$_DF SD_TOTAL_MB=$_ST SD_FREE_MB=$_SF"
     ;;
 
   clear-staged)
@@ -2752,6 +3739,9 @@ case "$ACT" in
       FILES="$FILES $N.img"
     done
     NDUMP=$(printf '%s\n' "$OUT" | sed -n 's/^DUMPED=//p')
+    if [ "$BAD" = 0 ]; then
+      payload_cache_clear
+    fi
     say "DUMPED=$NDUMP BAD=$BAD TARGET=$DEST FILES=$FILES"
     ;;
 
@@ -2882,30 +3872,9 @@ case "$ACT" in
   recovery-src)
     S=$(slot)
     [ -n "$S" ] || S=
-    SOURCES=
-    TYPES=
-    SEEN=
-    for _BASE in "$DIR" "$MDIR"; do
-      [ -d "$_BASE" ] || continue
-      for _NAME in recovery_a.img recovery_b.img; do
-        _F=$_BASE/$_NAME
-        [ -f "$_F" ] || continue
-        # /sdcard and /data/media/0 often resolve to the same file; list each
-        # physical image once instead of twice under different paths.
-        _ID=$(stat -c '%d:%i' "$_F" 2>/dev/null) || _ID=$_F
-        case " $SEEN " in *" $_ID "*) continue ;; esac
-        SEEN="$SEEN $_ID"
-        _K=$(recovery_identify "$_F")
-        if [ -n "$SOURCES" ]; then
-          SOURCES="$SOURCES|$_F"
-          TYPES="$TYPES|$_K"
-        else
-          SOURCES=$_F
-          TYPES=$_K
-        fi
-      done
-    done
-    say "SLOT=${S:-unknown} SOURCES=${SOURCES:-} TYPES=${TYPES:-}"
+    _RL=$(sysupd_recovery_list)
+    _RT=$(sysupd_recovery_list "" types)
+    say "SLOT=${S:-unknown} SOURCES=${_RL%|} TYPES=${_RT%|}"
     ;;
 
   recovery-reflash)
@@ -2917,27 +3886,140 @@ case "$ACT" in
     [ -e "$B" ] || payload_fail "RECOVERY_DEVICE_MISSING"
     SRC=${2:-}
     [ -n "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
-    case "$SRC" in
-      "$DIR"/recovery_a.img|"$DIR"/recovery_b.img|"$MDIR"/recovery_a.img|"$MDIR"/recovery_b.img) ;;
-      *) payload_fail "RECOVERY_BAD_TARGET" ;;
+    recovery_src_ok "$SRC" || payload_fail "RECOVERY_BAD_TARGET"
+    # A slot-named backup must match the active slot.
+    case "${SRC##*/}" in
+      recovery_a.img) [ "$S" = a ] || payload_fail "RECOVERY_WRONG_SLOT" ;;
+      recovery_b.img) [ "$S" = b ] || payload_fail "RECOVERY_WRONG_SLOT" ;;
     esac
-    case "$SRC" in
-      */recovery_"$S".img) ;;
-      *) payload_fail "RECOVERY_WRONG_SLOT" ;;
-    esac
-    [ -f "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
     magic_ok "$SRC" || payload_fail "RECOVERY_INVALID"
     # Preserve an existing first-copy backup before replacing the active recovery slot.
     backup_recoveries
-    if ! dd if="$SRC" of="$B" bs=4M 2>/dev/null; then
-      payload_fail "RECOVERY_DD_FAILED"
+    if blk_setrw "$B"; then
+      sysupd_log "recovery-reflash setrw ok dev=$B"
+    else
+      sysupd_log "recovery-reflash setrw fail dev=$B"
     fi
+    # The standalone section may run before any OTA worker, so the work folder
+    # is not guaranteed to exist yet; the dd error file needs it.
+    mkdir -p "$SU_WORK" 2>/dev/null || :
+    _DDERR=$SU_WORK/dd-err.$$
+    if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
+      sleep 2
+      if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
+        sysupd_log "recovery-reflash FAIL dd slot=$S src=$SRC dev=$B err=$(tr '\n' ' ' < "$_DDERR" 2>/dev/null | head -c 200)"
+        rm -f "$_DDERR" 2>/dev/null
+        payload_fail "RECOVERY_DD_FAILED"
+      fi
+    fi
+    rm -f "$_DDERR" 2>/dev/null
     sync
+    if ! _VR=$(verify_write "$SRC" "$B"); then
+      sysupd_log "recovery-reflash FAIL verify slot=$S src=$SRC dev=$B"
+      payload_fail "RECOVERY_VERIFY"
+    fi
+    sysupd_log "recovery-reflash OK slot=$S src=$SRC dev=$B sha=$_VR"
     say "OK_RECOVERY:$S:$SRC"
     ;;
 
+  sysupd-src)
+    SU_SRC=$(sysupd_sources)
+    SU_ACTIVE=$(slot)
+    SU_ACTIVE=${SU_ACTIVE#_}
+    [ -n "$SU_ACTIVE" ] || SU_ACTIVE=none
+    SU_DONE_SLOT=$(sysupd_done_slot) || SU_DONE_SLOT=none
+    if apatch_detected; then SU_APATCH=yes; else SU_APATCH=no; fi
+    SU_ROOT=$(root_kind) || SU_ROOT=none
+    SU_INACTIVE=$(inactive_slot) || SU_INACTIVE=none
+    SU_REC=$(sysupd_recovery_list "$SU_DONE_SLOT")
+    SU_REC_T=$(sysupd_recovery_list "$SU_DONE_SLOT" types)
+    SU_BOOT=$(sysupd_boot_list)
+    say "SOURCES=$SU_SRC ACTIVE=$SU_ACTIVE INACTIVE=$SU_INACTIVE APATCH=$SU_APATCH ROOT=$SU_ROOT DONE=$SU_DONE_SLOT RECOVERY=$SU_REC RECOVERY_TYPES=$SU_REC_T BOOTS=$SU_BOOT"
+    ;;
+
+  sysupd-meta)
+    sysupd_meta_info "${2:-}"
+    ;;
+
+  sysupd-start)
+    if sysupd_busy; then say 'RUNNING=1'; exit 0; fi
+    sysupd_start "${2:-}"
+    ;;
+
+  sysupd-worker)
+    sysupd_worker "${2:-}"
+    ;;
+
+  sysupd-status)
+    say "$(sysupd_state_out)"
+    ;;
+
+  sysupd-cancel)
+    sysupd_cancel
+    ;;
+
+  sysupd-recovery)
+    sysupd_recovery_run "${2:-}"
+    ;;
+
+  sysupd-boot)
+    sysupd_boot_run "${2:-}"
+    ;;
+
+  losupd-src)
+    losupd_setvars
+    SU_SRC=$(losupd_sources)
+    SU_ACTIVE=$(slot)
+    SU_ACTIVE=${SU_ACTIVE#_}
+    [ -n "$SU_ACTIVE" ] || SU_ACTIVE=none
+    SU_DONE_SLOT=$(sysupd_done_slot) || SU_DONE_SLOT=none
+    if apatch_detected; then SU_APATCH=yes; else SU_APATCH=no; fi
+    SU_ROOT=$(root_kind) || SU_ROOT=none
+    SU_INACTIVE=$(inactive_slot) || SU_INACTIVE=none
+    SU_REC=$(sysupd_recovery_list "$SU_DONE_SLOT")
+    SU_REC_T=$(sysupd_recovery_list "$SU_DONE_SLOT" types)
+    SU_BOOT=$(sysupd_boot_list)
+    say "SOURCES=$SU_SRC ACTIVE=$SU_ACTIVE INACTIVE=$SU_INACTIVE APATCH=$SU_APATCH ROOT=$SU_ROOT DONE=$SU_DONE_SLOT RECOVERY=$SU_REC RECOVERY_TYPES=$SU_REC_T BOOTS=$SU_BOOT"
+    ;;
+
+  losupd-meta)
+    losupd_setvars
+    sysupd_meta_info "${2:-}"
+    ;;
+
+  losupd-start)
+    losupd_setvars
+    if sysupd_busy; then say 'RUNNING=1'; exit 0; fi
+    sysupd_start "${2:-}"
+    ;;
+
+  losupd-worker)
+    losupd_setvars
+    sysupd_worker "${2:-}"
+    ;;
+
+  losupd-status)
+    losupd_setvars
+    sysupd_state_out
+    ;;
+
+  losupd-cancel)
+    losupd_setvars
+    sysupd_cancel
+    ;;
+
+  losupd-recovery)
+    losupd_setvars
+    sysupd_recovery_run "${2:-}"
+    ;;
+
+  losupd-boot)
+    losupd_setvars
+    sysupd_boot_run "${2:-}"
+    ;;
+
   *)
-    say "usage: webui.sh status|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker"
+    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker"
     exit 1
     ;;
 esac

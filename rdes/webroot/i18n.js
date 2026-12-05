@@ -7,7 +7,7 @@ const LANGS = [
   ['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],
   ['ru','Русский'],['pl','Polski'],['zh','中文'],['da','Dansk'],
   ['fi','Suomi'],['el','Ελληνικά'],['it','Italiano'],['ja','日本語'],
-  ['nl','Nederlands'],['cs','Čeština'],['hi','हिन्दी'],['ar','العربية'],['pt','Português (BR)'],['id','Bahasa Indonesia']
+  ['nl','Nederlands'],['cs','Čeština'],['hi','हिन्दी'],['ar','العربية'],['pt','Português (BR)'],['id','Bahasa Indonesia'],['ko','한국어'],['tr','Türkçe'],['sv','Svenska'],['no','Norsk'],['uk','Українська']
 ];
 
 function makeI18n(dict, storageKey, hooks) {

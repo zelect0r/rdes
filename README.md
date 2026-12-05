@@ -9,6 +9,32 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v2.0.0: System Updater, multilingual UI and module overhaul
+
+- Added the **System Updater - crDroid** section: applies a downloaded crDroid
+  A/B OTA ZIP to the inactive slot through `update_engine` with percent
+  progress, phase names (download, verify, finalize), ETA and throughput, then
+  offers recovery and patched boot image selects for the new slot before the
+  reboot. The ROM is checked against the installed security patch level; an
+  older build is only flashed as a downgrade when the SPL matches.
+- Added the **System Updater - LineageOS** section: the same engine with its
+  own state and sources, shown only when a real LineageOS build is active.
+- Recovery and boot writes are hardened: `blockdev --setrw` clears the
+  read-only block-layer flag that update_engine leaves on the target slot,
+  every write is verified by a SHA-256 read-back, and all actions are logged to
+  `/data/adb/rdes/sysupd-actions.log` with a built-in log viewer and flash
+  statistics in the WebUI.
+- The recovery scan accepts custom images (`OrangeFox-R11.3-OPKONA-V33.img`,
+  TWRP builds, any `recovery*.img`) and labels them with their detected kind.
+- Added a time scheduler for the crDroid, LineageOS and GApps downloaders,
+  battery/WLAN warnings before downloads and flashes, a storage-space display
+  and automatic deletion of the extracted payload cache after a successful dump
+  or flash.
+- The WebUI gained 16 accent colors, smooth transitions, accent-tinted
+  scrollbars, syntax-highlighted raw helper output, progress bars with percent,
+  a compact view and per-action instructions in 23 languages (added Korean,
+  Turkish, Swedish, Norwegian and Ukrainian).
+
 ### v1.8.3: reliability, performance and documentation
 
 - Fixed stale download states that could leave crDroid, LineageOS or GApps
@@ -21,7 +47,7 @@ assets.
   and `/data/media/0`.
 - Hardened OTA and GApps field parsing against pathname expansion and cached
   hash and manager bridge lookups.
-- Corrected the Undo/Restore instructions in all 18 languages and added
+- Corrected the Undo/Restore instructions in all 23 languages and added
   contextual help for **Update OrangeFox Hook** and **Delete Old Restore File**.
 - Documented the automatic Play Store reset and refreshed the READMEs.
 
@@ -30,7 +56,7 @@ assets.
 - Added the **Download GApps** section (MindTheGapps and NikGapps with Android
   version, NikGapps release selection, included package list and SHA-256/size
   verification).
-- Added the **Reflash Recovery On Active Slot** section to scan and reflash
+- Added the **Recovery Flash - On Active Slot** section to scan and reflash
   `recovery_a.img` / `recovery_b.img` onto the active slot while preserving
   existing backups.
 - Updated the product name in module metadata, WebUI and docs to **Root Disable
@@ -92,8 +118,8 @@ assets.
   change: the old `/data/unencrypted/rdes-on.img` no longer matches the current
   patched image. Safety Check shows it as a warning, not a fatal error, while
   no restore is pending. The next **Disable Root** stages the current image
-  again. **Delete Old Restore File** appears under Instructions - Safety &
-  Notes only for that warning. It removes the old staged copy without flashing
+  again. **Delete Old Restore File** appears in the Instructions - Actions section
+  under Safety &amp; Notes only for that warning. It removes the old staged copy without flashing
   or rebooting and is blocked while a restore is pending. Long-press the button
   to show a short explanation in any language.
 - After an active A/B slot change, Safety Check inspects the active OrangeFox ramdisk.
@@ -169,12 +195,33 @@ assets.
   engine into `/sdcard/Download/rdes/`. **Verify ZIP** checks SHA-256 when the
   provider publishes it, or verifies size and records the SHA-256 locally. No
   flash and no reboot.
-- **Reflash Recovery On Active Slot** (WebUI): scans `/sdcard/Download/rdes/`
-  for `recovery_a.img` and `recovery_b.img`, identifies the recovery image
-  (`OrangeFox`, `TWRP` or `StockRecovery`), verifies the `ANDROID!` magic,
-  preserves existing first-copy backups, and flashes the image to the active
-  recovery slot without rebooting.
-- **Payload tools** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
+- **System Updater - crDroid** (WebUI, crDroid only): applies a downloaded
+  crDroid A/B OTA ZIP to the inactive slot through `update_engine` and shows
+  percent progress.
+- **System Updater - LineageOS** (WebUI, LineageOS only): the same updater
+  for LineageOS OTA ZIPs, with its own state, marker and logs. It sits
+  directly below the crDroid panel and works identically: apply to the
+  inactive slot, percent progress, then the recovery and patched boot image
+  selects with verified writes before rebooting. After a successful flash it offers a **recovery image**
+  and, when a root system is detected, a **patched boot image** for the new
+  slot, plus **Reflash Recovery (New Slot)**, **Reflash Root Boot Image (New
+  Slot)** and **Reboot**. The selects list only `recovery_<slot>.img` for the
+  slot that received the OTA and the patched boot images from the working
+  folder, so the stock images the OTA wrote can be replaced before rebooting.
+  Nothing is flashed or rebooted without confirmation, and the updater never
+  reboots on its own. Before the
+  confirmation the ZIP is checked against the security patch level of the
+  installed ROM: only the installed SPL or a newer one may be flashed, an
+  older build with the same SPL is flashed as a downgrade. The GApps stay
+  installed because the OTA never touches `/data`.
+- **Recovery Flash - On Active Slot** (WebUI): scans `/sdcard/Download/rdes/`
+  for the slot backups and for custom recovery builds such as
+  `OrangeFox-R11.3-OPKONA-V33.img`, identifies each image (`OrangeFox`, `TWRP`
+  or `StockRecovery`), verifies the `ANDROID!` magic, preserves existing
+  first-copy backups, and flashes the selected image to the active recovery
+  slot without rebooting. The written range is read back and compared by
+  SHA-256.
+- **Payload Dumper - Extract Images** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
   list partitions, and extract selected images directly from a ZIP (no manual
   unpacking needed). Images are written to `/sdcard/Download/rdes/` and checked
   against the SHA-256 from the payload manifest. The dumper supports full
@@ -209,7 +256,7 @@ assets.
     for the stock image.
   - If you do not already have copies:
     - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
-      with the WebUI **Payload tools** (directly from the OTA ZIP), or with
+      with the WebUI **Payload Dumper - Extract Images** (directly from the OTA ZIP), or with
       `payload-dumper-go` / another payload dumper.
     - **Patched:** while root is still on, dump the active boot partition, e.g.
       `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
@@ -229,7 +276,7 @@ assets.
 | `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** or automatically by **Disable Root** |
 | `rdes-report.txt` | Status + Safety Check export created by **Export state report** |
 | `crDroidAndroid-*.zip` | OTA ZIP created by **crDroid OTA downloader** (verified) |
-| `*.img` extracted from `payload.bin` | Partition images created by **Payload tools**. `boot.img` here is the stock image |
+| `*.img` extracted from `payload.bin` | Partition images created by **Payload Dumper - Extract Images**. `boot.img` here is the stock image |
 | `payload-dump.bin`, `.payload-source` | Internal cache for the direct-ZIP payload dumper |
 | `lineage-*.zip` | OTA ZIP created by **LineageOS OTA downloader** (verified) |
 | `MindTheGapps-*.zip`, `NikGapps-*.zip` | GApps ZIP created by **Download GApps** (verified) |
@@ -280,7 +327,12 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Reset Play Store** | Clears Play Store / Play Services / GSF data after confirmation |
 | **Verify ZIP** | In the crDroid, LineageOS and GApps panels: checks an existing ZIP in the target folder against catalog size and SHA-256 (or size + recorded hash), without downloading again |
 | **Load GApps** | In the GApps panel: fetches available variants, release metadata and included package lists for MindTheGapps or NikGapps |
-| **Scan Recovery Images** | Scans `/sdcard/Download/rdes/` for `recovery_a.img` and `recovery_b.img` backups |
+| **Scan OTA ZIPs** | In the System Updater - crDroid panel: lists crDroid A/B OTA ZIPs from `/data/crdroid_updates/`, `/sdcard/Download/` and `/sdcard/Download/rdes/` |
+| **Scan OTA ZIPs (LineageOS)** | In the System Updater - LineageOS panel: lists LineageOS OTA ZIPs from `/data/lineageos_updates/`, `/sdcard/Download/` and `/sdcard/Download/rdes/` |
+| **Flash To Inactive Slot** | Validates the selected crDroid A/B OTA ZIP and applies it to the inactive slot with `update_engine`, with percent progress and no reboot |
+| **Reflash Recovery (New Slot)** | Shown after a successful flash; writes the selected recovery image to the slot that received the OTA, without rebooting. The list holds `recovery_<slot>.img` plus custom OrangeFox or TWRP builds from the working folder, and the written range is verified by SHA-256 |
+| **Reflash Root Boot Image (New Slot)** | Shown after a successful flash when a root system is detected; writes the patched boot image selected in the boot select (APatch, KernelSU or Magisk) to the slot that received the OTA, without rebooting, and verifies the written range by SHA-256 |
+| **Scan Recovery Images** | Scans `/sdcard/Download/rdes/` for `recovery_a.img`, `recovery_b.img` and custom OrangeFox or TWRP images |
 | **Reflash Active Recovery** | Validates the selected recovery backup and flashes it to the active recovery slot (no reboot) |
 | **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img`, stages the restore and resets Play data for a fresh certification check |
 | **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
@@ -297,9 +349,19 @@ the last output line.
 ## How it works
 
 <p align="center">
-  <img src="Screenshot_20261130-165506_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
-  <img src="Screenshot_20261130-165514_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
-  <img src="photo_2026-11-30_09-00-20.jpg" alt="rdes WebUI - screenshot 3" width="240">
+  <img src="Screenshot_20261205-024939_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
+  <img src="Screenshot_20261205-024943_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
+  <img src="Screenshot_20261205-025006_APatch.png" alt="rdes WebUI - screenshot 3" width="240">
+  <img src="Screenshot_20261205-025020_APatch.png" alt="rdes WebUI - screenshot 4" width="240">
+  <img src="Screenshot_20261205-025048_APatch.png" alt="rdes WebUI - screenshot 5" width="240">
+  <img src="Screenshot_20261205-025127_APatch.png" alt="rdes WebUI - screenshot 6" width="240">
+  <img src="Screenshot_20261205-025138_APatch.png" alt="rdes WebUI - screenshot 7" width="240">
+  <img src="Screenshot_20261205-025236_APatch.png" alt="rdes WebUI - screenshot 8" width="240">
+  <img src="Screenshot_20261205-025416_APatch.png" alt="rdes WebUI - screenshot 9" width="240">
+  <img src="Screenshot_20261205-025510_APatch.png" alt="rdes WebUI - screenshot 10" width="240">
+  <img src="Screenshot_20261205-025635_APatch.png" alt="rdes WebUI - screenshot 11" width="240">
+  <img src="Screenshot_20261205-025802_APatch.png" alt="rdes WebUI - screenshot 12" width="240">
+  <img src="Screenshot_20261205-025959_APatch.png" alt="rdes WebUI - screenshot 13" width="240">
 </p>
 
 ### Disable root
@@ -351,6 +413,83 @@ Two buttons appear only when their check finds a matching condition:
   removes the outdated copy from `/data/unencrypted` and `/data/cache` without
   flashing or rebooting. It is blocked while a restore is pending. Long-press
   the button for a short help text in the current language.
+
+### System Updater - crDroid
+
+The panel is shown only when crDroid is detected. It reads the A/B OTA
+metadata from the ZIP to locate `payload.bin` and `payload_properties.txt`,
+then runs `update_engine_client` against the ZIP with the payload offset, size
+and properties as headers. The payload is not extracted. Progress is parsed
+from the client status lines and shown in percent. The update is written to the
+inactive slot; the running system and the active slot stay untouched. Before
+the client starts, the ZIP `post-timestamp` and `post-security-patch-level`
+are compared with the installed build. The selected ZIP is checked with the
+read only `sysupd-meta` action before the confirmation dialog. The security
+patch level of the installed ROM is read from the build.prop of the running
+system, not from the spoofable runtime property. Only the installed SPL or a
+newer one may be flashed. An older build with the same SPL is a legal
+downgrade and is flashed with the downgrade properties set; a lower SPL is
+rejected with `SYSUPD_OLD_BUILD`. For the duration of the apply, the worker
+aligns the runtime SPL with the payload and sets `ro.debuggable` and
+`ro.ota.allow_downgrade` with `resetprop -n`, then restores them afterwards.
+
+If update_engine reports that the payload was written but the new slot was not
+made active, the worker activates the slot through `bootctl` and the panel
+shows the `notactive` state. Without that step the next reboot would stay on
+the old slot.
+
+When the client reports `UPDATED_NEED_REBOOT`, rdes records the target slot in
+`/data/adb/rdes/sysupd-done`. Only then the post-flash row appears with a
+recovery select, a boot select, **Reflash Recovery (New Slot)** and
+**Reboot**; **Reflash Root Boot Image (New Slot)** is added when a root
+system is detected. Both selects and all three buttons point at the slot that
+just received the OTA, which becomes the active slot after the reboot. The
+recovery select lists `recovery_a.img` or `recovery_b.img` for that slot plus
+custom builds from the working folder such as
+`OrangeFox-R11.3-OPKONA-V33.img`, and labels each entry with its detected kind
+(`OrangeFox`, `TWRP`, `StockRecovery` or `Unknown`), because the OTA replaced
+the recovery with the stock one and the OrangeFox hook would be lost. A
+`recovery_a.img` or `recovery_b.img` entry is only offered for the slot that
+received the OTA, a custom image is offered for either slot. The boot select
+lists the patched images from the working folder, for APatch the
+`apatch-on-*.img` dump with its SuperKey. The two scan buttons refresh both
+selects from the working folder without flashing anything. Writing a selected
+image to the new slot keeps the root patch and recovery alive across the
+reboot. Both actions validate the `ANDROID!` magic, write with `dd`, sync,
+then read the written range back and compare its SHA-256 with the source. A
+mismatch, a short write or a wrong target fails the action instead of ending in
+an unbootable slot, and every write is recorded with slot, source, device and
+hash in `/data/adb/rdes/sysupd-actions.log`. Neither action reboots. The
+Reboot button stays hidden until the OTA was written successfully.
+
+Magisk is carried over automatically when it is installed, so it needs no
+extra step here. KernelSU and APatch are not carried over, so their patched
+boot images must be reflashed to the new slot with the buttons. The GApps
+survive on their own because the A/B update never touches `/data`.
+
+
+### System Updater - LineageOS
+
+The panel is shown only when LineageOS is detected and sits directly below the
+crDroid updater. It is the same engine with its own state files: status
+`/data/adb/rdes/losupd-status`, done marker
+`/data/adb/rdes/losupd-done`, worker folder `/data/adb/rdes/losupd-work`,
+log `/data/adb/rdes/losupd.log`, and the staged ZIP
+`/data/ota_package/rdes-losupd.zip`. OTA ZIPs are found in
+`/data/lineageos_updates/`, `/sdcard/Download/` and the rdes folder; crDroid
+ZIPs are excluded by name. The A/B metadata, payload offsets, `update_engine`
+apply, progress, SPL check, downgrade handling and the post-flash recovery and
+boot selects are identical to the crDroid panel. All writes are verified by
+read-back SHA-256 and recorded in
+`/data/adb/rdes/sysupd-actions.log`. The two panels can run independently and
+never overwrite each other's status or done marker.
+### Instructions - Actions
+
+The WebUI has a dedicated section that explains every action group:
+status/prepare/doctor/export, Disable/Enable Root, the OrangeFox hook,
+keybox handoff, Recovery Flash, Payload Dumper, the crDroid and LineageOS
+ downloaders, GApps and both System Updaters. Each block is a collapsible
+<details> under Instructions - Actions, translated in all 23 languages.
 
 ### Optional crDroid keybox handoff
 

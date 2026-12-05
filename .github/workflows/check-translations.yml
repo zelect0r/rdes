@@ -27,3 +27,5 @@ jobs:
         run: python3 .github/scripts/check_zip.py
       - name: Smoke test the OTA range engine
         run: sh .github/scripts/smoke_range.sh
+      - name: Smoke test the System Updater build policy
+        run: sh .github/scripts/smoke_spl.sh
