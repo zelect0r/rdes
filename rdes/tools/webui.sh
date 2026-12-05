@@ -1247,9 +1247,15 @@ ota_sf_entries() {
   curl -fLsS --connect-timeout 10 --max-time 40 "$URL" 2>/dev/null || return 0
 }
 
+fetch_progress() {
+  # $1 = state file, $2 = percent, $3 = detail (no spaces)
+  printf 'STATE=running PCT=%s DETAIL=%s PID=%s\n' "$2" "$3" "$$" \
+    > "$1.tmp" 2>/dev/null
+  mv -f "$1.tmp" "$1" 2>/dev/null
+}
+
 ota_fetch_progress() {
-  printf 'STATE=running DETAIL=%s PID=%s\n' "$1" "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
-  mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
+  fetch_progress "$OTA_FETCH_STATE" "$1" "$2"
 }
 
 ota_fetch() {
@@ -1279,9 +1285,11 @@ ota_fetch() {
   _BRT=0
   for BR in $BRS; do _BRT=$((_BRT+1)); done
   _BRN=0
+  ota_fetch_progress 0 "branches-0/$_BRT"
   for BR in $BRS; do
     _BRN=$((_BRN+1))
-    ota_fetch_progress "branches $_BRN/$_BRT"
+    _PCT=$((10 + 60 * _BRN / _BRT))
+    ota_fetch_progress "$_PCT" "branches-$_BRN/$_BRT"
     URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
     curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP" "$URL" 2>/dev/null || continue
     [ -s "$OTA_BRANCH_TMP" ] || continue
@@ -1299,8 +1307,12 @@ ota_fetch() {
   done
   [ "$FOUND" -gt 0 ] || { rm -f "$OTA_CACHE.tmp"; return 1; }
   # --- add SourceForge-only builds not announced in the official JSON -------
-  ota_fetch_progress "sourceforge listing"
+  _SFN=0
+  ota_fetch_progress 72 "sourceforge-0/$_BRT"
   for BR in $BRS; do
+    _SFN=$((_SFN+1))
+    _PCT=$((72 + 13 * _SFN / _BRT))
+    ota_fetch_progress "$_PCT" "sourceforge-$_SFN/$_BRT"
     HTML=$(ota_sf_entries "$DEV" "$BR") || continue
     [ -n "$HTML" ] || continue
     printf '%s' "$HTML" | awk '
@@ -1326,7 +1338,10 @@ ota_fetch() {
       case "$SZ" in ''|*[!0-9]*) continue ;; esac
       VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
       printf ',\n' >> "$OTA_CACHE.tmp"
-      ota_fetch_progress "sourceforge sizes"
+      _SZN=$((_SZN + 1))
+      _PCT=$((86 + 2 * _SZN))
+      [ "$_PCT" -gt 100 ] && _PCT=100
+      ota_fetch_progress "$_PCT" "sizes-$_SZN"
       printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
         "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
       FOUND=$((FOUND + 1))
@@ -1363,11 +1378,11 @@ ota_fetch_worker() {
   DEV="$1"
   WANT="$2"
   mkdir -p "$DIR" 2>/dev/null || return 1
-  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
   if ota_fetch "$DEV" "$WANT"; then
-    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
   else
-    printf 'STATE=failed DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+    printf 'STATE=failed PCT=0 DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
   fi
 }
 
@@ -2381,6 +2396,10 @@ los_fetch() {
   mkdir -p "$ROOT" || return 1
   VERS=$(los_versions) || return 1
   [ -n "$VERS" ] || return 1
+  _VT=0
+  for VER in $VERS; do _VT=$((_VT+1)); done
+  _VN=0
+  fetch_progress "$LOS_FETCH_STATE" 0 "versions-0/$_VT"
   if [ -n "$WANT" ]; then
     SELV=$(printf '%s\n' "$VERS" | grep -x "$WANT")
     [ -n "$SELV" ] && VERS="$SELV"
@@ -2390,6 +2409,9 @@ los_fetch() {
   FIRST=1
   FOUND=0
   for VER in $VERS; do
+    _VN=$((_VN+1))
+    _PCT=$((5 + 95 * _VN / _VT))
+    fetch_progress "$LOS_FETCH_STATE" "$_PCT" "versions-$_VN/$_VT"
     URL="https://download.lineageos.org/api/v1/$DEV/nightly/0?version=$VER"
     curl -fLsS --connect-timeout 10 --max-time 40 -o "$LOS_BRANCH_TMP" "$URL" 2>/dev/null || continue
     [ -s "$LOS_BRANCH_TMP" ] || continue
@@ -2445,11 +2467,11 @@ los_fetch() {
 los_fetch_worker() {
   DEV="$1"; WANT="$2"
   mkdir -p "$DIR" 2>/dev/null || return 1
-  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
   if los_fetch "$DEV" "$WANT"; then
-    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
   else
-    printf 'STATE=failed DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=failed PCT=0 DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
   fi
 }
 
@@ -2669,6 +2691,7 @@ gapps_mind_fetch() {
     fi
   fi
   [ -s "$_T" ] && grep -q '"tag_name"' "$_T" || return 1
+  fetch_progress "$GAPPS_FETCH_STATE" 35 "release"
   _TAG=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
   _PUB=$(sed -n 's/.*"published_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
   [ -n "$_TAG" ] || return 1
@@ -2696,6 +2719,7 @@ gapps_mind_fetch() {
     [ "${#_SHA}" -eq 64 ] 2>/dev/null || _SHA=
   fi
   _COMMIT=$(sed -n 's#.*vendor_gapps/tree/\([0-9a-f]\{40\}\).*#\1#p' "$_T" | head -1)
+  fetch_progress "$GAPPS_FETCH_STATE" 55 "packages"
   _PKGS=$(gapps_mind_packages "$_COMMIT" "$_A")
   _COUNT=$(printf '%s\n' "$_PKGS" | grep -c . 2>/dev/null)
   [ -n "$_COUNT" ] || _COUNT=0
@@ -2891,10 +2915,12 @@ gapps_nik_fetch() {
     _FOLDER=$(gapps_nik_pick_folder "$_V" "$_DIRHTML") || return 1
   fi
   GAPPS_REL_FOLDER=$_FOLDER
+  fetch_progress "$GAPPS_FETCH_STATE" 40 "folder"
   _BASE="https://sourceforge.net/projects/nikgapps/files/Releases/Android-$_V/$_FOLDER"
   if curl -fLsS --connect-timeout 15 --max-time 60 -o "$_MAN" \
        "$_BASE/release-manifest.json/download" 2>/dev/null &&
      [ -s "$_MAN" ] && grep -q '"files"' "$_MAN"; then
+    fetch_progress "$GAPPS_FETCH_STATE" 65 "manifest"
     _RID=$(sed -n 's/.*"registryReleaseId"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_MAN" | head -1)
     _RDATE=$(sed -n 's/.*"releaseDate"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_MAN" | head -1)
     _RCONF=$(sed -n 's/.*"configVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_MAN" | head -1)
@@ -2922,13 +2948,20 @@ gapps_fetch() {
   GAPPS_REL_TAG=-
   GAPPS_REL_FOLDER=
   rm -f "$GAPPS_VARIANTS.tmp" 2>/dev/null
+  fetch_progress "$GAPPS_FETCH_STATE" 5 "starting"
   case "$_VENDOR" in
-    mindthegapps) gapps_mind_fetch "$_V" "$_A" > "$GAPPS_VARIANTS.tmp" || return 1 ;;
-    nikgapps) gapps_nik_fetch "$_V" "$_A" "$_SEL" > "$GAPPS_VARIANTS.tmp" || return 1 ;;
+    mindthegapps)
+      fetch_progress "$GAPPS_FETCH_STATE" 15 "mindthegapps"
+      gapps_mind_fetch "$_V" "$_A" > "$GAPPS_VARIANTS.tmp" || return 1 ;;
+    nikgapps)
+      fetch_progress "$GAPPS_FETCH_STATE" 15 "nikgapps"
+      gapps_nik_fetch "$_V" "$_A" "$_SEL" > "$GAPPS_VARIANTS.tmp" || return 1 ;;
     *) return 1 ;;
   esac
+  fetch_progress "$GAPPS_FETCH_STATE" 80 "parsing"
   [ -s "$GAPPS_VARIANTS.tmp" ] || { rm -f "$GAPPS_VARIANTS.tmp"; return 1; }
   mv -f "$GAPPS_VARIANTS.tmp" "$GAPPS_VARIANTS" || return 1
+  fetch_progress "$GAPPS_FETCH_STATE" 92 "finalize"
   printf '%s|%s|%s|%s\n' "$_VENDOR" "$_V" "$_A" "${_SEL:-$GAPPS_REL_FOLDER}" > "$GAPPS_KEY.tmp" &&
     mv -f "$GAPPS_KEY.tmp" "$GAPPS_KEY" || return 1
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
@@ -2936,6 +2969,7 @@ gapps_fetch() {
     "$GAPPS_REL_DATE" "$GAPPS_REL_VERSION" "$GAPPS_REL_TAG" \
     "${GAPPS_REL_FOLDER:--}" > "$GAPPS_META.tmp" &&
     mv -f "$GAPPS_META.tmp" "$GAPPS_META"
+  fetch_progress "$GAPPS_FETCH_STATE" 98 "done"
 }
 
 gapps_cache_ok() {
@@ -3049,11 +3083,11 @@ gapps_fetch_worker() {
   _A="$3"
   _SEL="$4"
   mkdir -p "$DIR" 2>/dev/null || return 1
-  printf 'STATE=running DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
   if gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL"; then
-    printf 'STATE=done DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
   else
-    printf 'STATE=failed DETAIL=GAPPS_FETCH_FAILED PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=failed PCT=0 DETAIL=GAPPS_FETCH_FAILED PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
   fi
 }
 
@@ -3313,11 +3347,26 @@ preflash_check() {
         _SMATCH=yes
       fi
       ;;
+    recovery-both)
+      case "${_IMG##*/}" in
+        recovery_a.img|recovery_b.img) _SMATCH=no ;;
+        *) _SMATCH=yes ;;
+      esac
+      if [ "$_SMATCH" = yes ]; then
+        _TGT=/dev/block/by-name/recovery_a,/dev/block/by-name/recovery_b
+      fi
+      ;;
   esac
   if [ "$_SMATCH" = yes ] && [ -n "$_IMG" ] && [ -f "$_IMG" ]; then
     magic_ok "$_IMG" && _MAGIC=yes
   fi
-  if [ -e "$_TGT" ]; then _DEV=yes; fi
+  if [ -n "$_TGT" ]; then
+    _ALLDEV=yes
+    for _D in $(printf '%s' "$_TGT" | tr ',' ' '); do
+      [ -e "$_D" ] || _ALLDEV=no
+    done
+    [ "$_ALLDEV" = yes ] && _DEV=yes
+  fi
   [ -f /data/unencrypted/rdes-pending ] && _PEND=yes
   if [ "$_MAGIC" = yes ] && [ "$_SMATCH" = yes ] && [ "$_DEV" = yes ]; then
     _OK=yes
@@ -3480,6 +3529,76 @@ backup_inventory() {
   _B=$(base64 -w0 "$_F" 2>/dev/null) || _B=""
   rm -f "$_F" 2>/dev/null
   say "COUNT=$_N INV=$_B"
+}
+
+# --- rdes Updater: download module release ZIPs from GitHub --------------------
+# The GitHub releases API has no SHA-256, so downloads are verified against the
+# announced size; a .sha256 sidecar is written by the range worker for later
+# local verification. Read-only: downloads never flash or reboot.
+RDES_UPD_CACHE="$ROOT/rdes-upd.json"
+RDES_UPD_MARK="$ROOT/.rdes-upd.mark"
+RDES_UPD_LINES="$ROOT/.rdes-upd-lines"
+RDES_UPD_STATE="$DIR/.rdes-upd-status"
+RDES_UPD_PARTS="$DIR/.rdes-upd-parts"
+
+rdes_upd_worker() {
+  OTA_STATE="$RDES_UPD_STATE" OTA_PARTS="$RDES_UPD_PARTS" ota_worker "$@"
+}
+
+rdes_upd_busy() {
+  [ -f "$RDES_UPD_STATE" ] || return 1
+  grep -q '^STATE=running' "$RDES_UPD_STATE" || return 1
+  [ -f "$RDES_UPD_PARTS/worker.pid" ] || return 1
+  kill -0 "$(cat "$RDES_UPD_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+}
+
+rdes_upd_fetch() {
+  # Cache the release list for 24 hours.
+  if [ -s "$RDES_UPD_CACHE" ] && [ -f "$RDES_UPD_MARK" ]; then
+    _OLD=$(cat "$RDES_UPD_MARK" 2>/dev/null)
+    _NOW=$(date +%s 2>/dev/null)
+    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -lt 86400 ]; then
+      cat "$RDES_UPD_CACHE"
+      return 0
+    fi
+  fi
+  mkdir -p "$ROOT" || return 1
+  curl -fLsS --connect-timeout 15 --max-time 60 \
+    "https://api.github.com/repos/zelect0r/rdes/releases?per_page=10" \
+    2>/dev/null > "$RDES_UPD_CACHE.tmp" || return 1
+  [ -s "$RDES_UPD_CACHE.tmp" ] || return 1
+  grep -q '"tag_name"' "$RDES_UPD_CACHE.tmp" || return 1
+  mv -f "$RDES_UPD_CACHE.tmp" "$RDES_UPD_CACHE" || return 1
+  date +%s > "$RDES_UPD_MARK" 2>/dev/null
+  cat "$RDES_UPD_CACHE"
+}
+
+rdes_upd_lines() {
+  rdes_upd_fetch | awk '
+    /"tag_name"[[:space:]]*:/ {
+      tag=$0; sub(/.*"tag_name"[[:space:]]*:[[:space:]]*"/,"",tag); sub(/".*/,"",tag)
+    }
+    /"published_at"[[:space:]]*:/ {
+      pub=$0; sub(/.*"published_at"[[:space:]]*:[[:space:]]*"/,"",pub)
+      sub(/".*/,"",pub); date=substr(pub,1,10)
+    }
+    /"name"[[:space:]]*:[[:space:]]*"rdes-[^"]*\.zip"/ {
+      inasset=1; size=0; url=""; next
+    }
+    inasset && /"size"[[:space:]]*:/ {
+      s=$0; gsub(/[^0-9]/,"",s); size=s
+    }
+    inasset && /"browser_download_url"[[:space:]]*:/ {
+      u=$0; sub(/.*"browser_download_url"[[:space:]]*:[[:space:]]*"/,"",u)
+      sub(/".*/,"",u); url=u
+      if (tag != "" && date != "" && size > 0 && url != "")
+        printf "%s|%s|%s|%s\n", tag, date, size, url
+      inasset=0
+    }
+  ' | while IFS='|' read -r t d z u; do
+    case "$z" in ''|*[!0-9]*) continue ;; esac
+    printf '%s|%s|%s|%s\n' "$t" "$d" "$z" "$u"
+  done
 }
 
 case "$ACT" in
@@ -4026,6 +4145,79 @@ case "$ACT" in
     say "UPDATE=$_UU CURRENT=$_UVER LATEST=$_UREL URL=https://github.com/zelect0r/rdes/releases/latest"
     ;;
 
+  rdes-upd-list)
+    rdes_upd_lines > "$RDES_UPD_LINES" || payload_fail "RDES_UPD_FAILED"
+    _N=$(wc -l < "$RDES_UPD_LINES" 2>/dev/null | tr -d ' ')
+    case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+    _B=$(awk -F'|' 'BEGIN{print "{\"releases\":["}
+      { if(NR>1) printf ","; printf "{\"version\":\"%s\",\"date\":\"%s\",\"size\":%s,\"url\":\"%s\"}", $1, $2, $3, $4 }
+      END{print "]}"}' "$RDES_UPD_LINES" | base64 -w0 2>/dev/null) || _B=""
+    _CUR=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+    [ -n "$_CUR" ] || _CUR=unknown
+    say "JSON=$_B COUNT=$_N CURRENT=$_CUR"
+    ;;
+
+  rdes-upd-download)
+    IDX=${2:-}; T=${3:-8}; DEST=${4:-$DIR}
+    case "$IDX" in ''|*[!0-9]*) payload_fail "RDES_UPD_BAD_IDX" ;; esac
+    [ -s "$RDES_UPD_LINES" ] || payload_fail "RDES_UPD_LIST_FIRST"
+    _LINE=$(sed -n "${IDX}p" "$RDES_UPD_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || payload_fail "RDES_UPD_BAD_IDX"
+    IFS='|' read -r _V _D _SZ _U <<EOF
+$_LINE
+EOF
+    [ -n "$_V" ] && [ -n "$_U" ] || payload_fail "RDES_UPD_BAD_IDX"
+    case "$_SZ" in ''|*[!0-9]*) payload_fail "RDES_UPD_BAD_SIZE" ;; esac
+    ota_target "$DEST" >/dev/null 2>&1 || payload_fail "BAD_TARGET"
+    case "$T" in ''|*[!0-9]*) T=8 ;; esac
+    [ "$T" -ge 1 ] 2>/dev/null && [ "$T" -le 16 ] 2>/dev/null || T=8
+    _F=$(printf '%s/rdes-%s.zip' "$DEST" "$_V")
+    if rdes_upd_busy; then payload_fail "RDES_UPD_BUSY"; fi
+    mkdir -p "$DIR" "$DEST" 2>/dev/null || payload_fail "BAD_TARGET"
+    ( sh "$0" rdes-upd-worker "$_U" "$_F" "" "$_SZ" "$T" "$_V" ) >/dev/null 2>&1 &
+    say "STARTED=1 NAME=$_V SIZE=$_SZ TARGET=$_F"
+    ;;
+
+  rdes-upd-worker)
+    rdes_upd_worker "$2" "$3" "${4:-}" "${5:-0}" "${6:-8}" "${7:-none}" || exit 1
+    ;;
+
+  rdes-upd-status)
+    ota_state_out "$RDES_UPD_STATE" rdes_upd_busy
+    ;;
+
+  rdes-upd-verify)
+    IDX=${2:-}; DEST=${3:-$DIR}
+    case "$IDX" in ''|*[!0-9]*) payload_fail "RDES_UPD_BAD_IDX" ;; esac
+    [ -s "$RDES_UPD_LINES" ] || payload_fail "RDES_UPD_LIST_FIRST"
+    _LINE=$(sed -n "${IDX}p" "$RDES_UPD_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || payload_fail "RDES_UPD_BAD_IDX"
+    IFS='|' read -r _V _D _SZ _U <<EOF
+$_LINE
+EOF
+    _F=$(printf '%s/rdes-%s.zip' "$DEST" "$_V")
+    [ -f "$_F" ] || payload_fail "RDES_UPD_NOT_FOUND"
+    _SZL=$(stat -c %s "$_F" 2>/dev/null)
+    [ "$_SZL" = "$_SZ" ] || payload_fail "RDES_UPD_SIZE_MISMATCH"
+    if [ -f "$_F.sha256" ]; then
+      _H=$(sha256sum "$_F" 2>/dev/null | cut -d' ' -f1)
+      _HEX=$(cut -d' ' -f1 "$_F.sha256" 2>/dev/null)
+      [ -n "$_H" ] && [ "$_H" = "$_HEX" ] || payload_fail "RDES_UPD_HASH_MISMATCH"
+    fi
+    say "OK_VERIFY:$IDX:$_V"
+    ;;
+
+  rdes-upd-cancel)
+    rdes_upd_busy || payload_fail "RDES_UPD_IDLE"
+    for P in "$RDES_UPD_PARTS"/pid.*; do
+      [ -f "$P" ] && kill -TERM "$(cat "$P" 2>/dev/null)" 2>/dev/null
+    done
+    kill -TERM "$(cat "$RDES_UPD_PARTS/worker.pid" 2>/dev/null)" 2>/dev/null
+    OTA_STATE="$RDES_UPD_STATE" OTA_PARTS="$RDES_UPD_PARTS" ota_status cancelled 0 0 0 none cancelled
+    rm -rf "$RDES_UPD_PARTS" 2>/dev/null
+    say "CANCELLED=1"
+    ;;
+
   mirrors)
     mirrors_action "$2" "$3" "$4" "$5" "$6" "$7" "$8"
     ;;
@@ -4547,6 +4739,52 @@ case "$ACT" in
     say "OK_RECOVERY:$S:$SRC"
     ;;
 
+  recovery-flash-both)
+    SRC=${2:-}
+    [ -n "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
+    recovery_src_ok "$SRC" || payload_fail "RECOVERY_BAD_TARGET"
+    # Slot-named backups are single-slot artifacts; only custom builds may be
+    # written to both slots.
+    case "${SRC##*/}" in
+      recovery_a.img|recovery_b.img) payload_fail "RECOVERY_WRONG_SLOT" ;;
+    esac
+    magic_ok "$SRC" || payload_fail "RECOVERY_INVALID"
+    BA=/dev/block/by-name/recovery_a
+    BB=/dev/block/by-name/recovery_b
+    [ -e "$BA" ] || payload_fail "RECOVERY_DEVICE_MISSING"
+    [ -e "$BB" ] || payload_fail "RECOVERY_DEVICE_MISSING"
+    backup_recoveries
+    mkdir -p "$SU_WORK" 2>/dev/null || :
+    _DDERR=$SU_WORK/dd-err.$$
+    sysdiff_capture >/dev/null 2>&1 || :
+    _OKB=0
+    for B in "$BA" "$BB"; do
+      if blk_setrw "$B"; then
+        sysupd_log "recovery-flash-both setrw ok dev=$B"
+      else
+        sysupd_log "recovery-flash-both setrw fail dev=$B"
+      fi
+      if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
+        sleep 2
+        if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
+          sysupd_log "recovery-flash-both FAIL dd dev=$B err=$(tr '\n' ' ' < "$_DDERR" 2>/dev/null | head -c 200)"
+          rm -f "$_DDERR" 2>/dev/null
+          payload_fail "RECOVERY_DD_FAILED"
+        fi
+      fi
+      sync
+      if ! _VR=$(verify_write "$SRC" "$B"); then
+        sysupd_log "recovery-flash-both FAIL verify dev=$B"
+        payload_fail "RECOVERY_VERIFY"
+      fi
+      sysupd_log "recovery-flash-both OK dev=$B sha=$_VR"
+      _OKB=$((_OKB+1))
+    done
+    rm -f "$_DDERR" 2>/dev/null
+    timeline_log recovery reflash-both ok src=$SRC
+    say "OK_RECOVERY_BOTH:$_OKB:$SRC"
+    ;;
+
   sysupd-src)
     SU_SRC=$(sysupd_sources)
     SU_ACTIVE=$(slot)
@@ -4664,7 +4902,7 @@ case "$ACT" in
     ;;
 
   *)
-    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker|timeline|preflash|snap|snap-clean|sysdiff|backup-inv|mirrors|update-check"
+    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|recovery-flash-both|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker|rdes-upd-list|rdes-upd-download|rdes-upd-worker|rdes-upd-status|rdes-upd-verify|rdes-upd-cancel|timeline|preflash|snap|snap-clean|sysdiff|backup-inv|mirrors|update-check"
     exit 1
     ;;
 esac

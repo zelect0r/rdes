@@ -9,6 +9,30 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v2.2.0: recovery both slots, rdes updater and auto update checker
+
+- New **Recovery** section with two nested modes: **Flash On Active Slot**
+  (moved) and **Flash On Both Slots** (writes one selected custom recovery
+  image to both partitions, with validation, first backups and SHA-256
+  read-back; slot-named backups are refused). Both modes have a Pre-Flash
+  Check.
+- New **rdes Updater** section: loads the GitHub releases of the module and
+  downloads the selected `rdes-vX.Y.Z.zip` with the verified range engine
+  (percent + ETA) into the working folder; Verify rechecks size and the
+  `.sha256` sidecar. Downloads never flash or reboot.
+- **Auto update checker**: checks every 4 hours (6x per day) while the WebUI
+  is open for a newer rdes release and notifies with a toast and a persistent
+  banner (once per version, silent network failures).
+- Fetch progress bars with percent, phase and ETA for the crDroid, LineageOS
+  and GApps catalogs; SourceForge scans may take longer.
+- The global Pre-Flash Check in Check And Prepare verifies both root images
+  against the active boot slot, and Check Update shows its result directly at
+  the button (both previously only wrote to the bottom message area).
+- Update OrangeFox Hook shows its percentage as a progress bar.
+- Instructions extended (rdes Updater, Check Update, pre-flash explanations,
+  temporary payload note) in all 23 languages; README rewritten for the new
+  features (386 i18n keys, 39 WebUI sections).
+
 ### v2.1.3: quality-of-life improvements
 
 - Fetch progress: the crDroid catalog load shows live phases (branches,
@@ -83,7 +107,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.1.3 - Build 20261205`).
+  (`rdes-v2.2.0 - Build 20261205`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -310,7 +334,7 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.1.3 - Build 20261205`).
+  (`rdes-v2.2.0 - Build 20261205`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
@@ -381,7 +405,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.1.3.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.2.0.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.

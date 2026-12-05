@@ -9,6 +9,30 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v2.2.0: recovery both slots, rdes updater and auto update checker
+
+- New **Recovery** section with two nested modes: **Flash On Active Slot**
+  (moved) and **Flash On Both Slots** (writes one selected custom recovery
+  image to both partitions, with validation, first backups and SHA-256
+  read-back; slot-named backups are refused). Both modes have a Pre-Flash
+  Check.
+- New **rdes Updater** section: loads the GitHub releases of the module and
+  downloads the selected `rdes-vX.Y.Z.zip` with the verified range engine
+  (percent + ETA) into the working folder; Verify rechecks size and the
+  `.sha256` sidecar. Downloads never flash or reboot.
+- **Auto update checker**: checks every 4 hours (6x per day) while the WebUI
+  is open for a newer rdes release and notifies with a toast and a persistent
+  banner (once per version, silent network failures).
+- Fetch progress bars with percent, phase and ETA for the crDroid, LineageOS
+  and GApps catalogs; SourceForge scans may take longer.
+- The global Pre-Flash Check in Check And Prepare verifies both root images
+  against the active boot slot, and Check Update shows its result directly at
+  the button (both previously only wrote to the bottom message area).
+- Update OrangeFox Hook shows its percentage as a progress bar.
+- Instructions extended (rdes Updater, Check Update, pre-flash explanations,
+  temporary payload note) in all 23 languages; README rewritten for the new
+  features (386 i18n keys, 39 WebUI sections).
+
 ### v2.1.3: quality-of-life improvements
 
 - Fetch progress: the crDroid catalog load shows live phases (branches,
@@ -83,7 +107,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.1.3 - Build 20261205`).
+  (`rdes-v2.2.0 - Build 20261205`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -213,13 +237,22 @@ assets.
   while root is on, root lost without a registered disable, boot image changed
   externally).
 - **Pre-Flash Check**: a read-only check next to every flash action
-  (Disable/Enable Root, active recovery, post-OTA recovery and boot, both
-  System Updaters for the selected OTA ZIP) and as a global button at the top
-  of the WebUI. It verifies image magic, slot/target mapping and device
+  (Disable/Enable Root, active recovery and both-slot recovery, post-OTA
+  recovery and boot, both System Updaters for the selected OTA ZIP) and as a
+  global button in "Check And Prepare" that verifies both root images against
+  the active boot slot. It verifies image magic, slot/target mapping and device
   existence; for OTA ZIPs it validates the payload and compares the security
   patch level with the installed ROM. The result is shown in green (OK /
   downgrade) or red (refusal / error). Every check is recorded in the event
   timeline. It never flashes.
+- **Check Update**: compares the installed module version with the latest
+  GitHub release and shows the result directly below the button. It is a pure
+  information check and never downloads or installs anything.
+- **Auto update checker**: while the WebUI is open, the module checks every
+  4 hours (6x per day) and on load for a newer rdes release. If a newer
+  version exists that has not been notified yet, a toast and a persistent
+  banner below the message line appear. Network failures stay silent. Real
+  system push notifications would require a companion app or boot service.
 - **Event Timeline**: lists the most recent events (root toggles, restores,
   keybox handoffs, recovery reflashes, OTA applies, hook updates, diff
   snapshots and changes) with timestamps, newest first. It can be filtered by
@@ -247,6 +280,10 @@ assets.
 
 ### Downloaders (crDroid, LineageOS, GApps)
 
+- Every downloader shows a live fetch progress bar with percent, phase and ETA
+  while the catalog is loaded. Fetching SourceForge listings and sizes can take
+  longer depending on the catalog.
+
 - **crDroid OTA downloader**: lists all officially supported crDroid devices
   for the current Android branch, lets you pick any device, then any build from
   its official OTA JSON and a thread count from 1 to 16. The ZIP is downloaded
@@ -269,6 +306,13 @@ assets.
   automatically at selection time, cached for 5 minutes and can be refreshed
   manually. The download uses the chosen mirror and is still verified against
   the official size and SHA-256.
+- **rdes Updater**: fetches the published `rdes` module releases from GitHub
+  and downloads the selected `rdes-vX.Y.Z.zip` into the working folder with
+  the same verified range engine (percent + ETA). Size is checked against the
+  release metadata and a `.sha256` sidecar is written for local verification.
+  The ZIP still has to be installed through the module manager; downloads
+  never flash or reboot. The auto update checker (see Safety / diagnostics)
+  points you here when a newer release exists.
 
 ### System Updater (crDroid and LineageOS)
 
@@ -289,15 +333,25 @@ assets.
 
 ### Recovery and payload
 
-- **Recovery - Flash On Active Slot**: scans `/sdcard/Download/rdes/` for the
-  slot backups and custom recovery builds, identifies each image (`OrangeFox`,
-  `TWRP`, `StockRecovery`), verifies the `ANDROID!` magic, preserves the
-  first-copy backups and flashes to the active recovery slot without rebooting.
-  The written range is read back and compared by SHA-256.
+- **Recovery**: a top-level section with two nested modes.
+  - **Recovery - Flash On Active Slot**: scans `/sdcard/Download/rdes/` for
+    the slot backups and custom recovery builds, identifies each image
+    (`OrangeFox`, `TWRP`, `StockRecovery`), verifies the `ANDROID!` magic,
+    preserves the first-copy backups and flashes to the active recovery slot
+    without rebooting. The written range is read back and compared by SHA-256.
+  - **Recovery - Flash On Both Slots**: writes one selected custom recovery
+    image to both recovery partitions (`recovery_a` and `recovery_b`) with the
+    same validation, backup and SHA-256 read-back guarantees. Slot-named
+    backups (`recovery_a.img` / `recovery_b.img`) are refused here.
+  - Both modes have a **Pre-Flash Check** that verifies the selected image
+    against the target partition(s) (magic, device existence, pending restore)
+    before any write.
 - **Payload Dumper - Extract Images**: scans Downloads for OTA ZIPs or
   `payload.bin`, lists partitions and extracts selected images directly from a
   ZIP, checked against the manifest SHA-256. Supports raw, XZ and bzip2; never
-  flashes or reboots.
+  flashes or reboots. During a dump or flash the payload is extracted
+  temporarily into the working folder (`payload-dump.bin`) and removed again
+  afterwards.
 
 ### Keybox handoff (crDroid only)
 
@@ -312,12 +366,14 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.1.3 - Build 20261205`).
+  (`rdes-v2.2.0 - Build 20261205`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
 - The layout adapts to narrow and 1080p WebView widths; confirmation uses an
   in-page dialog with compact buttons.
+- Downloads and fetches show progress bars with percent, phase and ETA; the
+  auto-update banner sits below the message line (see Safety / diagnostics).
 
 ## Requirements
 
@@ -383,7 +439,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.1.3.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.2.0.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
@@ -421,6 +477,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | **Reflash Root Boot Image (New Slot)** | Shown after a successful flash when a root system is detected; writes the patched boot image selected in the boot select (APatch, KernelSU or Magisk) to the slot that received the OTA, without rebooting, and verifies the written range by SHA-256 |
 | **Scan Recovery Images** | Scans `/sdcard/Download/rdes/` for `recovery_a.img`, `recovery_b.img` and custom OrangeFox or TWRP images |
 | **Reflash Active Recovery** | Validates the selected recovery backup and flashes it to the active recovery slot (no reboot) |
+| **Flash Both Slots** | In Recovery - Flash On Both Slots: writes one selected custom recovery image to both recovery partitions with the same validation, backup and SHA-256 read-back guarantees; slot-named backups are refused |
+| **rdes Updater** | Loads the published module releases from GitHub; **Download ZIP** fetches the selected release with the range engine (percent + ETA) into the target folder; **Verify ZIP** rechecks size and the recorded `.sha256` sidecar |
 | **Disable Root** | Tap twice, then confirm: backs up both recovery slots, flashes `boot.img`, stages the restore and resets Play data for a fresh certification check |
 | **Undo Disable Root** | Flashes the patched image, cancels a pending disable, returns the XML to TrickyStore, deletes crDroid's keybox/target/patch/PIF values and resets Play data (only while root is on) |
 | **Reboot** | Confirms, then reboots the device normally |
