@@ -7,7 +7,7 @@ ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
 assets.
 
 <details>
-<summary>Changelog: changes since v1.7.5</summary>
+<summary>Changelog: all versions since v1.0.0</summary>
 
 ### v2.3.0: About rdes section
 
@@ -51,6 +51,16 @@ assets.
   features (386 i18n keys, 39 WebUI sections).
 
 - **MMRL:** Please use [MMRL v34016](https://github.com/MMRLApp/MMRL/releases/tag/v34016) with [ZAMR](https://github.com/zelect0r/zamr) (MMRL base URL: https://zelect0r.github.io/zamr/). Other MMRL versions are currently broken.
+
+### v2.1.3: quality-of-life improvements
+
+- Fetch progress is now also shown under the release selection of the crDroid,
+  LineageOS and GApps catalogs.
+- The Event Timeline gains a type filter and a clear button; System Diff
+  snapshots can be pruned and are taken automatically before every flash;
+  pre-flash checks are recorded in the timeline.
+- **Check Update** compares the installed module version with the latest GitHub
+  release directly below the button.
 
 ### v2.1.2: theming and catalog reliability
 
@@ -189,15 +199,127 @@ assets.
 - Hook updates can rebuild the pending restore script and patch available
   recovery slots while preserving original backups.
 
-### v1.7.8 to v1.7.11: conditional Safety Check repair
+### v1.7.17: handle confirmation button directly
 
-- Safety Check detects when the active OrangeFox slot needs its hook updated and
+- The hook confirmation dialog reacts directly to the confirmation button.
+
+### v1.7.16: start repair on form submit
+
+- Starting the hook repair is triggered by submitting the form.
+
+### v1.7.15: use form-driven hook confirmation
+
+- The hook confirmation uses a proper form flow.
+
+### v1.7.14: start hook repair directly
+
+- The hook repair can be started directly from Safety Check.
+
+### v1.7.13: handle Android dialog touch events
+
+- The confirmation dialog handles Android touch events reliably.
+
+### v1.7.12: close hook dialog and confirm success
+
+- The hook dialog closes after finishing and confirms success.
+
+### v1.7.11: show hook fix in Safety Check
+
+- Safety Check shows when the active OrangeFox slot needs its hook updated and
   offers the repair button only when needed.
+
+### v1.7.10: improve OrangeFox hook detection
+
+- Improved detection of the OrangeFox restore hook in the recovery ramdisk.
+
+### v1.7.9: detect stale slot restore scripts
+
+- A pending restore script that still targets the previous slot is detected and
+  flagged.
+
+### v1.7.8: conditional OrangeFox hook updater
+
+- The Update OrangeFox Hook button appears only when it is needed.
+
+### v1.7.7: fix bundled ZIP consistency
+
+- Fixed the consistency of the bundled `root-on.zip` artifact.
 
 ### v1.7.6: active slot detection in recovery
 
 - The recovery restore script detects the active slot when OrangeFox starts, so
   ROM updates that switch slots no longer leave it tied to the previous slot.
+
+### v1.7.5: polish Material 3 WebUI
+
+- Visual polish of the Material 3 WebUI themes, dialogs and controls.
+
+### v1.7.4: Material 3 WebUI themes
+
+- New Material 3 design with Light/Dark/AMOLED themes, accent colors and tinted
+  status bar.
+
+### v1.7.3: range fallback, ZIP verify and CI checks
+
+- Downloads fall back to a single stream when a mirror answers with 200 instead
+  of range requests; downloaded ZIPs are verified by size and SHA-256; CI smoke
+  checks added.
+
+### v1.7.2: clearer OTA errors and documentation polish
+
+- OTA size and hash failures are reported as separate error codes;
+  documentation updated.
+
+### v1.7.1: LineageOS JSON fix and WebUI colors
+
+- Fixed LineageOS build-list parsing and gave the WebUI consistent colors.
+
+### v1.7.0: OTA downloaders and payload dumper
+
+- Added crDroid and LineageOS downloaders with thread control, size and SHA-256
+  verification, and a Payload Dumper that extracts images from OTA payloads.
+
+### v1.6.2: safety check, root guard, 18 languages
+
+- Added the Safety Check pre-flight checklist and a root-state guard; the WebUI
+  now ships in 18 languages.
+
+### v1.6.1: bugfix release
+
+- Bug fixes and small polish.
+
+### v1.6.0: module overhaul
+
+- Reworked module internals and WebUI architecture.
+
+### v1.4.0: safety check, recovery backups and shared i18n helper
+
+- Introduced the Safety Check, automatic recovery backups and a shared i18n
+  helper.
+
+### v1.3.0: multilingual WebUI
+
+- 14-language WebUI with automatic system language detection, reboot button and
+  compact dialogs.
+
+### v1.2.1: image instructions polish
+
+- Polished the boot image instructions and rebuilt the release ZIPs.
+
+### v1.2.0: FBE-safe auto restore
+
+- FBE-safe automatic root restore via the OrangeFox hook, renamed Undo button
+  and responsive WebUI.
+
+### v1.1.0: encrypted-device restore fix
+
+- Fixed the restore path for encrypted devices and made the WebUI layout
+  responsive.
+
+### v1.0.0: initial release
+
+- First public release of the module: WebUI with root toggle, OrangeFox restore
+  assets, Ko-fi link and copyright.
 
 </details>
 
