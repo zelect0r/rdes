@@ -38,7 +38,7 @@ assets.
   temporary payload note) in all 23 languages; README rewritten for the new
   features (386 i18n keys, 39 WebUI sections).
 
-- **MMRL:** Please use MMRL v34016 with ZAMR (MMRL base URL: https://zelect0r.github.io/zamr/). Other MMRL versions are currently broken.
+- **MMRL:** Please use [MMRL v34016](https://github.com/MMRLApp/MMRL/releases/tag/v34016) with [ZAMR](https://github.com/zelect0r/zamr) (MMRL base URL: https://zelect0r.github.io/zamr/). Other MMRL versions are currently broken.
 
 ### v2.1.2: theming and catalog reliability
 
