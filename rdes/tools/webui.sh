@@ -3553,12 +3553,12 @@ rdes_upd_busy() {
 }
 
 rdes_upd_fetch() {
-  # Cache the release list for 30 minutes so new releases show up quickly
-  # (the 24h convention of the OTA catalogs is too slow for an updater).
+  # Cache the release list for 5 minutes so new releases show up quickly
+  # while still avoiding a GitHub API call on every open.
   if [ -s "$RDES_UPD_CACHE" ] && [ -f "$RDES_UPD_MARK" ]; then
     _OLD=$(cat "$RDES_UPD_MARK" 2>/dev/null)
     _NOW=$(date +%s 2>/dev/null)
-    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -lt 1800 ]; then
+    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -lt 300 ]; then
       cat "$RDES_UPD_CACHE"
       return 0
     fi
@@ -3599,7 +3599,7 @@ rdes_upd_lines() {
   ' | while IFS='|' read -r t d z u; do
     case "$z" in ''|*[!0-9]*) continue ;; esac
     printf '%s|%s|%s|%s\n' "$t" "$d" "$z" "$u"
-  done
+  done | sort -V -r -t'|' -k1,1
 }
 
 case "$ACT" in
