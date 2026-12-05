@@ -151,137 +151,39 @@ assets.
 
 ## Features
 
-- `boot.img` is the **stock / root-off** image.
-- `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
-- User-supplied images always take priority over the built-in defaults.
+### Root toggles and restore
+
+- `boot.img` is the **stock / root-off** image; `apatch*.img` (or any other
+  recognized patched image) is the **patched / root-on** image. User-supplied
+  images always take priority over the built-in defaults.
 - Two-tap **Disable Root** and confirmed **Undo Disable Root** in the WebUI.
 - **Prepare folder** and **Disable Root** both back up `recovery_a.img` and
   `recovery_b.img` into `/sdcard/Download/rdes/` before anything is flashed.
   Existing backups are never overwritten.
 - OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN).
   `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
-- WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
-  encryption, hook and pending state. The layout adapts to narrow and 1080p
-  WebView widths, with compact confirmation buttons.
-- **Safety Check** is a read-only pre-flight checklist. It compares SHA-256
-  hashes of the active `boot_<slot>` against the expected image and the staged
-  `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
-  before disabling root.
-- **Stale staged restore** after an external APatch, Magisk, kernel or boot
-  change: the old `/data/unencrypted/rdes-on.img` no longer matches the current
-  patched image. Safety Check shows it as a warning, not a fatal error, while
-  no restore is pending. The next **Disable Root** stages the current image
-  again. **Delete Old Restore File** appears in the Instructions - Actions section
-  under Safety &amp; Notes only for that warning. It removes the old staged copy without flashing
-  or rebooting and is blocked while a restore is pending. Long-press the button
-  to show a short explanation in any language.
-- After an active A/B slot change, Safety Check inspects the active OrangeFox ramdisk.
-  **Update OrangeFox Hook** appears directly in Safety Check only when the active
-  recovery hook is missing or a pending restore script is missing. If the recovery
-  hook is already present, the button rewrites only the small restore script and
-  leaves the staged image and recovery partitions untouched. If the recovery hook
-  is missing, it patches the available recovery slots and refreshes a pending
-  restore script. The operation runs in the background, reports its progress in
-  percent, and preserves first backups.
-- WebUI language button at the top right: English, German, French, Spanish,
-  Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch,
-  Czech, Hindi, Arabic, Brazilian Portuguese, Indonesian, Korean, Turkish,
-  Swedish, Norwegian and Ukrainian. It defaults to the system language and
-  remembers a manual choice. Arabic switches the WebUI to right-to-left layout.
-  The menu uses the shared `webroot/i18n.js` helper, each module keeps its own dictionary.
-- Two buttons directly below the language button: the mode button switches
-  between Dark, Light and AMOLED, the accent button between sixteen colors
-  (Blue, Green, Red, Purple, Orange, Cyan, Pink, Yellow, Teal, Indigo, Slate,
-  Lime, Brown, Magenta, Mint, Crimson). Both are independent, stored locally in
-  WebUI storage and applied to buttons, status, menus, dialog and doctor
-  output. Colors follow Material 3 roles (surface, primary container and
-  on-colors) derived from the selected accent seed. The accent menu shows a
-  color dot for each entry and a check mark on the active one.
-- The header shows the module version and build date
-  (`rdes-v2.1.0 - Build 20261205`).
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
-- **Keybox → crDroid** (optional, above Disable Root): imports the current
-  `keybox.xml` into crDroid's `Settings.Secure` while root is still active.
-  The previous setting **and** the original XML file (including its path) are
-  backed up, together with TrickyStore's target list, patch level and the
-  installed Play Integrity Fix configuration, which are copied into crDroid
-  so STRONG still works while root is off.
-  **Undo Disable Root** gives the XML back to TrickyStore and removes the
-  crDroid keybox, target, patch and PIF values immediately.
-  This handoff is intended **exclusively for official crDroid builds**, whose
-  framework reads these `Settings.Secure` keys while root is off. It is not a
-  generic keybox/PIF bridge: other ROMs do not consume these values, so the
-  import has no effect there (Undo still removes them).
-- **Safety Check** also shows the current SELinux state (`getenforce`,
-  `ro.boot.selinux`, `androidboot.selinux=` in `/proc/cmdline`) plus keybox XML,
-  TrickyStore target list and PIF config validity and crDroid detection. All of
-  it is **read-only**: rdes never patches the image or calls `setenforce`.
-- **Disable Root** runs a read-only Safety Check first and stops if a fatal
-  check (slot, device, image magic or hash mismatch) fails.
 - **Update root-on image** (while root is on): dumps the active boot partition
   to a timestamped `apatch-on-*.img` in `/sdcard/Download/rdes/`. Existing
   images are not overwritten, the newest dump takes priority for Undo. This
   replaces the manual `dd` command after an OTA or root-manager update.
-- **Export state report**: writes status plus Safety Check output to
-  `/sdcard/Download/rdes/rdes-report.txt` for comparison across boots.
-- **crDroid OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
-  lists all officially supported crDroid devices for the current Android
-  branch, lets you pick any device, then any build from its official OTA JSON
-  and a thread count from 1 to 16. The ZIP is downloaded in HTTP ranges into
-  `/sdcard/Download/rdes/` and verified against its size and SHA-256. If a
-  mirror ignores `Range` and answers `200` instead of `206`, the worker retries
-  once as a single stream before reporting `BAD_RANGE`. Progress is polled in
-  the WebUI and the download can be cancelled. SourceForge-only builds are
-  included and marked `[SF]`, their size is read from the download header.
-  **Verify ZIP** rechecks an already downloaded file in the target folder
-  against the catalog size and SHA-256 without downloading it again. Nothing
-  is flashed and the device is not rebooted.
-- **LineageOS OTA downloader** (WebUI, read-only apart from the downloaded ZIP):
-  uses the official LineageOS updater API, offers every device for the selected
-  Android version and downloads the chosen nightly with the same 1-16 range
-  engine into `/sdcard/Download/rdes/`. The SHA-256 from the API `id` is verified
-  and the download can be cancelled. **Verify ZIP** rechecks an existing file
-  in the target folder against that SHA-256 without downloading it again. The
-  same `200`-fallback applies. No flash and no reboot.
-- **GApps downloader** (WebUI, read-only apart from the downloaded ZIP):
-  supports **MindTheGapps** and **NikGapps** for the detected device
-  architecture, lets you pick an Android version, NikGapps release folder and
-  variant, previews the included packages, and downloads with the 1-16 range
-  engine into `/sdcard/Download/rdes/`. **Verify ZIP** checks SHA-256 when the
-  provider publishes it, or verifies size and records the SHA-256 locally. No
-  flash and no reboot.
-- **System Updater - crDroid** (WebUI, crDroid only): applies a downloaded
-  crDroid A/B OTA ZIP to the inactive slot through `update_engine` and shows
-  percent progress.
-- **System Updater - LineageOS** (WebUI, LineageOS only): the same updater
-  for LineageOS OTA ZIPs, with its own state, marker and logs. It sits
-  directly below the crDroid panel and works identically: apply to the
-  inactive slot, percent progress, then the recovery and patched boot image
-  selects with verified writes before rebooting. After a successful flash it offers a **recovery image**
-  and, when a root system is detected, a **patched boot image** for the new
-  slot, plus **Reflash Recovery (New Slot)**, **Reflash Root Boot Image (New
-  Slot)** and **Reboot**. The selects list only `recovery_<slot>.img` for the
-  slot that received the OTA and the patched boot images from the working
-  folder, so the stock images the OTA wrote can be replaced before rebooting.
-  Nothing is flashed or rebooted without confirmation, and the updater never
-  reboots on its own. Before the
-  confirmation the ZIP is checked against the security patch level of the
-  installed ROM: only the installed SPL or a newer one may be flashed, an
-  older build with the same SPL is flashed as a downgrade. The GApps stay
-  installed because the OTA never touches `/data`.
-- **Recovery Flash - On Active Slot** (WebUI): scans `/sdcard/Download/rdes/`
-  for the slot backups and for custom recovery builds such as
-  `OrangeFox-R11.3-OPKONA-V33.img`, identifies each image (`OrangeFox`, `TWRP`
-  or `StockRecovery`), verifies the `ANDROID!` magic, preserves existing
-  first-copy backups, and flashes the selected image to the active recovery
-  slot without rebooting. The written range is read back and compared by
-  SHA-256.
-- **Payload Dumper - Extract Images** (WebUI): scan Downloads for OTA ZIPs or `payload.bin`,
-  list partitions, and extract selected images directly from a ZIP (no manual
-  unpacking needed). Images are written to `/sdcard/Download/rdes/` and checked
-  against the SHA-256 from the payload manifest. The dumper supports full
-  payloads with raw, XZ and bzip2 operations and never flashes or reboots.
-- **Pre-Flash Check**: a read-only check available next to every flash action
+- **Reset Play Store**: clears Play Store, Play Services and GSF data after
+  confirmation. Both root toggles run this reset automatically after a
+  successful disable or undo, so Play Store re-evaluates certification for the
+  current boot state. The manual button remains available.
+
+### Safety, diagnostics and preparational checks
+
+- **Safety Check** is a read-only pre-flight checklist. It compares SHA-256
+  hashes of the active `boot_<slot>` against the expected image and the staged
+  `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
+  before disabling root. It also shows SELinux state, keybox/target/PIF
+  validity and crDroid detection; all read-only.
+- **Boot Health Monitor** (Safety Check row): records slot, boot state and
+  boot image SHA-256 on every check and warns about deviations (pending disable
+  while root is on, root lost without a registered disable, boot image changed
+  externally).
+- **Pre-Flash Check**: a read-only check next to every flash action
   (Disable/Enable Root, active recovery, post-OTA recovery and boot, both
   System Updaters for the selected OTA ZIP) and as a global button at the top
   of the WebUI. It verifies image magic, slot/target mapping and device
@@ -291,29 +193,98 @@ assets.
 - **Event Timeline**: lists the most recent events (root toggles, restores,
   keybox handoffs, recovery reflashes, OTA applies, hook updates, diff
   snapshots and changes) with timestamps, newest first.
-- **Boot Health Monitor** (in Safety Check): records slot, boot state and boot
-  image SHA-256 on every check and warns about deviations (pending disable
-  while root is on, root lost without a registered disable, externally changed
-  boot image).
 - **System Diff**: captures hash snapshots of the boot and recovery partitions
   and shows what changed since the latest snapshot (slot, boot state/SHA,
   recovery SHA).
 - **Backup Manager**: read-only inventory of all backup artifacts with sizes,
   dates and deduplication across the two visible folder paths.
-- **Mirror selector** (crDroid, LineageOS, GApps): a dropdown per selected
-  file lists only mirrors that currently serve the exact file; the list is
-  built automatically at selection time, cached for 5 minutes and can be
-  refreshed manually. The download uses the chosen mirror and is still
-  verified against the official size and SHA-256.
-- **Keybox → crDroid** is hidden when no crDroid signature is detected, since
-  the handoff has no effect on other ROMs. If signature detection fails, the
-  button stays visible and warns before the import instead. The import itself
-  remains optional and manual.
-- **Reset Play Store** (next to the keybox button): clears Play Store,
-  Play Services and Google Services Framework data after confirmation.
-  Both root toggles now run this reset automatically after a successful
-  **Disable Root** or **Undo Disable Root**, so Play Store re-evaluates device
-  certification for the current boot state. The manual button remains available.
+- **Export state report**: writes status plus Safety Check output to
+  `/sdcard/Download/rdes/rdes-report.txt` for comparison across boots.
+- **Stale staged restore** after an external APatch, Magisk, kernel or boot
+  change: the old `/data/unencrypted/rdes-on.img` no longer matches the current
+  patched image. Safety Check shows it as a warning, not a fatal error, while
+  no restore is pending. The next **Disable Root** stages the current image
+  again. **Delete Old Restore File** appears under Safety &amp; Notes only for
+  that warning; long-press shows an explanation in the current language.
+- After an active A/B slot change, Safety Check inspects the active OrangeFox
+  ramdisk. **Update OrangeFox Hook** appears directly in Safety Check only when
+  the active recovery hook or a pending restore script is missing; it rewrites
+  only the script when possible, otherwise patches the recovery slots, runs in
+  the background, reports percent progress and preserves first backups.
+
+### Downloaders (crDroid, LineageOS, GApps)
+
+- **crDroid OTA downloader**: lists all officially supported crDroid devices
+  for the current Android branch, lets you pick any device, then any build from
+  its official OTA JSON and a thread count from 1 to 16. The ZIP is downloaded
+  in HTTP ranges into `/sdcard/Download/rdes/` and verified against its size and
+  SHA-256. If a mirror ignores `Range` and answers `200` instead of `206`, the
+  worker retries once as a single stream before reporting `BAD_RANGE`.
+  SourceForge-only builds are included and marked `[SF]`. **Verify ZIP**
+  rechecks an already downloaded file without downloading it again.
+- **LineageOS OTA downloader**: uses the official LineageOS updater API,
+  offers every device for the selected Android version and downloads the chosen
+  nightly with the same 1-16 range engine. The SHA-256 from the API `id` is
+  verified; **Verify ZIP** rechecks an existing file against it.
+- **GApps downloader**: supports **MindTheGapps** and **NikGapps** for the
+  detected device architecture, lets you pick an Android version, NikGapps
+  release folder and variant, previews the included packages, and downloads
+  with the 1-16 range engine. **Verify ZIP** checks SHA-256 when the provider
+  publishes it, or verifies size and records the SHA-256 locally.
+- **Mirror selector** (all three downloaders): a dropdown per selected file
+  lists only mirrors that currently serve the exact file; the list is built
+  automatically at selection time, cached for 5 minutes and can be refreshed
+  manually. The download uses the chosen mirror and is still verified against
+  the official size and SHA-256.
+
+### System Updater (crDroid and LineageOS)
+
+- **System Updater - crDroid**: applies a downloaded crDroid A/B OTA ZIP to
+  the inactive slot through `update_engine` with percent progress, phase names,
+  ETA and throughput. Before the confirmation the ZIP is checked against the
+  security patch level of the installed ROM: only the installed SPL or a newer
+  one may be flashed, an older build with the same SPL is flashed as a
+  downgrade. The confirmation dialog shows the SPL comparison.
+- **System Updater - LineageOS**: the same updater for LineageOS OTA ZIPs,
+  with its own state, marker and logs.
+- After a successful flash the post-flash row appears with a recovery select, a
+  boot select, **Reflash Recovery (New Slot)**, **Reflash Root Boot Image (New
+  Slot)** and **Reboot**. Both selects list only images for the slot that
+  received the OTA; every write is verified by SHA-256 read-back and logged.
+  The Reboot button stays hidden until the OTA was written successfully. The
+  GApps survive because the OTA never touches `/data`.
+
+### Recovery and payload
+
+- **Recovery Flash - On Active Slot**: scans `/sdcard/Download/rdes/` for the
+  slot backups and custom recovery builds, identifies each image (`OrangeFox`,
+  `TWRP`, `StockRecovery`), verifies the `ANDROID!` magic, preserves the
+  first-copy backups and flashes to the active recovery slot without rebooting.
+  The written range is read back and compared by SHA-256.
+- **Payload Dumper - Extract Images**: scans Downloads for OTA ZIPs or
+  `payload.bin`, lists partitions and extracts selected images directly from a
+  ZIP, checked against the manifest SHA-256. Supports raw, XZ and bzip2; never
+  flashes or reboots.
+
+### Keybox handoff (crDroid only)
+
+- **Keybox → crDroid** imports the current `keybox.xml` into crDroid's
+  `Settings.Secure` while root is still active, with backup of the previous
+  value, the XML file, TrickyStore target/patch and PIF config. **Undo
+  Disable Root** returns the XML and removes the crDroid values. The handoff is
+  intended **exclusively for official crDroid builds** and is hidden on other
+  ROMs.
+
+### WebUI
+
+- Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
+  hook and pending state; the header shows the module version and build date
+  (`rdes-v2.1.0 - Build 20261205`).
+- Language button (top right) with 23 languages, system-language default,
+  manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
+  button (16 Material-3-derived colors) with local persistence.
+- The layout adapts to narrow and 1080p WebView widths; confirmation uses an
+  in-page dialog with compact buttons.
 
 ## Requirements
 
