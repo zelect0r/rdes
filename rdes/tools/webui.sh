@@ -1235,7 +1235,7 @@ ota_sf_branch_dir() {
 }
 
 ota_sf_size() {
-  curl -fsSIL --connect-timeout 6 --max-time 20 "$1" 2>/dev/null |
+  curl -fsSIL --connect-timeout 10 --max-time 40 "$1" 2>/dev/null |
     awk 'BEGIN{IGNORECASE=1} /^[Cc]ontent-[Ll]ength:/ {v=$2} END{gsub(/[^0-9]/,"",v); printf "%s", v}'
 }
 
@@ -1270,29 +1270,16 @@ ota_fetch() {
   printf '{\n  "response": [\n' > "$OTA_CACHE.tmp" || return 1
   FIRST=1
   FOUND=0
-  # Fetch all branch JSON files in parallel; the results are collected in
-  # branch order afterwards, so the cache stays deterministic.
-  BRIDX=0
   for BR in $BRS; do
-    (
-      URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
-      curl -fLsS --connect-timeout 8 --max-time 25 -o "$OTA_BRANCH_TMP.$BRIDX" "$URL" 2>/dev/null
-    ) &
-    BRIDX=$((BRIDX + 1))
-  done
-  wait
-  BRIDX=0
-  for BR in $BRS; do
-    _BRTMP="$OTA_BRANCH_TMP.$BRIDX"
-    BRIDX=$((BRIDX + 1))
-    [ -s "$_BRTMP" ] || { rm -f "$_BRTMP" 2>/dev/null; continue; }
-    grep -q '"response"' "$_BRTMP" || { rm -f "$_BRTMP" 2>/dev/null; continue; }
+    URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
+    curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP" "$URL" 2>/dev/null || continue
+    [ -s "$OTA_BRANCH_TMP" ] || continue
+    grep -q '"response"' "$OTA_BRANCH_TMP" || continue
     ENTRIES=$(awk '
       /"response"[[:space:]]*:/ { inside=1; next }
       inside && /^[[:space:]]*\]/ { exit }
       inside { print }
-    ' "$_BRTMP")
-    rm -f "$_BRTMP" 2>/dev/null
+    ' "$OTA_BRANCH_TMP")
     [ -n "$ENTRIES" ] || continue
     if [ "$FIRST" -eq 0 ]; then printf ',\n' >> "$OTA_CACHE.tmp"; fi
     printf '%s\n' "$ENTRIES" >> "$OTA_CACHE.tmp"
@@ -1301,70 +1288,37 @@ ota_fetch() {
   done
   [ "$FOUND" -gt 0 ] || { rm -f "$OTA_CACHE.tmp"; return 1; }
   # --- add SourceForge-only builds not announced in the official JSON -------
-  # Directory listings are fetched in parallel, then all file sizes are
-  # probed in parallel; the cache stays deterministic by branch order.
-  _SF_LIST="$ROOT/.sf-list.$$"
-  : > "$_SF_LIST" 2>/dev/null
-  BRIDX=0
   for BR in $BRS; do
-    (
-      ota_sf_entries "$DEV" "$BR" 2>/dev/null | awk '
-        function clean(s) { gsub(/\\"/, "\"", s); return s }
-        {
-          line = $0
-          while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
-            t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
-            rest = substr(line, RSTART+RLENGTH)
-            if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
-              h = substr(rest, RSTART+10, RLENGTH-11)
-              printf "%s|%s\n", t, h
-            }
-            line = rest
+    HTML=$(ota_sf_entries "$DEV" "$BR") || continue
+    [ -n "$HTML" ] || continue
+    printf '%s' "$HTML" | awk '
+      function clean(s) { gsub(/\\"/, "\"", s); return s }
+      {
+        line = $0
+        while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
+          t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
+          rest = substr(line, RSTART+RLENGTH)
+          if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
+            h = substr(rest, RSTART+10, RLENGTH-11)
+            printf "%s|%s\n", t, h
           }
+          line = rest
         }
-      ' | while IFS='|' read -r N H; do
-          [ -n "$N" ] && [ -n "$H" ] && printf '%s|%s|%s\n' "$BR" "$N" "$H"
-        done
-    ) > "$_SF_LIST.$BRIDX" 2>/dev/null &
-    BRIDX=$((BRIDX + 1))
+      }
+    ' | while IFS='|' read -r SF_NAME SF_HASH; do
+      [ -n "$SF_NAME" ] && [ -n "$SF_HASH" ] || continue
+      grep -q "\"$SF_NAME\"" "$OTA_CACHE.tmp" && continue
+      SF_DIR=$(ota_sf_branch_dir "$BR") || continue
+      SF_URL="https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download"
+      SZ=$(ota_sf_size "$SF_URL")
+      case "$SZ" in ''|*[!0-9]*) continue ;; esac
+      VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
+      printf ',\n' >> "$OTA_CACHE.tmp"
+      printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
+        "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
+      FOUND=$((FOUND + 1))
+    done
   done
-  wait
-  BRIDX=0
-  for BR in $BRS; do
-    [ -s "$_SF_LIST.$BRIDX" ] && cat "$_SF_LIST.$BRIDX" >> "$_SF_LIST" 2>/dev/null
-    rm -f "$_SF_LIST.$BRIDX" 2>/dev/null
-    BRIDX=$((BRIDX + 1))
-  done
-  _SF_SZ_IDX=0
-  while IFS='|' read -r SF_BR SF_NAME SF_HASH; do
-    [ -n "$SF_NAME" ] && [ -n "$SF_HASH" ] || continue
-    SF_DIR=$(ota_sf_branch_dir "$SF_BR") || continue
-    (
-      SZ=$(ota_sf_size "https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download")
-      case "$SZ" in ''|*[!0-9]*) exit ;; esac
-      printf '%s|%s|%s|%s\n' "$SZ" "$SF_NAME" "$SF_HASH" "$SF_DIR"
-    ) > "$_SF_LIST.sz.$_SF_SZ_IDX" 2>/dev/null &
-    _SF_SZ_IDX=$((_SF_SZ_IDX + 1))
-  done < "$_SF_LIST"
-  wait
-  _I=0
-  while [ "$_I" -lt "$_SF_SZ_IDX" ]; do
-    _SZF="$_SF_LIST.sz.$_I"
-    if [ -s "$_SZF" ]; then
-      IFS='|' read -r SZ SF_NAME SF_HASH SF_DIR < "$_SZF"
-      if ! grep -q "\"$SF_NAME\"" "$OTA_CACHE.tmp" 2>/dev/null; then
-        SF_URL="https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download"
-        VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
-        printf ',\n' >> "$OTA_CACHE.tmp"
-        printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
-          "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
-        FOUND=$((FOUND + 1))
-      fi
-    fi
-    rm -f "$_SZF" 2>/dev/null
-    _I=$((_I + 1))
-  done
-  rm -f "$_SF_LIST" 2>/dev/null
   printf '  ]\n}\n' >> "$OTA_CACHE.tmp" || return 1
   mv -f "$OTA_CACHE.tmp" "$OTA_CACHE" || return 1
   printf '%s' "$WANT" > "$OTA_BRANCH_SEL" 2>/dev/null
