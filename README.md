@@ -407,20 +407,22 @@ the last output line.
 ## How it works
 
 <p align="center">
-  <img src="Screenshot_20261205-024939_APatch.png" alt="rdes WebUI - screenshot 1" width="240">
-  <img src="Screenshot_20261205-024943_APatch.png" alt="rdes WebUI - screenshot 2" width="240">
-  <img src="Screenshot_20261205-025006_APatch.png" alt="rdes WebUI - screenshot 3" width="240">
-  <img src="Screenshot_20261205-025020_APatch.png" alt="rdes WebUI - screenshot 4" width="240">
-  <img src="Screenshot_20261205-025048_APatch.png" alt="rdes WebUI - screenshot 5" width="240">
-  <img src="Screenshot_20261205-025127_APatch.png" alt="rdes WebUI - screenshot 6" width="240">
-  <img src="Screenshot_20261205-025138_APatch.png" alt="rdes WebUI - screenshot 7" width="240">
-  <img src="Screenshot_20261205-025236_APatch.png" alt="rdes WebUI - screenshot 8" width="240">
-  <img src="Screenshot_20261205-025416_APatch.png" alt="rdes WebUI - screenshot 9" width="240">
-  <img src="Screenshot_20261205-025510_APatch.png" alt="rdes WebUI - screenshot 10" width="240">
-  <img src="Screenshot_20261205-025635_APatch.png" alt="rdes WebUI - screenshot 11" width="240">
-  <img src="Screenshot_20261205-025802_APatch.png" alt="rdes WebUI - screenshot 12" width="240">
-  <img src="Screenshot_20261205-025959_APatch.png" alt="rdes WebUI - screenshot 13" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-130936_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131034_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131045_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131052_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131058_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131109_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131119_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131255_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131322_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131355_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131406_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131417_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131433_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261205-131444_APatch.png" alt="rdes WebUI - screenshot" width="240">
 </p>
+
 
 ### Disable root
 
