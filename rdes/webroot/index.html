@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" id="themeColorMeta" content="#000000">
+<meta name="color-scheme" content="light dark">
 <title>Root Disable Enable Switch</title>
 <style>
   *{box-sizing:border-box}
@@ -194,8 +196,19 @@
   .payload-checks input{flex:0 0 auto;min-width:0;min-height:0;accent-color:var(--md-primary)}
 
   #status{background:var(--md-surface-container);border:1px solid var(--md-outline-variant);
-          color:var(--md-on-surface);border-radius:16px;padding:10px 14px;
+          border-left:4px solid var(--md-primary);color:var(--md-on-surface);
+          border-radius:16px;padding:10px 14px;
           font-size:12px;margin-top:10px;max-width:100%}
+  select,input[type=text],input[type=number],input[type=time]{
+    background:color-mix(in srgb,var(--seed) 26%,var(--md-surface-container));
+    color:var(--md-on-surface);
+    border:1px solid color-mix(in srgb,var(--seed) 60%,var(--md-outline-variant));
+    border-radius:12px;min-height:42px;padding:6px 10px;font-size:14px;min-width:0}
+  body[data-theme="amoled"] select,body[data-theme="amoled"] input[type=text],
+  body[data-theme="amoled"] input[type=number],body[data-theme="amoled"] input[type=time]{
+    background:#000}
+  select option{background:color-mix(in srgb,var(--seed) 22%,var(--md-surface-container));color:var(--md-on-surface)}
+  select:focus,input:focus{outline:2px solid var(--md-primary);outline-offset:1px}
   #raw{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--md-on-surface-variant)}
   #msg{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--md-on-surface-variant)}
   .ok{color:var(--md-ok)}.err{color:var(--md-error)}
@@ -9478,6 +9491,14 @@ function applyTheme() {
   smallButton(btnAccent, '🎨', menuLabel(ACCENTS, currentAccent), 'accent');
   fillMenu(themeMenu, MODES, currentTheme, setTheme);
   fillMenu(accentMenu, ACCENTS, currentAccent, setAccent, true);
+  const tcm = document.getElementById('themeColorMeta');
+  if (tcm) {
+    try {
+      const c = getComputedStyle(document.body)
+        .getPropertyValue('--md-surface-container').trim();
+      tcm.setAttribute('content', c || '#000000');
+    } catch (e) { }
+  }
 }
 function setTheme(code) {
   currentTheme = code;
