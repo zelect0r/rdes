@@ -3553,11 +3553,12 @@ rdes_upd_busy() {
 }
 
 rdes_upd_fetch() {
-  # Cache the release list for 24 hours.
+  # Cache the release list for 30 minutes so new releases show up quickly
+  # (the 24h convention of the OTA catalogs is too slow for an updater).
   if [ -s "$RDES_UPD_CACHE" ] && [ -f "$RDES_UPD_MARK" ]; then
     _OLD=$(cat "$RDES_UPD_MARK" 2>/dev/null)
     _NOW=$(date +%s 2>/dev/null)
-    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -lt 86400 ]; then
+    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -lt 1800 ]; then
       cat "$RDES_UPD_CACHE"
       return 0
     fi
@@ -3582,7 +3583,7 @@ rdes_upd_lines() {
       pub=$0; sub(/.*"published_at"[[:space:]]*:[[:space:]]*"/,"",pub)
       sub(/".*/,"",pub); date=substr(pub,1,10)
     }
-    /"name"[[:space:]]*:[[:space:]]*"rdes-[^"]*\.zip"/ {
+    /"name"[[:space:]]*:[[:space:]]*"rdes(-[^"]*)?\.zip"/ {
       inasset=1; size=0; url=""; next
     }
     inasset && /"size"[[:space:]]*:/ {

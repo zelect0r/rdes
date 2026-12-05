@@ -33,7 +33,14 @@ assets.
   temporary payload note) in all 23 languages; README rewritten for the new
   features (386 i18n keys, 39 WebUI sections).
 
-### v2.1.3: quality-of-life improvements
+### v2.2: final quality-of-life release
+
+- Ships the complete v2.1.x set: theming (Light/Dark/AMOLED with accent
+  tinting, black AMOLED dialogs), mirror selector, pre-flash checks, event
+  timeline with filter/clear, system diff with prune and auto-snapshots,
+  backup manager including module backups, update check, fetch progress and
+  fully translated instructions/READMEs.
+
 
 - Fetch progress: the crDroid catalog load shows live phases (branches,
   SourceForge listing/sizes).
