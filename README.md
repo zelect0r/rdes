@@ -9,6 +9,11 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v2.1.1: recovery section rename and docs polish
+
+- Renamed the recovery section to **Recovery - Flash On Active Slot** in the
+  WebUI, all 23 languages and the documentation.
+
 ### v2.1.0: diagnostics, mirrors and speed
 
 - Added an **Event Timeline** section to the WebUI: important root toggles,
@@ -54,7 +59,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.1.0 - Build 20261205`).
+  (`rdes-v2.1.1 - Build 20261205`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -279,7 +284,7 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.1.0 - Build 20261205`).
+  (`rdes-v2.1.1 - Build 20261205`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
@@ -350,7 +355,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.1.0.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.1.1.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
