@@ -372,6 +372,7 @@
   <div class="row top-actions">
     <button data-icon="↻︎" class="sec" id="btnRefresh" data-i18n="refresh">Refresh Status</button>
     <button data-icon="✓︎" class="sec" id="btnGlobalPreflash" type="button" data-i18n="preflash">Pre-Flash Check</button>
+    <button data-icon="⟳︎" class="sec" id="btnUpdateCheck" type="button" data-i18n="updateCheck">Check Update</button>
     <button data-icon="▤︎" class="sec" id="btnCompact" type="button" data-i18n="compact">Compact View</button>
     <button data-icon="▤︎" class="sec" id="btnPrep" data-i18n="prep">Prepare Folder</button>
   </div>
@@ -412,6 +413,8 @@
 <details>
   <summary class="secbtn sec-doctor" data-icon="☰︎" data-i18n="timelineTitle">Event Timeline</summary>
   <div class="row">
+    <select id="tlFilter" aria-label="Type"><option value="">All</option></select>
+    <button data-icon="✕︎" class="sec" id="btnTimelineClear" type="button">Clear</button>
     <button data-icon="⟳︎" class="sec" id="btnTimelineRefresh" type="button" data-i18n="refresh">Refresh Status</button>
   </div>
   <div id="timelineBox" data-i18n="timelineEmpty">No events yet.</div>
@@ -845,6 +848,8 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Official`,
     mirrorHint:`The mirror dropdown lists only mirrors that currently serve the selected file. It refreshes automatically when a file is chosen, is cached for 5 minutes and can be refreshed manually. The download uses the chosen mirror but is still verified against the official size and SHA-256.`,
+    updateCheck:`Check Update`,
+    updateNew:`A newer rdes version exists: %s`,
     accent:`Accent`,
     accentBlue:`Blue`,
     accentBrown:`Brown`,
@@ -1213,6 +1218,8 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Offiziell`,
     mirrorHint:`Die Mirror-Auswahl zeigt nur Spiegel, die die gewählte Datei gerade ausliefern. Sie aktualisiert sich automatisch bei der Dateiauswahl, wird 5 Minuten gecacht und kann manuell aktualisiert werden. Der Download nutzt den gewählten Spiegel, wird aber weiterhin gegen offizielle Größe und SHA-256 geprüft.`,
+    updateCheck:`Nach Update suchen`,
+    updateNew:`Eine neuere rdes-Version ist verfügbar: %s`,
     accent:`Akzent`,
     accentBlue:`Blau`,
     accentBrown:`Braun`,
@@ -1581,6 +1588,8 @@ const I18N = {
     otaMirrorLabel:`Miroir`,
     mirrorOfficial:`Officiel`,
     mirrorHint:`La liste miroir ne montre que les miroirs qui servent actuellement le fichier choisi. Elle se met à jour automatiquement au choix du fichier, est mise en cache 5 minutes et peut être actualisée manuellement. Le téléchargement utilise le miroir choisi mais reste vérifié contre la taille et le SHA-256 officiels.`,
+    updateCheck:`Vérifier les mises à jour`,
+    updateNew:`Une nouvelle version de rdes est disponible : %s`,
     accent:`Accent`,
     accentBlue:`Bleu`,
     accentBrown:`Marron`,
@@ -1949,6 +1958,8 @@ const I18N = {
     otaMirrorLabel:`Espejo`,
     mirrorOfficial:`Oficial`,
     mirrorHint:`La lista de espejos muestra solo los espejos que sirven actualmente el archivo elegido. Se actualiza automáticamente al elegir un archivo, se almacena en caché 5 minutos y puede actualizarse manualmente. La descarga usa el espejo elegido pero se sigue verificando contra el tamaño y SHA-256 oficiales.`,
+    updateCheck:`Buscar actualización`,
+    updateNew:`Existe una versión más reciente de rdes: %s`,
     accent:`Acento`,
     accentBlue:`Azul`,
     accentBrown:`Marrón`,
@@ -2317,6 +2328,8 @@ const I18N = {
     otaMirrorLabel:`Зеркало`,
     mirrorOfficial:`Официальный`,
     mirrorHint:`Список зеркал показывает только зеркала, которые сейчас раздают выбранный файл. Он обновляется автоматически при выборе файла, кэшируется на 5 минут и может обновляться вручную. Загрузка использует выбранное зеркало, но по-прежнему проверяется по официальным размеру и SHA-256.`,
+    updateCheck:`Проверить обновление`,
+    updateNew:`Доступна более новая версия rdes: %s`,
     accent:`Акцент`,
     accentBlue:`Синяя`,
     accentBrown:`Коричневый`,
@@ -2685,6 +2698,8 @@ const I18N = {
     otaMirrorLabel:`Lustro`,
     mirrorOfficial:`Oficjalny`,
     mirrorHint:`Lista luster pokazuje tylko lustra, które aktualnie udostępniają wybrany plik. Odświeża się automatycznie przy wyborze pliku, jest buforowana przez 5 minut i można ją odświeżyć ręcznie. Pobieranie używa wybranego lustra, ale nadal jest weryfikowane względem oficjalnego rozmiaru i SHA-256.`,
+    updateCheck:`Sprawdź aktualizację`,
+    updateNew:`Dostępna jest nowsza wersja rdes: %s`,
     accent:`Akcent`,
     accentBlue:`Niebieski`,
     accentBrown:`Brązowy`,
@@ -3053,6 +3068,8 @@ const I18N = {
     otaMirrorLabel:`镜像`,
     mirrorOfficial:`官方`,
     mirrorHint:`镜像下拉列表仅显示当前提供所选文件的镜像。选择文件时自动刷新，缓存 5 分钟，也可手动刷新。下载使用所选镜像，但仍会对照官方大小和 SHA-256 进行验证。`,
+    updateCheck:`检查更新`,
+    updateNew:`存在更新的 rdes 版本：%s`,
     accent:`强调色`,
     accentBlue:`蓝色`,
     accentBrown:`棕色`,
@@ -3421,6 +3438,8 @@ const I18N = {
     otaMirrorLabel:`Spejl`,
     mirrorOfficial:`Officiel`,
     mirrorHint:`Spejlmenuen viser kun spejle, der lige nu serverer den valgte fil. Den opdateres automatisk ved filvalg, caches i 5 minutter og kan opdateres manuelt. Download bruger det valgte spejl, men verificeres stadig mod officiel størrelse og SHA-256.`,
+    updateCheck:`Søg efter opdatering`,
+    updateNew:`Der findes en nyere rdes-version: %s`,
     accent:`Akcent`,
     accentBlue:`Blå`,
     accentBrown:`Brun`,
@@ -3789,6 +3808,8 @@ const I18N = {
     otaMirrorLabel:`Peili`,
     mirrorOfficial:`Virallinen`,
     mirrorHint:`Peilivalikko näyttää vain peilit, jotka palvelevat valittua tiedostoa parhaillaan. Se päivittyy automaattisesti tiedoston valinnassa, tallennetaan välimuistiin 5 minuutiksi ja voidaan päivittää manuaalisesti. Lataus käyttää valittua peiliä, mutta se varmistetaan silti virallista kokoa ja SHA-256:ta vasten.`,
+    updateCheck:`Tarkista päivitys`,
+    updateNew:`Uudempi rdes-versio on saatavilla: %s`,
     accent:`Korostusväri`,
     accentBlue:`Sininen`,
     accentBrown:`Ruskea`,
@@ -4157,6 +4178,8 @@ const I18N = {
     otaMirrorLabel:`Καθρέφτης`,
     mirrorOfficial:`Επίσημο`,
     mirrorHint:`Το μενού καθρεφτών δείχνει μόνο καθρέφτες που εξυπηρετούν τώρα το επιλεγμένο αρχείο. Ανανεώνεται αυτόματα κατά την επιλογή αρχείου, αποθηκεύεται στην κρυφή μνήμη για 5 λεπτά και μπορεί να ανανεωθεί χειροκίνητα. Η λήψη χρησιμοποιεί τον επιλεγμένο καθρέφτη αλλά εξακολουθεί να επαληθεύεται ως προς το επίσημο μέγεθος και το SHA-256.`,
+    updateCheck:`Έλεγχος ενημερώσεων`,
+    updateNew:`Υπάρχει νεότερη έκδοση rdes: %s`,
     accent:`Τόνος`,
     accentBlue:`Μπλε`,
     accentBrown:`Καφέ`,
@@ -4525,6 +4548,8 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Ufficiale`,
     mirrorHint:`Il menu mirror mostra solo i mirror che servono attualmente il file selezionato. Si aggiorna automaticamente alla selezione del file, è memorizzato nella cache per 5 minuti e può essere aggiornato manualmente. Il download usa il mirror scelto ma viene comunque verificato contro dimensione e SHA-256 ufficiali.`,
+    updateCheck:`Controlla aggiornamenti`,
+    updateNew:`Esiste una versione più recente di rdes: %s`,
     accent:`Accento`,
     accentBlue:`Blu`,
     accentBrown:`Marrone`,
@@ -4893,6 +4918,8 @@ const I18N = {
     otaMirrorLabel:`ミラー`,
     mirrorOfficial:`公式`,
     mirrorHint:`ミラードロップダウンには、選択したファイルを現在配信しているミラーのみが表示されます。ファイル選択時に自動更新され、5分間キャッシュされ、手動でも更新できます。ダウンロードは選択したミラーを使用しますが、公式のサイズとSHA-256に対して引き続き検証されます。`,
+    updateCheck:`更新を確認`,
+    updateNew:`新しい rdes バージョンがあります: %s`,
     accent:`アクセント`,
     accentBlue:`ブルー`,
     accentBrown:`ブラウン`,
@@ -5261,6 +5288,8 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Officieel`,
     mirrorHint:`De mirrorlijst toont alleen mirrors die het geselecteerde bestand nu bedienen. Hij vernieuwt automatisch bij bestandsselectie, wordt 5 minuten gecachet en kan handmatig worden vernieuwd. De download gebruikt de gekozen mirror maar wordt nog steeds geverifieerd tegen de officiële grootte en SHA-256.`,
+    updateCheck:`Controleer op updates`,
+    updateNew:`Er is een nieuwere rdes-versie beschikbaar: %s`,
     accent:`Accent`,
     accentBlue:`Blauw`,
     accentBrown:`Bruin`,
@@ -5629,6 +5658,8 @@ const I18N = {
     otaMirrorLabel:`Zrcadlo`,
     mirrorOfficial:`Oficiální`,
     mirrorHint:`Rozbalovací nabídka zrcadel zobrazuje pouze zrcadla, která právě obsluhují vybraný soubor. Při výběru souboru se automaticky obnoví, je 5 minut ukládána do mezipaměti a lze ji obnovit ručně. Stahování používá vybrané zrcadlo, ale stále je ověřováno proti oficiální velikosti a SHA-256.`,
+    updateCheck:`Zkontrolovat aktualizace`,
+    updateNew:`Existuje novější verze rdes: %s`,
     accent:`Akcent`,
     accentBlue:`Modrý`,
     accentBrown:`Hnědá`,
@@ -5997,6 +6028,8 @@ const I18N = {
     otaMirrorLabel:`मिरर`,
     mirrorOfficial:`आधिकारिक`,
     mirrorHint:`मिरर ड्रॉपडाउन केवल उन मिररों को दिखाता है जो चयनित फ़ाइल को अभी परोस रहे हैं। यह फ़ाइल चयन पर स्वतः ताज़ा होता है, 5 मिनट के लिए कैश होता है और मैन्युअल रूप से भी ताज़ा किया जा सकता है। डाउनलोड चयनित मिरर का उपयोग करता है लेकिन आधिकारिक आकार और SHA-256 के विरुद्ध सत्यापित होता है।`,
+    updateCheck:`अपडेट जांचें`,
+    updateNew:`rdes का नया संस्करण उपलब्ध है: %s`,
     accent:`एक्सेंट`,
     accentBlue:`नीली`,
     accentBrown:`भूरा`,
@@ -6365,6 +6398,8 @@ const I18N = {
     otaMirrorLabel:`المرآة`,
     mirrorOfficial:`رسمي`,
     mirrorHint:`تعرض قائمة المرايا المنسدلة فقط المرايا التي تخدم الملف المحدد الآن. يتم تحديثها تلقائياً عند اختيار ملف، ويتم تخزينها مؤقتاً لمدة 5 دقائق ويمكن تحديثها يدوياً. يستخدم التنزيل المرآة المختارة لكنه يظل متحققاً منه مقابل الحجم الرسمي و SHA-256.`,
+    updateCheck:`تحقق من التحديثات`,
+    updateNew:`توجد نسخة أحدث من rdes: %s`,
     accent:`لون مميز`,
     accentBlue:`أزرق`,
     accentBrown:`بني`,
@@ -6733,6 +6768,8 @@ const I18N = {
     otaMirrorLabel:`Espelho`,
     mirrorOfficial:`Oficial`,
     mirrorHint:`O menu de espelhos mostra apenas espelhos que estão servindo o arquivo selecionado agora. Ele atualiza automaticamente na seleção do arquivo, fica em cache por 5 minutos e pode ser atualizado manualmente. O download usa o espelho escolhido, mas ainda é verificado contra o tamanho oficial e o SHA-256.`,
+    updateCheck:`Verificar atualizações`,
+    updateNew:`Existe uma versão mais recente do rdes: %s`,
     accent:`Destaque`,
     accentBlue:`Azul`,
     accentBrown:`Castanho`,
@@ -7101,6 +7138,8 @@ const I18N = {
     otaMirrorLabel:`Cermin`,
     mirrorOfficial:`Resmi`,
     mirrorHint:`Dropdown cermin hanya menampilkan cermin yang sedang melayani berkas terpilih. Diperbarui otomatis saat berkas dipilih, di-cache selama 5 menit dan dapat diperbarui manual. Unduhan menggunakan cermin yang dipilih tetapi tetap diverifikasi terhadap ukuran resmi dan SHA-256.`,
+    updateCheck:`Periksa pembaruan`,
+    updateNew:`Versi rdes yang lebih baru tersedia: %s`,
     accent:`Aksen`,
     accentBlue:`Biru`,
     accentBrown:`Coklat`,
@@ -7469,6 +7508,8 @@ const I18N = {
     otaMirrorLabel:`미러`,
     mirrorOfficial:`공식`,
     mirrorHint:`미러 드롭다운에는 현재 선택한 파일을 제공하는 미러만 표시됩니다. 파일 선택 시 자동으로 새로고침되며 5분 동안 캐시되고 수동 새로고침도 가능합니다. 다운로드는 선택한 미러를 사용하지만 공식 크기와 SHA-256에 대해 계속 검증됩니다.`,
+    updateCheck:`업데이트 확인`,
+    updateNew:`최신 rdes 버전이 있습니다: %s`,
     accent:`액센트`,
     accentBlue:`파랑`,
     accentBrown:`갈색`,
@@ -7837,6 +7878,8 @@ const I18N = {
     otaMirrorLabel:`Yansıtıcı`,
     mirrorOfficial:`Resmî`,
     mirrorHint:`Yansıtıcı açılır menüsü yalnızca seçilen dosyayı şu anda sunan yansıtıcıları gösterir. Dosya seçiminde otomatik yenilenir, 5 dakika önbelleğe alınır ve elle yenilenebilir. İndirme seçilen yansıtıcıyı kullanır ancak resmî boyut ve SHA-256'ya karşı doğrulanmaya devam eder.`,
+    updateCheck:`Güncelleme kontrolü`,
+    updateNew:`Daha yeni bir rdes sürümü mevcut: %s`,
     accent:`Vurgu`,
     accentBlue:`Mavi`,
     accentBrown:`Kahverengi`,
@@ -8205,6 +8248,8 @@ const I18N = {
     otaMirrorLabel:`Spegel`,
     mirrorOfficial:`Officiell`,
     mirrorHint:`Spegelmenyn visar bara speglar som just nu serverar den valda filen. Den uppdateras automatiskt vid filval, cachelagras i 5 minuter och kan uppdateras manuellt. Nedladdningen använder den valda spegeln men verifieras fortfarande mot officiell storlek och SHA-256.`,
+    updateCheck:`Sök uppdatering`,
+    updateNew:`En nyare rdes-version finns: %s`,
     accent:`Accent`,
     accentBlue:`Blå`,
     accentBrown:`Brun`,
@@ -8573,6 +8618,8 @@ const I18N = {
     otaMirrorLabel:`Speil`,
     mirrorOfficial:`Offisiell`,
     mirrorHint:`Speilmenyen viser bare speil som serverer den valgte filen akkurat nå. Den oppdateres automatisk ved filvalg, mellomlagres i 5 minutter og kan oppdateres manuelt. Nedlastingen bruker det valgte speilet, men verifiseres fortsatt mot offisiell størrelse og SHA-256.`,
+    updateCheck:`Søk etter oppdatering`,
+    updateNew:`Det finnes en nyere rdes-versjon: %s`,
     accent:`Aksent`,
     accentBlue:`Blå`,
     accentBrown:`Brun`,
@@ -8941,6 +8988,8 @@ const I18N = {
     otaMirrorLabel:`Дзеркало`,
     mirrorOfficial:`Офіційний`,
     mirrorHint:`Спадний список дзеркал показує лише дзеркала, які зараз роздають вибраний файл. Він оновлюється автоматично під час вибору файла, кешується на 5 хвилин і може оновлюватися вручну. Завантаження використовує вибране дзеркало, але все одно перевіряється за офіційними розміром та SHA-256.`,
+    updateCheck:`Перевірити оновлення`,
+    updateNew:`Доступна новіша версія rdes: %s`,
     accent:`Акцент`,
     accentBlue:`Синій`,
     accentBrown:`Коричневий`,
@@ -9832,6 +9881,9 @@ function localizeOut(raw) {
   if (s === 'SYSUPD_BOOT_VERIFY') return t('sysupdVerifyFailed');
   if (s === 'LOG_UNKNOWN' || s === 'LOG_MISSING') return t('otaErr', s);
   if (/^SYSUPD_[A-Z_]+$/.test(s)) return t('otaErr', s);
+  if (s === 'BAD_MIRROR') return t('otaErr', s);
+  if (/^(SYSUPD_WORK_FAILED|SYSUPD_NO_SETSID|SYSUPD_BOOT_DEV_MISSING)$/.test(s)) return t('sysupdFailed', s);
+  if (s === 'SNAPSHOT_DIR') return t('otaErr', s);
   if (/^(OTA_[A-Z_]+|GAPPS_[A-Z_]+|BAD_ENTRY|BAD_THREADS|DIR_FAILED|PART_SIZE|SIZE_HASH|SIZE_MISMATCH|HASH_MISMATCH|VERIFY_MISSING|HTTP_[0-9]+)$/.test(s))
     return t('otaErr', s);
   if (/CRDROID=no/.test(s) && /Keybox nach crDroid importiert/.test(s)) {
@@ -10070,6 +10122,17 @@ async function run(action, okKey) {
   } finally { busy(false); }
 }
 
+document.getElementById('btnUpdateCheck').addEventListener('click', async () => {
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' update-check'));
+    const r = parseKv(raw);
+    if (r.UPDATE === 'yes') sayT('updateNew', 'ok', r.LATEST || '');
+    else if (r.UPDATE === 'no') sayRaw(t('ok') + ' · rdes ' + (r.CURRENT || ''), 'ok');
+    else sayRaw(t('otaFetchFail'), 'err');
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+});
 document.getElementById('btnRefresh').onclick = () => refresh(false);
 document.getElementById('btnDoctor').onclick = () => doctor();
 
@@ -11228,6 +11291,9 @@ async function waitOtaFetch() {
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' ota-fetch-status')));
     if (st.STATE === 'done') return;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
+    if (st.DETAIL && st.DETAIL !== 'idle') {
+      otaProgress.textContent = t('otaFetching') + ' · ' + st.DETAIL;
+    }
     await new Promise(r => setTimeout(r, 500));
   }
   throw new Error(t('otaFetchFail'));
@@ -11978,7 +12044,8 @@ function tlRow(ts, type, msg) {
 }
 async function loadTimeline(silent) {
   try {
-    const raw = decodeB64(payloadMsg(await execRoot(HELPER + ' timeline')));
+    const flt = document.getElementById('tlFilter').value;
+    const raw = decodeB64(payloadMsg(await execRoot(HELPER + ' timeline' + (flt ? ' ' + shQuote(flt) : ''))));
     const box = document.getElementById('timelineBox');
     box.textContent = '';
     const lines = raw.split('\n').filter(Boolean).reverse();
@@ -11999,6 +12066,17 @@ async function loadTimeline(silent) {
   }
 }
 document.getElementById('btnTimelineRefresh').onclick = () => loadTimeline(false);
+const tlTypes = ['root','restore','hook','keybox','dump','recovery','sysupd','losupd','staged','diff','health','preflash'];
+const tlSel = document.getElementById('tlFilter');
+tlTypes.forEach(tp => { const o = document.createElement('option'); o.value = tp; o.textContent = tp; tlSel.appendChild(o); });
+tlSel.onchange = () => loadTimeline(true);
+document.getElementById('btnTimelineClear').onclick = async () => {
+  if (!await ask(t('timelineTitle'), 'Clear the event timeline?', t('confirm'))) return;
+  busy(true);
+  try { payloadMsg(await execRoot(HELPER + ' timeline clear')); sayRaw(t('ok'), 'ok'); loadTimeline(true); }
+  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+};
 
 // --- System Diff: capture and compare hash snapshots ------------------------
 const sysdiffNote = document.getElementById('sysdiffNote');

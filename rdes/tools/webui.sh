@@ -1247,6 +1247,11 @@ ota_sf_entries() {
   curl -fLsS --connect-timeout 10 --max-time 40 "$URL" 2>/dev/null || return 0
 }
 
+ota_fetch_progress() {
+  printf 'STATE=running DETAIL=%s PID=%s\n' "$1" "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
+}
+
 ota_fetch() {
   DEV="$1"
   WANT="${2:-}"
@@ -1270,7 +1275,13 @@ ota_fetch() {
   printf '{\n  "response": [\n' > "$OTA_CACHE.tmp" || return 1
   FIRST=1
   FOUND=0
+  _BRN=0
+  _BRT=0
+  for BR in $BRS; do _BRT=$((_BRT+1)); done
+  _BRN=0
   for BR in $BRS; do
+    _BRN=$((_BRN+1))
+    ota_fetch_progress "branches $_BRN/$_BRT"
     URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
     curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP" "$URL" 2>/dev/null || continue
     [ -s "$OTA_BRANCH_TMP" ] || continue
@@ -1288,6 +1299,7 @@ ota_fetch() {
   done
   [ "$FOUND" -gt 0 ] || { rm -f "$OTA_CACHE.tmp"; return 1; }
   # --- add SourceForge-only builds not announced in the official JSON -------
+  ota_fetch_progress "sourceforge listing"
   for BR in $BRS; do
     HTML=$(ota_sf_entries "$DEV" "$BR") || continue
     [ -n "$HTML" ] || continue
@@ -1314,6 +1326,7 @@ ota_fetch() {
       case "$SZ" in ''|*[!0-9]*) continue ;; esac
       VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
       printf ',\n' >> "$OTA_CACHE.tmp"
+      ota_fetch_progress "sourceforge sizes"
       printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
         "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
       FOUND=$((FOUND + 1))
@@ -1588,6 +1601,7 @@ sysupd_boot_run() {
   fi
   mkdir -p "$SU_WORK" 2>/dev/null || :
   _DDERR=$SU_WORK/dd-err.$$
+  sysdiff_capture >/dev/null 2>&1 || :
   if ! dd if="$IMG" of="$B" bs=4M 2>"$_DDERR"; then
     sleep 2
     if ! dd if="$IMG" of="$B" bs=4M 2>"$_DDERR"; then
@@ -3315,6 +3329,11 @@ preflash_check() {
   else
     _REASON=device
   fi
+  if [ "$_OK" = yes ]; then
+    timeline_log preflash ok target=$_TF img=$_IMG
+  else
+    timeline_log preflash fail target=$_TF reason=$_REASON
+  fi
   say "OK=$_OK REASON=$_REASON MAGIC=$_MAGIC SLOT_MATCH=$_SMATCH DEV=$_DEV PENDING=$_PEND TARGET=$_TGT IMG=$_IMG"
 }
 
@@ -3399,6 +3418,26 @@ sysdiff_compare() {
 # Entries are deduplicated by device:inode, so the same physical file under
 # $DIR and $MDIR is listed once. Output: COUNT plus base64 lines of
 # kind|path|size|date.
+sysdiff_clean() {
+  _KEEP=${1:-5}
+  case "$_KEEP" in ''|*[!0-9]*) _KEEP=5 ;; esac
+  _ALL=$(ls -1 "$ROOT/snap" 2>/dev/null)
+  _N=0
+  for _s in $_ALL; do _N=$((_N+1)); done
+  _RM=0
+  if [ "$_N" -gt "$_KEEP" ]; then
+    _CUT=$((_N - _KEEP))
+    _N=0
+    for _s in $_ALL; do
+      _N=$((_N+1))
+      if [ "$_N" -le "$_CUT" ]; then
+        rm -f "$ROOT/snap/$_s" 2>/dev/null && _RM=$((_RM+1))
+      fi
+    done
+  fi
+  say "CLEANED=$_RM KEPT=$_KEEP"
+}
+
 backup_inventory() {
   _F="$ROOT/.inv.tmp"
   : > "$_F" 2>/dev/null
@@ -3426,6 +3465,15 @@ backup_inventory() {
   if [ -d "$ROOT/keybox" ]; then
     for _f in "$ROOT/keybox"/*; do
       [ -f "$_f" ] && _addinv keybox-state "$_f"
+    done
+  fi
+  if [ -d /data/adb/rdes-backups ]; then
+    for _d in /data/adb/rdes-backups/rdes.bak.*; do
+      [ -d "$_d" ] || continue
+      _mt=$(stat -c %y "$_d/README.md" 2>/dev/null | cut -d' ' -f1)
+      case "$_mt" in ''|*[!0-9]*) _mt=$(stat -c %y "$_d" 2>/dev/null | cut -d' ' -f1) ;; esac
+      printf 'module-backup|%s|0|%s
+' "$_d" "$_mt" >> "$_F" 2>/dev/null
     done
   fi
   _N=$(wc -l < "$_F" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
@@ -3642,6 +3690,7 @@ case "$ACT" in
       say "ERROR: ORS nicht schreibbar."
       exit 1
     fi
+    sysdiff_capture >/dev/null 2>&1 || :
     if ! dd if="$OFF" of="$B" bs=4M 2>/dev/null; then
       rm -f "$MARK"
       say "ERROR: dd fehlgeschlagen."
@@ -3666,6 +3715,7 @@ case "$ACT" in
     fi
     B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
     [ -e "$B" ] || { say "ERROR: $B fehlt."; exit 1; }
+    sysdiff_capture >/dev/null 2>&1 || :
     if ! dd if="$ON" of="$B" bs=4M 2>/dev/null; then
       say "ERROR: dd fehlgeschlagen."
       exit 1
@@ -3946,6 +3996,34 @@ case "$ACT" in
 
   backup-inv)
     backup_inventory
+    ;;
+
+  snap-clean)
+    sysdiff_clean "${2:-5}"
+    ;;
+
+  update-check)
+    _UVER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+    [ -n "$_UVER" ] || _UVER=unknown
+    _UREL=$(curl -fLsS --connect-timeout 8 --max-time 20       "https://api.github.com/repos/zelect0r/rdes/releases/latest" 2>/dev/null       | awk '{ n=index($0,"releases/tag/"); if(n){ print substr($0,n+13) } }'       | cut -d'"' -f1 | head -1)
+    if [ -z "$_UREL" ]; then
+      say "UPDATE=none CURRENT=$_UVER"
+      exit
+    fi
+    _A=${_UVER#v}; _B=${_UREL#v}
+    case "$_A" in ''|*[!0-9.]*) _A= ;; esac
+    case "$_B" in ''|*[!0-9.]*) _B= ;; esac
+    if [ -z "$_A" ] || [ -z "$_B" ]; then
+      say "UPDATE=none CURRENT=$_UVER LATEST=$_UREL"
+      exit
+    fi
+    _NEWER=$(awk -v a="$_A" -v b="$_B" 'BEGIN{
+      split(a,A,"."); split(b,B,".")
+      for(i=1;i<=3;i++){ x=A[i]+0; y=B[i]+0
+        if(x>y){print "b"; exit} if(x<y){print "a"; exit} }
+      print "=" }')
+    if [ "$_NEWER" = b ]; then _UU=yes; else _UU=no; fi
+    say "UPDATE=$_UU CURRENT=$_UVER LATEST=$_UREL URL=https://github.com/zelect0r/rdes/releases/latest"
     ;;
 
   mirrors)
@@ -4449,6 +4527,7 @@ case "$ACT" in
     # is not guaranteed to exist yet; the dd error file needs it.
     mkdir -p "$SU_WORK" 2>/dev/null || :
     _DDERR=$SU_WORK/dd-err.$$
+    sysdiff_capture >/dev/null 2>&1 || :
     if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
       sleep 2
       if ! dd if="$SRC" of="$B" bs=4M 2>"$_DDERR"; then
@@ -4565,15 +4644,27 @@ case "$ACT" in
     ;;
 
   timeline)
-    _TL=""
-    if [ -f "$ROOT/timeline.log" ]; then
-      _TL=$(tail -n 50 "$ROOT/timeline.log" 2>/dev/null | base64 -w0 2>/dev/null)
-    fi
-    say "$_TL"
+    case "${2:-}" in
+      clear)
+        : > "$ROOT/timeline.log" 2>/dev/null
+        say "OK_CLEAR_TIMELINE"
+        ;;
+      *)
+        _TL=""
+        if [ -f "$ROOT/timeline.log" ]; then
+          if [ -n "$2" ]; then
+            case "$2" in *[!A-Za-z0-9._-]*) say "" ;; *) _TL=$(grep -F "|$2|" "$ROOT/timeline.log" 2>/dev/null | tail -n 100 | base64 -w0 2>/dev/null) ;; esac
+          else
+            _TL=$(tail -n 50 "$ROOT/timeline.log" 2>/dev/null | base64 -w0 2>/dev/null)
+          fi
+        fi
+        say "$_TL"
+        ;;
+    esac
     ;;
 
   *)
-    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker|timeline|preflash|snap|sysdiff|backup-inv|mirrors"
+    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker|timeline|preflash|snap|snap-clean|sysdiff|backup-inv|mirrors|update-check"
     exit 1
     ;;
 esac
