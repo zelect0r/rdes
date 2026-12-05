@@ -9,6 +9,18 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v2.3.0: About rdes section
+
+- New **About rdes** section at the end of the Instructions with a graffiti
+  banner image, links to the rdes releases, MMRL (note: use MMRL v34016, other
+  versions are currently broken) and the **ZAMR** module repository with both
+  add methods (manual URL and via the MMRL menu), plus a short explanation,
+  thanks for using the module and the copyright line.
+- The module ZIPs (`rdes.zip`, `root-on.zip`) are no longer committed to the
+  repository; the CI workflow builds and verifies them on every push.
+- Screenshots: the WebUI photo is now part of the screenshots gallery in both
+  READMEs.
+
 ### v2.2.1: rdes updater fix
 
 - The rdes Updater now sorts releases newest-first and uses a 5 minute cache,
@@ -100,7 +112,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.2.1.1 - Build 20261205`).
+  (`rdes-v2.3.0 - Build 20261205`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -359,7 +371,7 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.2.1.1 - Build 20261205`).
+  (`rdes-v2.3.0 - Build 20261205`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
@@ -432,7 +444,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.2.1.1.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.3.0.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
