@@ -60,6 +60,7 @@ check_archive('rdes.zip', {
     'tools/payload_dump': ('rdes/tools/payload_dump', 0o755),
     'webroot/index.html': ('rdes/webroot/index.html', 0o644),
     'webroot/i18n.js': ('rdes/webroot/i18n.js', 0o644),
+    'webroot/banner.webp': ('rdes/webroot/banner.webp', 0o644),
     'README.md': ('rdes/README.md', 0o644),
     'assets/root-on.zip': ('root-on.zip', 0o644),
 })

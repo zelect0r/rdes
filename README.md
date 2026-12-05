@@ -501,6 +501,7 @@ the last output line.
   <img src="rdes/screenshots/Screenshot_20261205-131417_APatch.png" alt="rdes WebUI - screenshot" width="240">
   <img src="rdes/screenshots/Screenshot_20261205-131433_APatch.png" alt="rdes WebUI - screenshot" width="240">
   <img src="rdes/screenshots/Screenshot_20261205-131444_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/photo_2026-11-30_09-00-20.jpg" alt="rdes WebUI - screenshot" width="240">
 </p>
 
 

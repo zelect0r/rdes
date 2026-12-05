@@ -40,6 +40,7 @@ build('rdes.zip', [
     ('rdes/tools/payload_dump',           'tools/payload_dump',             0o755),
     ('rdes/webroot/index.html',           'webroot/index.html',             0o644),
     ('rdes/webroot/i18n.js',              'webroot/i18n.js',                0o644),
+    ('rdes/webroot/banner.webp',          'webroot/banner.webp',            0o644),
     ('rdes/README.md',                    'README.md',                      0o644),
     ('root-on.zip',                              'assets/root-on.zip',             0o644),
 ])
