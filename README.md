@@ -9,6 +9,20 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### Unreleased: quality-of-life improvements
+
+- Fetch progress: the crDroid catalog load shows live phases (branches,
+  SourceForge listing/sizes).
+- Event Timeline: filter by event type and clear the log.
+- System Diff: a **Prune** button keeps only the newest snapshots; a
+  snapshot is taken automatically before every flash.
+- Backup Manager: also lists module backups from
+  `/data/adb/rdes-backups/`.
+- Pre-Flash Check: every check is recorded in the event timeline.
+- **Check Update**: a button in Check And Prepare compares the installed
+  version with the latest GitHub release.
+- More backend errors are localized in all languages.
+
 ### v2.1.2: theming and catalog reliability
 
 - Dialogs, dropdowns and inputs follow the theme (Light/Dark/AMOLED) and
@@ -204,15 +218,19 @@ assets.
   of the WebUI. It verifies image magic, slot/target mapping and device
   existence; for OTA ZIPs it validates the payload and compares the security
   patch level with the installed ROM. The result is shown in green (OK /
-  downgrade) or red (refusal / error). It never flashes.
+  downgrade) or red (refusal / error). Every check is recorded in the event
+  timeline. It never flashes.
 - **Event Timeline**: lists the most recent events (root toggles, restores,
   keybox handoffs, recovery reflashes, OTA applies, hook updates, diff
-  snapshots and changes) with timestamps, newest first.
+  snapshots and changes) with timestamps, newest first. It can be filtered by
+  event type and cleared.
 - **System Diff**: captures hash snapshots of the boot and recovery partitions
   and shows what changed since the latest snapshot (slot, boot state/SHA,
-  recovery SHA).
+  recovery SHA). A **Prune** button keeps only the newest snapshots, and a
+  snapshot is taken automatically before every flash.
 - **Backup Manager**: read-only inventory of all backup artifacts with sizes,
-  dates and deduplication across the two visible folder paths.
+  dates and deduplication across the two visible folder paths, including
+  module backups from `/data/adb/rdes-backups/`.
 - **Export state report**: writes status plus Safety Check output to
   `/sdcard/Download/rdes/rdes-report.txt` for comparison across boots.
 - **Stale staged restore** after an external APatch, Magisk, kernel or boot
@@ -384,7 +402,8 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 |---|---|
 | **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
 | **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison and the Boot Health Monitor verdict |
-| **Pre-Flash Check** | Read-only check next to every flash action (Disable/Enable Root, Recovery, both System Updaters for the selected OTA ZIP, post-OTA reflashes) and as a global button at the top; shows OK (green) or refusal (red), never flashes |
+| **Pre-Flash Check** | Read-only check next to every flash action (Disable/Enable Root, Recovery, both System Updaters for the selected OTA ZIP, post-OTA reflashes) and as a global button at the top; shows OK (green) or refusal (red), records every check in the event timeline, never flashes |
+| **Check Update** | In Check And Prepare: compares the installed version with the latest GitHub release |
 | **Event Timeline / System Diff / Backup Manager** | Sections between Safety Check and Actions: event history with timestamps, boot/recovery hash snapshots with change view, and a read-only backup inventory |
 | **Mirror** | Dropdown in the crDroid, LineageOS and GApps downloaders: reflects the currently available mirrors for the selected file, auto-refreshes at selection, cached 5 minutes, with a manual refresh button |
 | **Update OrangeFox Hook** | Shown under Safety Check only when the active recovery hook or pending restore script is missing; rewrites only the script when possible, otherwise patches recovery slots, with percent progress shown while running |
