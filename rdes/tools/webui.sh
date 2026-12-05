@@ -262,6 +262,22 @@ sysupd_log() {
   return 0
 }
 
+# Unified event timeline for important state changes and partition writes.
+# One timestamp|type|message line per event, trimmed to the newest 200.
+timeline_log() {
+  mkdir -p "$ROOT" 2>/dev/null || return 0
+  _LT=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+  _TM=$(printf '%s' "$*" | tr '\n\r' '  ')
+  printf '%s|%s\n' "$_LT" "$_TM" >> "$ROOT/timeline.log" 2>/dev/null
+  _LN=$(wc -l < "$ROOT/timeline.log" 2>/dev/null)
+  case "$_LN" in ''|*[!0-9]*) _LN=0 ;; esac
+  if [ "$_LN" -gt 400 ]; then
+    tail -n 200 "$ROOT/timeline.log" > "$ROOT/timeline.log.tmp" 2>/dev/null \
+      && mv -f "$ROOT/timeline.log.tmp" "$ROOT/timeline.log" 2>/dev/null
+  fi
+  return 0
+}
+
 # The boot/recovery partitions are read-only at the block layer after an OTA
 # (sysfs ro=1, visible as EPERM on write even for root). Clear the flag so
 # the reflash can land. Best effort: the dd error capture reports the real
@@ -896,6 +912,245 @@ ota_safe() {
   printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]/_/g'
 }
 
+# Probe one mirror URL. Prints "yes" when the server answers 200/206 and the
+# effective final URL confirms this mirror (or the size matches exactly).
+# Everything is verified against the catalog size and SHA-256 on download
+# anyway, so an occasional false positive cannot corrupt the file.
+ota_mirror_probe() {
+  _H="$ROOT/.mirror-hdr.$$.$2"
+  _OUT=$(curl -LsS --range 0-1023 --connect-timeout 6 --max-time 15 "$1" \
+    -D "$_H" -o /dev/null -w '%{http_code}|%{url_effective}' 2>/dev/null)
+  _CODE=$(printf '%s' "$_OUT" | cut -d'|' -f1)
+  _EFF=$(printf '%s' "$_OUT" | cut -d'|' -f2-)
+  _CL=$(sed -n 's/.*[Cc]ontent-[Ll]ength: \([0-9][0-9]*\).*/\1/p' "$_H" 2>/dev/null | tail -1)
+  _CR=$(sed -n 's/.*[Cc]ontent-[Rr]ange: bytes 0-1023\/\([0-9][0-9]*\).*/\1/p' "$_H" 2>/dev/null | tail -1)
+  rm -f "$_H" 2>/dev/null
+  case "$_CODE" in
+    200|206)
+      [ "$_CR" = "$3" ] && { printf 'yes'; return 0; }
+      [ "$_CL" = "$3" ] && { printf 'yes'; return 0; }
+      case "$_EFF" in *"$2"*) printf 'yes' ;; *) printf 'no' ;; esac
+      ;;
+    *) printf 'no' ;;
+  esac
+}
+
+# Build the selectable mirror list for one catalog download URL. Prints one
+# "label|url" line per mirror, "Official" first. Only mirrors that currently
+# serve the exact file are kept (probed with a HEAD request against the
+# catalog size). The file is later verified against the official size and
+# SHA-256 anyway, so a wrong mirror fails.
+ota_mirror_list() {
+  _P=$1
+  _U=$2
+  _Z=${3:-0}
+  mkdir -p "$ROOT" 2>/dev/null
+  case "$_P" in
+    ota)
+      printf 'Official|%s\n' "$_U"
+      _PROJ=$(printf '%s' "$_U" | sed -n 's#https://sourceforge.net/projects/\([^/]*\)/.*#\1#p')
+      _PATH=$(printf '%s' "$_U" | sed -n 's#https://sourceforge.net/projects/[^/]*/files/\(.*\)/download#\1#p')
+      [ -n "$_PROJ" ] && [ -n "$_PATH" ] || return 0
+      _HTML=$(curl -fLsS --connect-timeout 10 --max-time 25 \
+        "https://sourceforge.net/settings/mirror_choices?projectname=$_PROJ&filename=$_PATH" 2>/dev/null)
+      [ -n "$_HTML" ] || return 0
+      printf '%s\n' "$_HTML" | awk '
+        /<input type="radio" name="mirror"/ {
+          if (match($0, /value="[^"]*"/)) {
+            v = substr($0, RSTART+7, RLENGTH-8)
+            split(v, a, ",")
+            id = a[1]
+            name = a[2]
+            loc = ""
+            getline
+            if (match($0, /\([^)]*\)/)) loc = substr($0, RSTART+1, RLENGTH-2)
+            if (id != "autoselect" && id != "") printf "%s|%s|%s\n", id, name, loc
+          }
+        }' > "$ROOT/.mirror-ids.$$" 2>/dev/null
+      _IDX=0
+      _WAVE=0
+      while IFS='|' read -r M NAME LOC; do
+        _IDX=$((_IDX + 1))
+        (
+          _GO=$(ota_mirror_probe "https://sourceforge.net/projects/$_PROJ/files/$_PATH/download?use_mirror=$M" "$M" "$_Z")
+          [ "$_GO" = yes ] || exit 0
+          [ -n "$LOC" ] && NAME="$NAME ($LOC)"
+          printf '%s|https://sourceforge.net/projects/%s/files/%s/download?use_mirror=%s\n' "$NAME" "$_PROJ" "$_PATH" "$M"
+        ) > "$ROOT/.mirror-out.$$.$_IDX" 2>/dev/null &
+        _WAVE=$((_WAVE + 1))
+        # Probe in small waves so SourceForge does not throttle the burst.
+        if [ "$_WAVE" -eq 4 ]; then wait; _WAVE=0; fi
+      done < "$ROOT/.mirror-ids.$$"
+      [ "$_WAVE" -ne 0 ] && wait
+      rm -f "$ROOT/.mirror-ids.$$" 2>/dev/null
+      _I=1
+      while [ "$_I" -le "$_IDX" ]; do
+        if [ -s "$ROOT/.mirror-out.$$.$_I" ]; then cat "$ROOT/.mirror-out.$$.$_I" 2>/dev/null; fi
+        rm -f "$ROOT/.mirror-out.$$.$_I" 2>/dev/null
+        _I=$((_I + 1))
+      done
+      ;;
+    los)
+      printf 'Official|%s\n' "$_U"
+      curl -fLsS --connect-timeout 10 --max-time 25 "$_U?mirrorlist" 2>/dev/null \
+        | grep -oE 'href="https://[^"]+\.zip"' \
+        | sed -n 's/^href="\(https:\/\/[^"]*\.zip\)"/\1/p' \
+        | sort -u > "$ROOT/.mirror-ids.$$" 2>/dev/null
+      _IDX=0
+      _WAVE=0
+      while read -r _MURL; do
+        _IDX=$((_IDX + 1))
+        (
+          _MH=$(printf '%s' "$_MURL" | sed 's#https://\([^/]*\)/.*#\1#')
+          _GO=$(ota_mirror_probe "$_MURL" "$_MH" "$_Z")
+          [ "$_GO" = yes ] || exit 0
+          printf '%s|%s\n' "$_MH" "$_MURL"
+        ) > "$ROOT/.mirror-out.$$.$_IDX" 2>/dev/null &
+        _WAVE=$((_WAVE + 1))
+        # Probe in small waves so mirror hosts do not throttle the burst.
+        if [ "$_WAVE" -eq 4 ]; then wait; _WAVE=0; fi
+      done < "$ROOT/.mirror-ids.$$"
+      [ "$_WAVE" -ne 0 ] && wait
+      rm -f "$ROOT/.mirror-ids.$$" 2>/dev/null
+      _I=1
+      while [ "$_I" -le "$_IDX" ]; do
+        if [ -s "$ROOT/.mirror-out.$$.$_I" ]; then cat "$ROOT/.mirror-out.$$.$_I" 2>/dev/null; fi
+        rm -f "$ROOT/.mirror-out.$$.$_I" 2>/dev/null
+        _I=$((_I + 1))
+      done
+      ;;
+    gapps)
+      printf 'Official|%s\n' "$_U"
+      ;;
+  esac
+}
+
+# Select the mirror URL for an index (0 = official). Returns 1 when the index
+# is out of range.
+ota_mirror_pick() {
+  _P=$1
+  _U=$2
+  _IDX=$3
+  _Z=${4:-0}
+  _N=0
+  ota_mirror_list "$_P" "$_U" "$_Z" | while IFS='|' read -r _L _UR; do
+    if [ "$_N" -eq "$_IDX" ]; then printf '%s' "$_UR"; return 0; fi
+    _N=$((_N + 1))
+  done
+  return 1
+}
+
+# Same as ota_mirror_pick but reads the cached mirror list only, so the
+# download starts immediately after confirmation. When no fresh cache exists,
+# only index 0 (official) is available; the UI probe already filled the cache
+# at selection time.
+ota_mirror_pick_cached() {
+  _U=$1
+  _IDX=$2
+  _CACHE="$ROOT/.mirrors-$(printf '%s' "$_U" | sha256sum 2>/dev/null | cut -c1-16)"
+  _AGE=9999
+  if [ -f "$_CACHE" ]; then
+    _MT=$(stat -c %Y "$_CACHE" 2>/dev/null)
+    case "$_MT" in ''|*[!0-9]*) _MT=0 ;; esac
+    _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
+    _AGE=$((_NOW - _MT))
+  fi
+  if [ -f "$_CACHE" ] && [ "$_AGE" -le 300 ]; then
+    _N=0
+    while IFS='|' read -r _L _UR; do
+      if [ "$_N" -eq "$_IDX" ]; then printf '%s' "$_UR"; return 0; fi
+      _N=$((_N + 1))
+    done < "$_CACHE"
+    return 1
+  fi
+  if [ "$_IDX" -eq 0 ] 2>/dev/null; then printf '%s' "$_U"; return 0; fi
+  return 1
+}
+
+# Mirror list action: rebuild the selectable mirrors for a catalog entry. Only
+# caches are read; nothing is fetched from the network catalog. Probing is
+# cached for 5 minutes and skipped entirely unless the last argument is 1, so
+# the normal UI flow never waits for mirror probes.
+mirrors_action() {
+  _P=$1
+  _E=${2:-1}
+  _PROBE=0
+  shift 2
+  case "$_P" in
+    ota)
+      _DEV=${1:-}; _WANT=${2:-}
+      _PROBE=${3:-0}
+      case "$_E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+      [ -f "$OTA_CACHE" ] || { say "COUNT=1 INV=$(printf 'Official|' | base64 -w0 2>/dev/null)"; return; }
+      _C=$(ota_count) || ota_fail "OTA_EMPTY"
+      [ "$_E" -le "${_C:-0}" ] || ota_fail "BAD_ENTRY"
+      _U=$(ota_str "$_E" download)
+      _Z=$(ota_num "$_E" size)
+      case "$_Z" in ''|*[!0-9]*) _Z=0 ;; esac
+      [ -n "$_U" ] || ota_fail "OTA_BAD_ENTRY"
+      ;;
+    los)
+      _DEV=${1:-}; _WANT=${2:-}
+      _PROBE=${3:-0}
+      case "$_E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+      [ -f "$LOS_CACHE" ] || { say "COUNT=1 INV=$(printf 'Official|' | base64 -w0 2>/dev/null)"; return; }
+      _C=$(los_count) || ota_fail "OTA_EMPTY"
+      [ "$_E" -le "${_C:-0}" ] || ota_fail "BAD_ENTRY"
+      _U=$(los_str "$_E" download)
+      _Z=$(los_num "$_E" size)
+      case "$_Z" in ''|*[!0-9]*) _Z=0 ;; esac
+      [ -n "$_U" ] || ota_fail "OTA_BAD_ENTRY"
+      ;;
+    gapps)
+      _VENDOR=${1:-mindthegapps}
+      _V=${2:-$(gapps_android)}
+      _A=${3:-$(gapps_arch)}
+      _REL=${4:-}
+      _PROBE=${5:-0}
+      [ -f "$GAPPS_VARIANTS" ] || gapps_ensure "$_VENDOR" "$_V" "$_A" "$_REL" || ota_fail "GAPPS_FETCH_FAILED"
+      case "$_E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
+      _C=$(gapps_count) || ota_fail "GAPPS_EMPTY"
+      [ "$_E" -le "${_C:-0}" ] || ota_fail "BAD_ENTRY"
+      _LINE=$(sed -n "${_E}p" "$GAPPS_VARIANTS" 2>/dev/null)
+      _OLDIFS=$IFS
+      IFS="$(printf '\t')"
+      case $- in *f*) _NOGLOB=on ;; *) _NOGLOB=off; set -f ;; esac
+      set -- $_LINE
+      [ "$_NOGLOB" = on ] || set +f
+      IFS=$_OLDIFS
+      _U="${7:-}"
+      _Z="${6:-}"
+      case "$_Z" in ''|*[!0-9]*) _Z=0 ;; esac
+      [ -n "$_U" ] || ota_fail "GAPPS_BAD_ENTRY"
+      ;;
+    *) ota_fail "BAD_TARGET" ;;
+  esac
+  _CACHE="$ROOT/.mirrors-$(printf '%s' "$_U" | sha256sum 2>/dev/null | cut -c1-16)"
+  _AGE=9999
+  if [ -f "$_CACHE" ]; then
+    _MT=$(stat -c %Y "$_CACHE" 2>/dev/null)
+    case "$_MT" in ''|*[!0-9]*) _MT=0 ;; esac
+    nowNOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
+    _AGE=$((_NOW - _MT))
+  fi
+  if [ "$_PROBE" != 1 ] && [ -f "$_CACHE" ] && [ "$_AGE" -le 300 ]; then
+    _N=$(wc -l < "$_CACHE" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+    _B=$(base64 -w0 "$_CACHE" 2>/dev/null) || _B=""
+    say "COUNT=$_N INV=$_B"
+    return
+  fi
+  if [ "$_PROBE" != 1 ]; then
+    printf 'Official|%s\n' "$_U" > "$ROOT/.mirrors.tmp" 2>/dev/null
+  else
+    ota_mirror_list "$_P" "$_U" "$_Z" > "$ROOT/.mirrors.tmp" 2>/dev/null
+    cp -f "$ROOT/.mirrors.tmp" "$_CACHE" 2>/dev/null
+  fi
+  _N=$(wc -l < "$ROOT/.mirrors.tmp" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  _B=$(base64 -w0 "$ROOT/.mirrors.tmp" 2>/dev/null) || _B=""
+  rm -f "$ROOT/.mirrors.tmp" 2>/dev/null
+  say "COUNT=$_N INV=$_B"
+}
+
 verify_entry() {
   F=$(ota_safe "${1##*/}")
   H="$2"
@@ -980,7 +1235,7 @@ ota_sf_branch_dir() {
 }
 
 ota_sf_size() {
-  curl -fsSIL --connect-timeout 10 --max-time 40 "$1" 2>/dev/null |
+  curl -fsSIL --connect-timeout 6 --max-time 20 "$1" 2>/dev/null |
     awk 'BEGIN{IGNORECASE=1} /^[Cc]ontent-[Ll]ength:/ {v=$2} END{gsub(/[^0-9]/,"",v); printf "%s", v}'
 }
 
@@ -1015,16 +1270,29 @@ ota_fetch() {
   printf '{\n  "response": [\n' > "$OTA_CACHE.tmp" || return 1
   FIRST=1
   FOUND=0
+  # Fetch all branch JSON files in parallel; the results are collected in
+  # branch order afterwards, so the cache stays deterministic.
+  BRIDX=0
   for BR in $BRS; do
-    URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
-    curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP" "$URL" 2>/dev/null || continue
-    [ -s "$OTA_BRANCH_TMP" ] || continue
-    grep -q '"response"' "$OTA_BRANCH_TMP" || continue
+    (
+      URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
+      curl -fLsS --connect-timeout 8 --max-time 25 -o "$OTA_BRANCH_TMP.$BRIDX" "$URL" 2>/dev/null
+    ) &
+    BRIDX=$((BRIDX + 1))
+  done
+  wait
+  BRIDX=0
+  for BR in $BRS; do
+    _BRTMP="$OTA_BRANCH_TMP.$BRIDX"
+    BRIDX=$((BRIDX + 1))
+    [ -s "$_BRTMP" ] || { rm -f "$_BRTMP" 2>/dev/null; continue; }
+    grep -q '"response"' "$_BRTMP" || { rm -f "$_BRTMP" 2>/dev/null; continue; }
     ENTRIES=$(awk '
       /"response"[[:space:]]*:/ { inside=1; next }
       inside && /^[[:space:]]*\]/ { exit }
       inside { print }
-    ' "$OTA_BRANCH_TMP")
+    ' "$_BRTMP")
+    rm -f "$_BRTMP" 2>/dev/null
     [ -n "$ENTRIES" ] || continue
     if [ "$FIRST" -eq 0 ]; then printf ',\n' >> "$OTA_CACHE.tmp"; fi
     printf '%s\n' "$ENTRIES" >> "$OTA_CACHE.tmp"
@@ -1033,37 +1301,70 @@ ota_fetch() {
   done
   [ "$FOUND" -gt 0 ] || { rm -f "$OTA_CACHE.tmp"; return 1; }
   # --- add SourceForge-only builds not announced in the official JSON -------
+  # Directory listings are fetched in parallel, then all file sizes are
+  # probed in parallel; the cache stays deterministic by branch order.
+  _SF_LIST="$ROOT/.sf-list.$$"
+  : > "$_SF_LIST" 2>/dev/null
+  BRIDX=0
   for BR in $BRS; do
-    HTML=$(ota_sf_entries "$DEV" "$BR") || continue
-    [ -n "$HTML" ] || continue
-    printf '%s' "$HTML" | awk '
-      function clean(s) { gsub(/\\"/, "\"", s); return s }
-      {
-        line = $0
-        while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
-          t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
-          rest = substr(line, RSTART+RLENGTH)
-          if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
-            h = substr(rest, RSTART+10, RLENGTH-11)
-            printf "%s|%s\n", t, h
+    (
+      ota_sf_entries "$DEV" "$BR" 2>/dev/null | awk '
+        function clean(s) { gsub(/\\"/, "\"", s); return s }
+        {
+          line = $0
+          while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
+            t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
+            rest = substr(line, RSTART+RLENGTH)
+            if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
+              h = substr(rest, RSTART+10, RLENGTH-11)
+              printf "%s|%s\n", t, h
+            }
+            line = rest
           }
-          line = rest
         }
-      }
-    ' | while IFS='|' read -r SF_NAME SF_HASH; do
-      [ -n "$SF_NAME" ] && [ -n "$SF_HASH" ] || continue
-      grep -q "\"$SF_NAME\"" "$OTA_CACHE.tmp" && continue
-      SF_DIR=$(ota_sf_branch_dir "$BR") || continue
-      SF_URL="https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download"
-      SZ=$(ota_sf_size "$SF_URL")
-      case "$SZ" in ''|*[!0-9]*) continue ;; esac
-      VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
-      printf ',\n' >> "$OTA_CACHE.tmp"
-      printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
-        "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
-      FOUND=$((FOUND + 1))
-    done
+      ' | while IFS='|' read -r N H; do
+          [ -n "$N" ] && [ -n "$H" ] && printf '%s|%s|%s\n' "$BR" "$N" "$H"
+        done
+    ) > "$_SF_LIST.$BRIDX" 2>/dev/null &
+    BRIDX=$((BRIDX + 1))
   done
+  wait
+  BRIDX=0
+  for BR in $BRS; do
+    [ -s "$_SF_LIST.$BRIDX" ] && cat "$_SF_LIST.$BRIDX" >> "$_SF_LIST" 2>/dev/null
+    rm -f "$_SF_LIST.$BRIDX" 2>/dev/null
+    BRIDX=$((BRIDX + 1))
+  done
+  _SF_SZ_IDX=0
+  while IFS='|' read -r SF_BR SF_NAME SF_HASH; do
+    [ -n "$SF_NAME" ] && [ -n "$SF_HASH" ] || continue
+    SF_DIR=$(ota_sf_branch_dir "$SF_BR") || continue
+    (
+      SZ=$(ota_sf_size "https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download")
+      case "$SZ" in ''|*[!0-9]*) exit ;; esac
+      printf '%s|%s|%s|%s\n' "$SZ" "$SF_NAME" "$SF_HASH" "$SF_DIR"
+    ) > "$_SF_LIST.sz.$_SF_SZ_IDX" 2>/dev/null &
+    _SF_SZ_IDX=$((_SF_SZ_IDX + 1))
+  done < "$_SF_LIST"
+  wait
+  _I=0
+  while [ "$_I" -lt "$_SF_SZ_IDX" ]; do
+    _SZF="$_SF_LIST.sz.$_I"
+    if [ -s "$_SZF" ]; then
+      IFS='|' read -r SZ SF_NAME SF_HASH SF_DIR < "$_SZF"
+      if ! grep -q "\"$SF_NAME\"" "$OTA_CACHE.tmp" 2>/dev/null; then
+        SF_URL="https://sourceforge.net/projects/crdroid/files/$DEV/$SF_DIR/$SF_NAME/download"
+        VER=$(printf '%s' "$SF_NAME" | sed -n 's/.*-v\([0-9][0-9.]*\).zip/\1/p')
+        printf ',\n' >> "$OTA_CACHE.tmp"
+        printf '    {\n      "maintainer": "SourceForge",\n      "filename": "%s",\n      "download": "%s",\n      "sha256": "%s",\n      "size": %s,\n      "version": "%s",\n      "buildtype": "SourceForge"\n    }' \
+          "$SF_NAME" "$SF_URL" "$SF_HASH" "$SZ" "$VER" >> "$OTA_CACHE.tmp"
+        FOUND=$((FOUND + 1))
+      fi
+    fi
+    rm -f "$_SZF" 2>/dev/null
+    _I=$((_I + 1))
+  done
+  rm -f "$_SF_LIST" 2>/dev/null
   printf '  ]\n}\n' >> "$OTA_CACHE.tmp" || return 1
   mv -f "$OTA_CACHE.tmp" "$OTA_CACHE" || return 1
   printf '%s' "$WANT" > "$OTA_BRANCH_SEL" 2>/dev/null
@@ -1348,6 +1649,7 @@ sysupd_boot_run() {
     payload_fail "SYSUPD_BOOT_VERIFY"
   fi
   sysupd_log "boot OK slot=$S src=$IMG dev=$B sha=$_VB"
+  rm -f "$ROOT/.boot-state-cache" 2>/dev/null
   say "OK_SYSUPD_BOOT:$S:$IMG"
 }
 
@@ -1678,6 +1980,7 @@ sysupd_meta_info() {
   [ -n "$_INST" ] || _INST=none
   _RTS=$(printf '%s\n' "$_META" | sed -n 's/.*POST_TS=\([0-9]*\).*/\1/p')
   [ -n "$_RTS" ] || _RTS=0
+  timeline_log sysupd meta check slot=$_SLOT dg=$_DG spl=$_RSPL inst=$_INST
   say "OK=1 SLOT=$_SLOT DG=$_DG SPL=$_RSPL INST_SPL=$_INST POST_TS=$_RTS"
 }
 
@@ -1915,17 +2218,20 @@ sysupd_worker() {
     printf '%s\n' "$_TARGET" > "$SU_DONE" 2>/dev/null
     _VA=$(slot)
     sysupd_log "${SU_LOG_LABEL:-ota} done target=$_TARGET active=${_VA#_} detail=$_DETAIL log=$SU_LOG"
+    timeline_log ${SU_LOG_LABEL:-ota} apply ok target=$_TARGET detail=$_DETAIL
     payload_cache_clear
     sysupd_status done 100 UPDATED_NEED_REBOOT "$_TARGET"
     return 0
   fi
   if [ "$_FINAL" = notactive ]; then
     printf '%s\n' "$_TARGET" > "$SU_DONE" 2>/dev/null
+    timeline_log ${SU_LOG_LABEL:-ota} apply notactive target=$_TARGET
     sysupd_status notactive 100 SYSUPD_NOT_ACTIVE "$_TARGET"
     return 1
   fi
   _LAST=$(sed -n 's/.*PCT=\([0-9][0-9]*\).*/\1/p' "$SU_STATE" 2>/dev/null)
   [ -n "$_LAST" ] && _PCT=$_LAST
+  timeline_log ${SU_LOG_LABEL:-ota} apply failed detail=$_DETAIL target=$_TARGET
   sysupd_status failed "$_PCT" "$_DETAIL" "$_TARGET"
   return 1
 }
@@ -1938,6 +2244,7 @@ sysupd_cancel() {
   _WP=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$SU_STATE" 2>/dev/null)
   [ -n "$_WP" ] && kill -TERM "$_WP" 2>/dev/null
   rm -f "$SU_STAGE" 2>/dev/null
+  timeline_log ${SU_LOG_LABEL:-ota} apply cancelled
   sysupd_status cancelled 0 cancelled "$(inactive_slot)"
   rm -f "$SU_WORK/client.pid" 2>/dev/null
   say "CANCELLED=1"
@@ -1945,6 +2252,7 @@ sysupd_cancel() {
 
 ota_worker() {
   U="$1" F="$2" H="$3" Z="$4" T="$5" N="$6"
+  if [ -n "${OTA_MIRROR:-}" ]; then U=$OTA_MIRROR; fi
   mkdir -p "$OTA_PARTS" 2>/dev/null || return 1
   rm -f "$OTA_PARTS"/* 2>/dev/null
   printf '%s\n' "$$" > "$OTA_PARTS/worker.pid"
@@ -2994,13 +3302,211 @@ recovery_hook_state() {
   fi
 }
 
+# Combined pre-flash readiness check for one image and one target partition.
+# Prints a single KEY=value line: OK, REASON, MAGIC, SLOT_MATCH, DEV,
+# PENDING, TARGET. Read-only; nothing is flashed or written.
+preflash_check() {
+  _TF=$1
+  _IMG=$2
+  case "$_IMG" in
+    off) _IMG=$(off_image) ;;
+    on) _IMG=$(on_image) ;;
+  esac
+  _OK=no
+  _REASON=invalid-target
+  _MAGIC=no
+  _SMATCH=no
+  _DEV=no
+  _PEND=no
+  _TGT=none
+  case "$_TF" in
+    boot-active)
+      _S=$(slot); _S=${_S#_}
+      if [ "$_S" = a ] || [ "$_S" = b ]; then
+        _TGT=/dev/block/by-name/boot_$_S
+        _SMATCH=yes
+      fi
+      ;;
+    recovery-active)
+      _S=$(slot); _S=${_S#_}
+      if [ -n "$_S" ]; then
+        _TGT=/dev/block/by-name/recovery_$_S
+        _SMATCH=yes
+      fi
+      ;;
+    sysupd-recovery|sysupd-boot)
+      _S=$(inactive_slot) || _S=
+      if [ -n "$_S" ]; then
+        if [ "$_TF" = sysupd-recovery ]; then
+          _TGT=/dev/block/by-name/recovery_$_S
+        else
+          _TGT=/dev/block/by-name/boot_$_S
+        fi
+        _SMATCH=yes
+      fi
+      ;;
+  esac
+  if [ "$_SMATCH" = yes ] && [ -n "$_IMG" ] && [ -f "$_IMG" ]; then
+    magic_ok "$_IMG" && _MAGIC=yes
+  fi
+  if [ -e "$_TGT" ]; then _DEV=yes; fi
+  [ -f /data/unencrypted/rdes-pending ] && _PEND=yes
+  if [ "$_MAGIC" = yes ] && [ "$_SMATCH" = yes ] && [ "$_DEV" = yes ]; then
+    _OK=yes
+    _REASON=ok
+  elif [ "$_SMATCH" = no ]; then
+    _REASON=slot
+  elif [ "$_MAGIC" = no ]; then
+    _REASON=magic
+  else
+    _REASON=device
+  fi
+  say "OK=$_OK REASON=$_REASON MAGIC=$_MAGIC SLOT_MATCH=$_SMATCH DEV=$_DEV PENDING=$_PEND TARGET=$_TGT IMG=$_IMG"
+}
+
+# ---- System Diff: hash-based snapshots of boot and recovery partitions. ----
+# Snapshots are stored as one file per capture under $ROOT/snap and contain
+# SLOT, BOOT_STATE, BOOT_SHA, RECOVERY_A_SHA and RECOVERY_B_SHA. The compare
+# action reads the newest snapshot and reports which components changed.
+sysdiff_current() {
+  _S=$(slot); _S=${_S#_}; [ -n "$_S" ] || _S=unknown
+  _B=
+  if [ "$_S" = a ] || [ "$_S" = b ]; then
+    _B=/dev/block/by-name/boot_$_S
+  fi
+  _ST=unknown; _SH=none
+  if [ -n "$_B" ]; then
+    if boot_is_patched "$_B"; then _ST=patched; else _ST=unpatched; fi
+    command -v sha256sum >/dev/null 2>&1 && _SH=$(hash_file "$_B")
+  fi
+  _RA=none; _RB=none
+  if command -v sha256sum >/dev/null 2>&1; then
+    [ -e /dev/block/by-name/recovery_a ] && _RA=$(hash_file /dev/block/by-name/recovery_a)
+    [ -e /dev/block/by-name/recovery_b ] && _RB=$(hash_file /dev/block/by-name/recovery_b)
+  fi
+  printf 'SLOT=%s BOOT_STATE=%s BOOT_SHA=%s RECOVERY_A_SHA=%s RECOVERY_B_SHA=%s\n' \
+    "$_S" "$_ST" "$_SH" "$_RA" "$_RB"
+}
+
+sysdiff_capture() {
+  mkdir -p "$ROOT/snap" 2>/dev/null || { say "ERROR: SNAPSHOT_DIR"; exit 1; }
+  _TS=$(date '+%s' 2>/dev/null) || _TS=0
+  _F="$ROOT/snap/snap-$_TS"
+  sysdiff_current > "$_F" 2>/dev/null
+  timeline_log diff snapshot saved file=$(basename "$_F")
+  say "OK_SNAP:$(basename "$_F")"
+}
+
+sysdiff_compare() {
+  _NEWEST=$(ls -1 "$ROOT/snap" 2>/dev/null | tail -n 1)
+  if [ -z "$_NEWEST" ]; then
+    say "DIFF=none"
+    return
+  fi
+  _OLD="$ROOT/snap/$_NEWEST"
+  _CUR=$(sysdiff_current)
+  _OS=$(printf '%s\n' "$_CUR" | awk '{print $1}' | cut -d= -f2)
+  _OST=$(printf '%s\n' "$_CUR" | awk '{print $2}' | cut -d= -f2)
+  _OSH=$(printf '%s\n' "$_CUR" | awk '{print $3}' | cut -d= -f2)
+  _ORA=$(printf '%s\n' "$_CUR" | awk '{print $4}' | cut -d= -f2)
+  _ORB=$(printf '%s\n' "$_CUR" | awk '{print $5}' | cut -d= -f2)
+  _PS=$(sed -n 's/.*SLOT=\([^ ]*\).*/\1/p' "$_OLD" 2>/dev/null)
+  _PST=$(sed -n 's/.*BOOT_STATE=\([^ ]*\).*/\1/p' "$_OLD" 2>/dev/null)
+  _PSH=$(sed -n 's/.*BOOT_SHA=\([^ ]*\).*/\1/p' "$_OLD" 2>/dev/null)
+  _PRA=$(sed -n 's/.*RECOVERY_A_SHA=\([^ ]*\).*/\1/p' "$_OLD" 2>/dev/null)
+  _PRB=$(sed -n 's/.*RECOVERY_B_SHA=\([^ ]*\).*/\1/p' "$_OLD" 2>/dev/null)
+  _CH=""
+  [ "$_OS" != "$_PS" ] && _CH=slot
+  if [ "$_OST" != "$_PST" ] || \
+     { [ "$_OSH" != none ] && [ "$_PSH" != none ] && [ "$_OSH" != "$_PSH" ]; }; then
+    [ -n "$_CH" ] && _CH="$_CH|boot" || _CH=boot
+  fi
+  if [ "$_ORA" != none ] && [ "$_PRA" != none ] && [ "$_ORA" != "$_PRA" ]; then
+    [ -n "$_CH" ] && _CH="$_CH|recovery_a" || _CH=recovery_a
+  fi
+  if [ "$_ORB" != none ] && [ "$_PRB" != none ] && [ "$_ORB" != "$_PRB" ]; then
+    [ -n "$_CH" ] && _CH="$_CH|recovery_b" || _CH=recovery_b
+  fi
+  if [ -n "$_CH" ]; then
+    _SIG="${_OS}:${_CH}"
+    _LAST=""
+    [ -f "$ROOT/.snap-last" ] && _LAST=$(cat "$ROOT/.snap-last" 2>/dev/null)
+    if [ "$_SIG" != "$_LAST" ]; then
+      printf '%s\n' "$_SIG" > "$ROOT/.snap-last" 2>/dev/null
+      timeline_log diff changed "$_CH" slot=$_OS
+    fi
+    say "DIFF=yes CHANGED=$_CH SLOT_CHANGED=$([ "$_OS" != "$_PS" ] && echo yes || echo no) BEFORE=$_NEWEST CURRENT_SLOT=$_OS"
+  else
+    say "DIFF=no CHANGED=none SLOT_CHANGED=no BEFORE=$_NEWEST CURRENT_SLOT=$_OS"
+  fi
+}
+
+# ---- Backup Manager: read-only inventory of all backup artifacts. ----
+# Entries are deduplicated by device:inode, so the same physical file under
+# $DIR and $MDIR is listed once. Output: COUNT plus base64 lines of
+# kind|path|size|date.
+backup_inventory() {
+  _F="$ROOT/.inv.tmp"
+  : > "$_F" 2>/dev/null
+  _seen=""
+  _addinv() {
+    _di=$(stat -c '%d:%i' "$2" 2>/dev/null)
+    case " $_seen " in *" $_di "*) return ;; esac
+    _seen=" $_seen $_di"
+    _sz=$(stat -c '%s' "$2" 2>/dev/null); case "$_sz" in ''|*[!0-9]*) _sz=0 ;; esac
+    _mt=$(stat -c '%y' "$2" 2>/dev/null); _mt=${_mt%% *}
+    printf '%s|%s|%s|%s\n' "$1" "$2" "$_sz" "$_mt" >> "$_F" 2>/dev/null
+  }
+  [ -f "$DIR/recovery_a.img" ] && _addinv recovery-backup "$DIR/recovery_a.img"
+  [ -f "$DIR/recovery_b.img" ] && _addinv recovery-backup "$DIR/recovery_b.img"
+  [ -f "$MDIR/recovery_a.img" ] && _addinv recovery-backup "$MDIR/recovery_a.img"
+  [ -f "$MDIR/recovery_b.img" ] && _addinv recovery-backup "$MDIR/recovery_b.img"
+  [ -f "$ROOT/images/boot-on.img" ] && _addinv default-image "$ROOT/images/boot-on.img"
+  [ -f "$ROOT/images/boot-off.img" ] && _addinv default-image "$ROOT/images/boot-off.img"
+  [ -f "$ASSETS/root-on.zip" ] && _addinv root-on-zip "$ASSETS/root-on.zip"
+  [ -f "$DIR/root-on.zip" ] && _addinv root-on-zip "$DIR/root-on.zip"
+  [ -f "$MDIR/root-on.zip" ] && _addinv root-on-zip "$MDIR/root-on.zip"
+  [ -f /data/unencrypted/rdes-on.img ] && _addinv staged-restore /data/unencrypted/rdes-on.img
+  [ -f /data/cache/rdes-on.img ] && _addinv staged-restore /data/cache/rdes-on.img
+  [ -f /data/unencrypted/rdes-restore.sh ] && _addinv restore-script /data/unencrypted/rdes-restore.sh
+  if [ -d "$ROOT/keybox" ]; then
+    for _f in "$ROOT/keybox"/*; do
+      [ -f "$_f" ] && _addinv keybox-state "$_f"
+    done
+  fi
+  _N=$(wc -l < "$_F" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  _B=$(base64 -w0 "$_F" 2>/dev/null) || _B=""
+  rm -f "$_F" 2>/dev/null
+  say "COUNT=$_N INV=$_B"
+}
+
 case "$ACT" in
   status)
+    _BLD=$(stat -c %y "$MODDIR/webroot/index.html" 2>/dev/null | cut -d' ' -f1 | tr -d '-')
+    [ -n "$_BLD" ] || _BLD=unknown
+    _VER=$(sed -n 's/^version=//p' "$MODDIR/module.prop" 2>/dev/null | head -1)
+    [ -n "$_VER" ] || _VER=unknown
     S=$(slot)
     B=$(bootdev "$S")
     OFF=$(off_image)
     ON=$(on_image)
-    if [ -n "$B" ] && [ -e "$B" ] && boot_is_patched "$B"; then BSD=on; else BSD=off; fi
+    # Boot-state detection scans the whole boot partition; cache it briefly so
+    # the first status after opening the WebUI loads fast.
+    _BSC="$ROOT/.boot-state-cache"
+    _BSV=
+    if [ -f "$_BSC" ]; then
+      _BSMT=$(stat -c %Y "$_BSC" 2>/dev/null)
+      case "$_BSMT" in ''|*[!0-9]*) _BSMT=0 ;; esac
+      _BSNOW=$(date '+%s' 2>/dev/null); case "$_BSNOW" in ''|*[!0-9]*) _BSNOW=0 ;; esac
+      if [ $((_BSNOW - _BSMT)) -le 15 ]; then
+        _BSV=$(cat "$_BSC" 2>/dev/null)
+      fi
+    fi
+    if [ -z "$_BSV" ]; then
+      if [ -n "$B" ] && [ -e "$B" ] && boot_is_patched "$B"; then _BSV=on; else _BSV=off; fi
+      printf '%s\n' "$_BSV" > "$_BSC.tmp" 2>/dev/null && mv -f "$_BSC.tmp" "$_BSC" 2>/dev/null
+    fi
+    BSD=$_BSV
     magic_ok "$OFF" && OOK=yes || OOK=no
     magic_ok "$ON" && NOK=yes || NOK=no
     if [ -f "$DIR/root-on.zip" ] || [ -f "$MDIR/root-on.zip" ]; then ZIP=yes; else ZIP=no; fi
@@ -3064,7 +3570,7 @@ case "$ACT" in
     fi
     # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
     # therefore the whole status must fit into a single line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF KB_SOURCE=$KBS KB_PATH=${KBS_PATH:-none} KB_IMPORTED=$KBI KB_BACKUP=$KBB KB_KEY=${KBK:-none} KB_FORMAT=${KBF:-none} KB_PIF=$KBP KB_PIF_PATH=${KBPATH:-none} CR=$CR LOS=$LOS SU_DONE=$SU_DONE LOS_DONE=$LOS_DONE BAT_PCT=$BAT_PCT BAT_CHARGING=$BAT_CHARGING WIFI=$WIFI"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF KB_SOURCE=$KBS KB_PATH=${KBS_PATH:-none} KB_IMPORTED=$KBI KB_BACKUP=$KBB KB_KEY=${KBK:-none} KB_FORMAT=${KBF:-none} KB_PIF=$KBP KB_PIF_PATH=${KBPATH:-none} CR=$CR LOS=$LOS SU_DONE=$SU_DONE LOS_DONE=$LOS_DONE BAT_PCT=$BAT_PCT BAT_CHARGING=$BAT_CHARGING WIFI=$WIFI VER=$_VER BUILD=$_BLD"
     ;;
 
   log)
@@ -3188,12 +3694,13 @@ case "$ACT" in
       exit 1
     fi
     sync
-    rm -f "$MARK"
+    rm -f "$MARK" "$ROOT/.boot-state-cache"
     if play_reset >/dev/null 2>&1; then
       PLAYMSG=' Play-Daten zurueckgesetzt.'
     else
       PLAYMSG=' Hinweis: Play-Reset nicht moeglich.'
     fi
+    timeline_log root disable ok img=$OFF
     say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> gepatchtes Image wird per Startup-Hook automatisch zurueckgespielt.$PLAYMSG"
     ;;
 
@@ -3210,6 +3717,7 @@ case "$ACT" in
       exit 1
     fi
     sync
+    rm -f "$ROOT/.boot-state-cache"
     rm -f /cache/recovery/openrecoveryscript /cache/recovery/rdes-restore.sh \
           /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
           /data/unencrypted/rdes-pending /data/unencrypted/rdes-on.img \
@@ -3222,8 +3730,10 @@ case "$ACT" in
       PLAYMSG=' Hinweis: Play-Reset nicht moeglich.'
     fi
     if [ "$KBFAIL" -ne 0 ]; then
+      timeline_log root enable ok kb=handback-failed
       say "ERROR: Root-Image geflasht, aber Keybox-Rueckgabe unvollständig: ${KBMSG#ERROR: }$PLAYMSG"
     else
+      timeline_log root enable ok kb=handback-ok
       say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an. $KBMSG$PLAYMSG"
     fi
     ;;
@@ -3244,6 +3754,7 @@ case "$ACT" in
       [ -e "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
       [ -e "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
     fi
+    timeline_log restore defaults-copied
     say "OK: Defaults in den Ordner kopiert (vorhandene Dateien blieben unberuehrt)."
     ;;
 
@@ -3330,6 +3841,47 @@ case "$ACT" in
       [ -f "$ST" ] && SH=$(sha_file_cached "$ST")
       if [ "$BP" = yes ]; then RH=$NH; else RH=$OH; fi
     fi
+    # Passive boot history monitor: record slot, boot state and SHA after each
+    # Safety Check run and compare them with the previous record. Deviations
+    # (pending disable but root still on, lost root, external boot image
+    # change) are reported and written to the event timeline once.
+    HSTAT=unknown; HDETAIL=unavailable
+    if [ -n "$S" ] && [ -n "$B" ] && [ "$HT" = yes ]; then
+      HST=unknown
+      [ "$BP" = yes ] && HST=patched
+      [ "$BP" = no ] && [ "$BM" = yes ] && HST=stock
+      HOLD=""
+      [ -r "$ROOT/.boot-health" ] && HOLD=$(cat "$ROOT/.boot-health" 2>/dev/null)
+      HPS=unknown; HPSL=unknown; HPH=none; HPWARN=-
+      if [ -n "$HOLD" ]; then
+        HPSL=$(printf '%s\n' "$HOLD" | awk '{print $1}' | cut -d= -f2)
+        HPS=$(printf '%s\n' "$HOLD" | awk '{print $2}' | cut -d= -f2)
+        HPH=$(printf '%s\n' "$HOLD" | awk '{print $3}' | cut -d= -f2)
+        HPWARN=$(printf '%s\n' "$HOLD" | awk '{print $5}' | cut -d= -f2)
+      fi
+      HWARN=-
+      if [ "$PEND" = yes ] && [ "$HST" = patched ]; then
+        HWARN=pending-root-on
+      elif [ "$HPSL" = "$S" ] && [ "$HPS" = patched ] && [ "$HST" = stock ] && [ "$PEND" = no ]; then
+        HWARN=root-lost
+      elif [ "$HPSL" = "$S" ] && [ "$HPH" != none ] && [ "$BH" != none ] && [ "$BH" != "$HPH" ]; then
+        HWARN=boot-image-changed
+      fi
+      if [ "$HWARN" != - ] && [ "$HWARN" != "$HPWARN" ]; then
+        timeline_log health warn $HWARN slot=${S#_}
+      fi
+      HTS=$(date '+%s' 2>/dev/null)
+      printf 'SLOT=%s STATE=%s SHA=%s TS=%s WARN=%s\n' \
+        "$S" "$HST" "$BH" "$HTS" "$HWARN" > "$ROOT/.boot-health.tmp" 2>/dev/null
+      mv -f "$ROOT/.boot-health.tmp" "$ROOT/.boot-health" 2>/dev/null
+      if [ "$HWARN" != - ]; then
+        HSTAT=warn; HDETAIL=$HWARN
+      elif [ "$HPS" = unknown ]; then
+        HSTAT=first; HDETAIL=baseline
+      else
+        HSTAT=ok; HDETAIL=stable
+      fi
+    fi
     RM=skip; BMAT=skip; BSM=skip
     EXPECT=patched
     [ "$BP" = yes ] || EXPECT=stock
@@ -3370,7 +3922,7 @@ case "$ACT" in
     CRD=no
     crdroid_detected && CRD=yes
     # One KEY=value line: WebUI bridges return only the last output line.
-    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK RECOVERY_HOOK=$OFHOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM SELINUX_MODE=$SMODE SELINUX_BOOT=$SBOOT SELINUX_ARG=$SARG KB_XML_OK=$XOK KB_TARGET_OK=$TOK KB_PIF_OK=$POK CRDROID=$CRD"
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK RECOVERY_HOOK=$OFHOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM SELINUX_MODE=$SMODE SELINUX_BOOT=$SBOOT SELINUX_ARG=$SARG KB_XML_OK=$XOK KB_TARGET_OK=$TOK KB_PIF_OK=$POK CRDROID=$CRD HEALTH=$HSTAT HEALTH_DETAIL=$HDETAIL"
     ;;
 
   play-reset)
@@ -3411,11 +3963,13 @@ case "$ACT" in
       exit 1
     fi
     rm -f /data/unencrypted/rdes-on.img /data/cache/rdes-on.img 2>/dev/null
+    timeline_log staged cleared
     say "OK_CLEAR_STAGED"
     ;;
 
   dump-on)
     OUT=$(dump_on_image) || { say "ERROR: aktives Boot-Image konnte nicht gesichert werden."; exit 1; }
+    timeline_log dump saved "$OUT"
     say "OK_DUMP:$OUT"
     ;;
 
@@ -3424,8 +3978,29 @@ case "$ACT" in
     say "OK_EXPORT:$F"
     ;;
 
+  preflash)
+    preflash_check "${2:-}" "${3:-}"
+    ;;
+
+  snap)
+    sysdiff_capture
+    ;;
+
+  sysdiff)
+    sysdiff_compare
+    ;;
+
+  backup-inv)
+    backup_inventory
+    ;;
+
+  mirrors)
+    mirrors_action "$2" "$3" "$4" "$5" "$6" "$7" "$8"
+    ;;
+
   keybox-import)
     if KBMSG=$(kb_import 2>&1); then
+      timeline_log keybox imported
       if crdroid_detected; then say "$KBMSG"; else say "$KBMSG WARN: CRDROID=no"; fi
     else
       say "$KBMSG"
@@ -3435,6 +4010,7 @@ case "$ACT" in
 
   keybox-restore)
     kb_restore || exit 1
+    timeline_log keybox restored
     ;;
 
   payload-src)
@@ -3551,6 +4127,11 @@ case "$ACT" in
     rm -rf "$OTA_PARTS" 2>/dev/null
     mkdir -p "$OTA_PARTS" || ota_fail "DIR_FAILED"
     ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    IDX="${7:-0}"
+    case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
+    MR=$(ota_mirror_pick_cached "$U" "$IDX")
+    [ -n "$MR" ] || ota_fail "BAD_MIRROR"
+    if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
     setsid sh "$0" ota-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
@@ -3681,6 +4262,11 @@ case "$ACT" in
     rm -rf "$LOS_PARTS" 2>/dev/null
     mkdir -p "$LOS_PARTS" || ota_fail "DIR_FAILED"
     los_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    IDX="${7:-0}"
+    case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
+    MR=$(ota_mirror_pick_cached "$U" "$IDX")
+    [ -n "$MR" ] || ota_fail "BAD_MIRROR"
+    if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
     setsid sh "$0" los-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
@@ -3833,6 +4419,11 @@ case "$ACT" in
     mkdir -p "$GAPPS_PARTS" || ota_fail "DIR_FAILED"
     OTA_STATE="$GAPPS_STATE" OTA_PARTS="$GAPPS_PARTS" \
       ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    IDX="${9:-0}"
+    case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
+    MR=$(ota_mirror_pick_cached "$U" "$IDX")
+    [ -n "$MR" ] || ota_fail "BAD_MIRROR"
+    if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
     setsid sh "$0" gapps-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
@@ -3919,6 +4510,7 @@ case "$ACT" in
       payload_fail "RECOVERY_VERIFY"
     fi
     sysupd_log "recovery-reflash OK slot=$S src=$SRC dev=$B sha=$_VR"
+    timeline_log recovery reflash ok slot=$S src=$SRC
     say "OK_RECOVERY:$S:$SRC"
     ;;
 
@@ -4018,8 +4610,16 @@ case "$ACT" in
     sysupd_boot_run "${2:-}"
     ;;
 
+  timeline)
+    _TL=""
+    if [ -f "$ROOT/timeline.log" ]; then
+      _TL=$(tail -n 50 "$ROOT/timeline.log" 2>/dev/null | base64 -w0 2>/dev/null)
+    fi
+    say "$_TL"
+    ;;
+
   *)
-    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker"
+    say "usage: webui.sh status|space|log|flash-stats|prepare|disable|enable|doctor|restore|hook-update|restore-script-update|hook-update-start|hook-update-status|hook-update-result|keybox-import|keybox-restore|play-reset|crdroid|dump-on|export|recovery-src|recovery-reflash|sysupd-src|sysupd-meta|sysupd-start|sysupd-status|sysupd-cancel|sysupd-recovery|sysupd-boot|losupd-src|losupd-meta|losupd-start|losupd-worker|losupd-status|losupd-cancel|losupd-recovery|losupd-boot|payload-src|payload-list|payload-dump|ota-device|ota-devices|ota-list|ota-download|ota-verify|ota-status|ota-cancel|ota-worker|los-download|los-verify|los-status|los-cancel|los-worker|gapps-info|gapps-versions|gapps-releases|gapps-list|gapps-download|gapps-verify|gapps-status|gapps-cancel|gapps-worker|timeline|preflash|snap|sysdiff|backup-inv|mirrors"
     exit 1
     ;;
 esac

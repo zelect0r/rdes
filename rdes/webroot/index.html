@@ -324,6 +324,10 @@
   .pg{display:block;position:relative;height:12px;margin-top:6px;border-radius:999px;overflow:hidden;background:var(--md-surface-container-high)}
   .pg>i{display:block;height:100%;width:0%;border-radius:999px;background:var(--md-primary);transition:width .25s ease}
   .pg-text{font-size:12px;color:var(--md-on-surface-variant)}
+  .timeline-row{display:flex;gap:8px;padding:5px 0;align-items:baseline}
+  .tl-time{color:var(--md-on-surface-variant);font-size:12px;white-space:nowrap;min-width:116px}
+  .tl-type{font-weight:bold;white-space:nowrap}
+  .tl-msg{word-break:break-word}
 </style>
 </head>
 <body>
@@ -331,6 +335,7 @@
   <div class="brand">
     <h1>Root Disable Enable Switch <span id="statePill" class="pill">?</span></h1>
     <div class="sub" data-i18n="sub">Root off for daily use - OrangeFox restores it automatically.</div>
+    <div id="buildTag" style="font-size:11px;opacity:.65"></div>
   </div>
   <div class="langbar">
     <div class="langwrap">
@@ -352,6 +357,7 @@
   <summary class="secbtn sec-check" data-icon="✓︎" data-i18n="checkPrepare">Check And Prepare</summary>
   <div class="row top-actions">
     <button data-icon="↻︎" class="sec" id="btnRefresh" data-i18n="refresh">Refresh Status</button>
+    <button data-icon="✓︎" class="sec" id="btnGlobalPreflash" type="button" data-i18n="preflash">Pre-Flash Check</button>
     <button data-icon="▤︎" class="sec" id="btnCompact" type="button" data-i18n="compact">Compact View</button>
     <button data-icon="▤︎" class="sec" id="btnPrep" data-i18n="prep">Prepare Folder</button>
   </div>
@@ -389,6 +395,34 @@
   </div>
 </details>
 
+<details>
+  <summary class="secbtn sec-doctor" data-icon="☰︎" data-i18n="timelineTitle">Event Timeline</summary>
+  <div class="row">
+    <button data-icon="⟳︎" class="sec" id="btnTimelineRefresh" type="button" data-i18n="refresh">Refresh Status</button>
+  </div>
+  <div id="timelineBox" data-i18n="timelineEmpty">No events yet.</div>
+  <div data-i18n="timelineHint"></div>
+</details>
+
+<details>
+  <summary class="secbtn sec-doctor" data-icon="⇄︎" data-i18n="sysdiffTitle">System Diff</summary>
+  <div class="row">
+    <button data-icon="☰︎" class="sec" id="btnSnap" type="button" data-i18n="snapBtn">Capture Snapshot</button>
+    <button data-icon="⇄︎" class="sec" id="btnDiff" type="button" data-i18n="diffBtn">Compare With Latest</button>
+  </div>
+  <div id="sysdiffNote" data-i18n="sysdiffNone">No snapshot yet - capture one first.</div>
+  <div data-i18n="sysdiffHint"></div>
+</details>
+
+<details>
+  <summary class="secbtn sec-doctor" data-icon="▤︎" data-i18n="backupsTitle">Backup Manager</summary>
+  <div class="row">
+    <button data-icon="⟳︎" class="sec" id="btnInv" type="button" data-i18n="invBtn">Refresh List</button>
+  </div>
+  <div id="invBox" data-i18n="invEmpty">No backups found.</div>
+  <div data-i18n="backupsHint"></div>
+</details>
+
 <h2 data-i18n="actions">Actions</h2>
 <details class="payload-tools">
   <summary class="secbtn sec-root" data-icon="◉︎" data-i18n="rootActionsTitle">Disable/Enable Root</summary>
@@ -401,6 +435,11 @@
     <button data-icon="⇩︎" class="sec" id="btnDumpOn" data-i18n="dumpOn">Update Root-On Image</button>
     <button data-icon="⇧︎" class="sec" id="btnExport" data-i18n="exportState">Export State Report</button>
   </div>
+  <div class="row">
+    <button data-icon="✓︎" class="sec" id="btnPreflashOff" type="button" data-i18n="preflash">Pre-Flash Check</button>
+    <button data-icon="✓︎" class="sec" id="btnPreflashOn" type="button" data-i18n="preflash">Pre-Flash Check</button>
+  </div>
+  <div id="preflashRootNote" class="msg ok" hidden></div>
 </details>
 
 <details class="payload-tools">
@@ -429,6 +468,11 @@
     <button data-icon="⇩︎" class="sec" id="btnOtaDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
     <button data-icon="✓︎" class="sec" id="btnOtaVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnOtaCancel" type="button" data-i18n="otaCancel">Cancel</button>
+  </div>
+  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
+  <div class="row">
+    <select id="otaMirror" aria-label="Mirror"><option value="0">Official</option></select>
+    <button data-icon="⟳︎" class="sec" id="btnOtaMirrors" type="button" data-i18n="refresh">Refresh Status</button>
   </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
@@ -463,6 +507,11 @@
     <button data-icon="⇩︎" class="sec" id="btnLosDownload" type="button" data-i18n="otaDownload">Download ZIP</button>
     <button data-icon="✓︎" class="sec" id="btnLosVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnLosCancel" type="button" data-i18n="otaCancel">Cancel</button>
+  </div>
+  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
+  <div class="row">
+    <select id="losMirror" aria-label="Mirror"><option value="0">Official</option></select>
+    <button data-icon="⟳︎" class="sec" id="btnLosMirrors" type="button" data-i18n="refresh">Refresh Status</button>
   </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
@@ -506,6 +555,11 @@
     <button data-icon="✓︎" class="sec" id="btnGappsVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnGappsCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
+  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
+  <div class="row">
+    <select id="gappsMirror" aria-label="Mirror"><option value="0">Official</option></select>
+    <button data-icon="⟳︎" class="sec" id="btnGappsMirrors" type="button" data-i18n="refresh">Refresh Status</button>
+  </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
     <input id="gappsTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
@@ -531,6 +585,7 @@
   <div class="row">
     <select id="sysupdSource" aria-label="crDroid OTA ZIP"></select>
     <button data-icon="⌕︎" class="sec" id="btnSysupdScan" type="button" data-i18n="sysupdScan">Scan OTA ZIPs</button>
+    <button data-icon="✓︎" class="sec" id="btnSysupdMetaCheck" type="button" data-i18n="preflash">Pre-Flash Check</button>
   </div>
   <div class="row">
     <button data-icon="⇪︎" id="btnSysupdFlash" type="button" data-i18n="sysupdFlash">Flash To Inactive Slot</button>
@@ -543,11 +598,13 @@
     <div class="row">
       <select id="sysupdRecovery" aria-label="Recovery image"></select>
       <button data-icon="⌕︎" class="sec" id="btnSysupdRecoveryScan" type="button" data-i18n="recoveryScan">Scan Recovery Images</button>
+      <button data-icon="✓︎" class="sec" id="btnSysupdRecoveryCheck" type="button" data-i18n="preflash">Pre-Flash Check</button>
     </div>
     <div class="row-label" id="sysupdBootLabel" data-i18n="sysupdBootLabel">Boot image for the new slot</div>
     <div class="row" id="sysupdBootRow">
       <select id="sysupdBoot" aria-label="Boot image"></select>
       <button data-icon="⌕︎" class="sec" id="btnSysupdBootScan" type="button" data-i18n="sysupdScanBoot">Scan Boot Images</button>
+      <button data-icon="✓︎" class="sec" id="btnSysupdBootCheck" type="button" data-i18n="preflash">Pre-Flash Check</button>
     </div>
     <div class="row">
       <button data-icon="⟳︎" class="sec" id="btnSysupdRecovery" type="button" data-i18n="sysupdReflashRecovery">Reflash Recovery (New Slot)</button>
@@ -566,6 +623,7 @@
   <div class="row">
     <select id="losupdSource" aria-label="LineageOS OTA ZIP"></select>
     <button data-icon="⌕︎" class="sec" id="btnLosupdScan" type="button" data-i18n="sysupdScan">Scan OTA ZIPs</button>
+    <button data-icon="✓︎" class="sec" id="btnLosupdMetaCheck" type="button" data-i18n="preflash">Pre-Flash Check</button>
   </div>
   <div class="row">
     <button data-icon="⇪︎" id="btnLosupdFlash" type="button" data-i18n="sysupdFlash">Flash To Inactive Slot</button>
@@ -603,7 +661,9 @@
   </div>
   <div class="row">
     <button data-icon="⟳︎" class="sec" id="btnRecoveryReflash" type="button" data-i18n="recoveryReflash">Reflash Active Recovery</button>
+    <button data-icon="✓︎" class="sec" id="btnRecoveryPreflash" type="button" data-i18n="preflash">Pre-Flash Check</button>
   </div>
+  <div id="recoveryPreflashNote" class="msg ok" hidden></div>
   <div id="recoveryProgress" data-i18n="recoveryIdle">No recovery image loaded.</div>
   <div data-i18n="recoveryHint"></div>
 </details>
@@ -674,6 +734,11 @@
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="ⓘ︎" data-i18n="otaMirrorLabel">Mirror</summary>
+    <div data-i18n="mirrorHint"></div>
+  </details>
+
+  <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="sysupdTitle">System Updater - crDroid</summary>
     <div data-i18n="sysupdHint"></div>
   </details>
@@ -691,6 +756,26 @@
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="payloadTitle">Payload Dumper - Extract Images</summary>
     <div data-i18n="payloadHint"></div>
+  </details>
+
+  <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="ⓘ︎" data-i18n="timelineTitle">Event Timeline</summary>
+    <div data-i18n="timelineHint"></div>
+  </details>
+
+  <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="ⓘ︎" data-i18n="sysdiffTitle">System Diff</summary>
+    <div data-i18n="sysdiffHint"></div>
+  </details>
+
+  <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="ⓘ︎" data-i18n="backupsTitle">Backup Manager</summary>
+    <div data-i18n="backupsHint"></div>
+  </details>
+
+  <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="ⓘ︎" data-i18n="preflash">Pre-Flash Check</summary>
+    <div data-i18n="preflashHint"></div>
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
@@ -718,6 +803,34 @@
 <script>
 const I18N = {
   en:{
+    timelineTitle:`Event Timeline`,
+    timelineEmpty:`No events yet.`,
+    dHealth:`Boot history`,
+    healthOk:`consistent`,
+    healthFirst:`first run, baseline recorded`,
+    healthUnknown:`not available`,
+    healthWarnPending:`pending disable, but the boot image is still rooted`,
+    healthWarnLost:`root disappeared without a registered disable`,
+    healthWarnImage:`boot image changed since the last check`,
+    preflash:`Pre-Flash Check`,
+    preflashNo:`Not ready to flash: %s`,
+    sysdiffTitle:`System Diff`,
+    snapBtn:`Capture Snapshot`,
+    diffBtn:`Compare With Latest`,
+    sysdiffNone:`No snapshot yet - capture one first.`,
+    diffNew:`Snapshot captured: %s`,
+    diffSame:`No changes since the latest snapshot.`,
+    diffChanged:`Changed: %s`,
+    backupsTitle:`Backup Manager`,
+    invBtn:`Refresh List`,
+    invEmpty:`No backups found.`,
+    timelineHint:`Important events (root toggles, restores, keybox handoffs, recovery reflashes, OTA applies, hook updates, diff snapshots) are recorded with a timestamp in /data/adb/rdes/timeline.log. The list shows the newest 50 events.`,
+    sysdiffHint:`Capture a snapshot of the boot and recovery partitions (slot, state, SHA-256). Compare it with the latest snapshot later to see what changed. Changes are written once to the event timeline.`,
+    backupsHint:`Read-only inventory of all backup artifacts: recovery backups, default images, root-on.zip copies, staged restore files and keybox state. Same files under two folder paths are shown once.`,
+    preflashHint:`Verifies the selected image against its target partition before flashing: Android magic, slot match and target device. Available next to every flash action (Root toggles, Recovery, both System Updaters with the OTA ZIP SPL check, post-OTA reflashes) and as a global check button at the top. The result shows OK (green) or refusal (red). It never flashes.`,
+    otaMirrorLabel:`Mirror`,
+    mirrorOfficial:`Official`,
+    mirrorHint:`The mirror dropdown lists only mirrors that currently serve the selected file. It refreshes automatically when a file is chosen, is cached for 5 minutes and can be refreshed manually. The download uses the chosen mirror but is still verified against the official size and SHA-256.`,
     accent:`Accent`,
     accentBlue:`Blue`,
     accentBrown:`Brown`,
@@ -1058,6 +1171,34 @@ const I18N = {
     spaceLow:`Not enough free space: %s MiB free, %s MiB needed.`,
   },
   de:{
+    timelineTitle:`Ereignis-Timeline`,
+    timelineEmpty:`Noch keine Ereignisse.`,
+    dHealth:`Boot-Verlauf`,
+    healthOk:`stimmig`,
+    healthFirst:`Erster Lauf, Basiswert aufgezeichnet`,
+    healthUnknown:`nicht verfügbar`,
+    healthWarnPending:`Disable steht aus, aber das Root-Image ist weiterhin aktiv`,
+    healthWarnLost:`Root ohne registrierten Disable verschwunden`,
+    healthWarnImage:`Boot-Image seit dem letzten Check verändert`,
+    preflash:`Pre-Flash-Check`,
+    preflashNo:`Nicht bereit zum Flashen: %s`,
+    sysdiffTitle:`System-Diff`,
+    snapBtn:`Momentaufnahme erstellen`,
+    diffBtn:`Mit letzter vergleichen`,
+    sysdiffNone:`Noch keine Momentaufnahme - zuerst erstellen.`,
+    diffNew:`Momentaufnahme erstellt: %s`,
+    diffSame:`Keine Änderungen seit der letzten Momentaufnahme.`,
+    diffChanged:`Geändert: %s`,
+    backupsTitle:`Backup-Manager`,
+    invBtn:`Liste aktualisieren`,
+    invEmpty:`Keine Backups gefunden.`,
+    timelineHint:`Wichtige Ereignisse (Root-Umschaltungen, Restores, Keybox-Übergaben, Recovery-Reflashes, OTA-Anwendungen, Hook-Updates, Diff-Snapshots) werden mit Zeitstempel in /data/adb/rdes/timeline.log aufgezeichnet. Die Liste zeigt die neuesten 50 Ereignisse.`,
+    sysdiffHint:`Erstellt einen Snapshot der Boot- und Recovery-Partitionen (Slot, Zustand, SHA-256). Später mit dem letzten Snapshot vergleichen, um Änderungen zu sehen. Änderungen werden einmalig in die Ereignis-Timeline geschrieben.`,
+    backupsHint:`Read-only-Inventar aller Backup-Artefakte: Recovery-Backups, Default-Images, root-on.zip-Kopien, gestagte Restore-Dateien und Keybox-State. Gleiche Dateien unter zwei Ordnerpfaden werden nur einmal angezeigt.`,
+    preflashHint:`Prüft das gewählte Image vor dem Flashen gegen die Zielpartition: Android-Magic, Slot-Zuordnung und Zielgerät. Verfügbar neben jeder Flash-Aktion (Root-Umschaltungen, Recovery, beide System Updater inkl. OTA-ZIP-SPL-Prüfung, post-OTA-Reflashes) und als globaler Check-Knopf oben. Das Ergebnis zeigt OK (grün) oder Ablehnung (rot). Es flasht nie.`,
+    otaMirrorLabel:`Mirror`,
+    mirrorOfficial:`Offiziell`,
+    mirrorHint:`Die Mirror-Auswahl zeigt nur Spiegel, die die gewählte Datei gerade ausliefern. Sie aktualisiert sich automatisch bei der Dateiauswahl, wird 5 Minuten gecacht und kann manuell aktualisiert werden. Der Download nutzt den gewählten Spiegel, wird aber weiterhin gegen offizielle Größe und SHA-256 geprüft.`,
     accent:`Akzent`,
     accentBlue:`Blau`,
     accentBrown:`Braun`,
@@ -1398,6 +1539,34 @@ const I18N = {
     spaceLow:`Nicht genug freier Speicher: %s MiB frei, %s MiB benötigt.`,
   },
   fr:{
+    timelineTitle:`Chronologie des événements`,
+    timelineEmpty:`Aucun événement pour l'instant.`,
+    dHealth:`Historique de démarrage`,
+    healthOk:`cohérent`,
+    healthFirst:`Première exécution, valeur de référence enregistrée`,
+    healthUnknown:`indisponible`,
+    healthWarnPending:`Désactivation en attente, mais l'image de démarrage est encore rootée`,
+    healthWarnLost:`Root disparu sans désactivation enregistrée`,
+    healthWarnImage:`Image de démarrage modifiée depuis le dernier contrôle`,
+    preflash:`Vérification avant flash`,
+    preflashNo:`Pas prêt pour le flash : %s`,
+    sysdiffTitle:`Diff système`,
+    snapBtn:`Créer un instantané`,
+    diffBtn:`Comparer avec le dernier`,
+    sysdiffNone:`Aucun instantané pour l'instant - créez-en un d'abord.`,
+    diffNew:`Instantané créé : %s`,
+    diffSame:`Aucun changement depuis le dernier instantané.`,
+    diffChanged:`Modifié : %s`,
+    backupsTitle:`Gestionnaire de sauvegardes`,
+    invBtn:`Actualiser la liste`,
+    invEmpty:`Aucune sauvegarde trouvée.`,
+    timelineHint:`Les événements importants (basculements du root, restaurations, transferts de keybox, reflashes de recovery, applications OTA, mises à jour du hook, instantanés diff) sont enregistrés avec un horodatage dans /data/adb/rdes/timeline.log. La liste montre les 50 derniers événements.`,
+    sysdiffHint:`Créez un instantané des partitions de démarrage et de recovery (slot, état, SHA-256). Comparez-le ensuite avec le dernier instantané pour voir ce qui a changé. Les changements sont écrits une fois dans la chronologie des événements.`,
+    backupsHint:`Inventaire en lecture seule de toutes les sauvegardes : sauvegardes recovery, images par défaut, copies de root-on.zip, fichiers de restauration préparés et état keybox. Les mêmes fichiers sous deux chemins sont affichés une fois.`,
+    preflashHint:`Vérifie l'image sélectionnée contre sa partition cible avant le flash : magie Android, correspondance du slot et périphérique cible. Disponible à côté de chaque action de flash (basculements root, recovery, les deux mises à jour système avec contrôle SPL du ZIP OTA, reflashes post-OTA) et comme bouton de vérification global en haut ; résultat OK (vert) ou refus (rouge). Ne flashe jamais.`,
+    otaMirrorLabel:`Miroir`,
+    mirrorOfficial:`Officiel`,
+    mirrorHint:`La liste miroir ne montre que les miroirs qui servent actuellement le fichier choisi. Elle se met à jour automatiquement au choix du fichier, est mise en cache 5 minutes et peut être actualisée manuellement. Le téléchargement utilise le miroir choisi mais reste vérifié contre la taille et le SHA-256 officiels.`,
     accent:`Accent`,
     accentBlue:`Bleu`,
     accentBrown:`Marron`,
@@ -1738,6 +1907,34 @@ const I18N = {
     spaceLow:`Espace libre insuffisant : %s Mio libres, %s Mio nécessaires.`,
   },
   es:{
+    timelineTitle:`Cronología de eventos`,
+    timelineEmpty:`Aún no hay eventos.`,
+    dHealth:`Historial de arranque`,
+    healthOk:`consistente`,
+    healthFirst:`Primera ejecución, línea base registrada`,
+    healthUnknown:`no disponible`,
+    healthWarnPending:`Desactivación pendiente, pero la imagen de arranque sigue rooteada`,
+    healthWarnLost:`Root desapareció sin una desactivación registrada`,
+    healthWarnImage:`Imagen de arranque cambiada desde el último análisis`,
+    preflash:`Verificación previa al flasheo`,
+    preflashNo:`No listo para flashear: %s`,
+    sysdiffTitle:`Diff del sistema`,
+    snapBtn:`Crear instantánea`,
+    diffBtn:`Comparar con la última`,
+    sysdiffNone:`Aún no hay instantánea - créala primero.`,
+    diffNew:`Instantánea creada: %s`,
+    diffSame:`Sin cambios desde la última instantánea.`,
+    diffChanged:`Cambiado: %s`,
+    backupsTitle:`Gestor de copias de seguridad`,
+    invBtn:`Actualizar lista`,
+    invEmpty:`No se encontraron copias de seguridad.`,
+    timelineHint:`Los eventos importantes (cambios de root, restauraciones, traspasos de keybox, reflasheos de recovery, aplicaciones OTA, actualizaciones de hook, instantáneas diff) se registran con marca de tiempo en /data/adb/rdes/timeline.log. La lista muestra los 50 eventos más recientes.`,
+    sysdiffHint:`Cree una instantánea de las particiones de arranque y recovery (slot, estado, SHA-256). Compárela luego con la última instantánea para ver qué cambió. Los cambios se escriben una vez en la cronología de eventos.`,
+    backupsHint:`Inventario de solo lectura de todas las copias de seguridad: copias de recovery, imágenes predeterminadas, copias de root-on.zip, archivos de restauración preparados y estado de keybox. Los mismos archivos bajo dos rutas se muestran una vez.`,
+    preflashHint:`Verifica la imagen seleccionada contra su partición de destino antes de flashear: magia Android, coincidencia de slot y dispositivo de destino. Disponible junto a cada acción de flash (interruptores root, recovery, ambos actualizadores del sistema con comprobación SPL del ZIP OTA, reflasheos post-OTA) y como botón de verificación global arriba; resultado OK (verde) o rechazo (rojo). Nunca flasheia.`,
+    otaMirrorLabel:`Espejo`,
+    mirrorOfficial:`Oficial`,
+    mirrorHint:`La lista de espejos muestra solo los espejos que sirven actualmente el archivo elegido. Se actualiza automáticamente al elegir un archivo, se almacena en caché 5 minutos y puede actualizarse manualmente. La descarga usa el espejo elegido pero se sigue verificando contra el tamaño y SHA-256 oficiales.`,
     accent:`Acento`,
     accentBlue:`Azul`,
     accentBrown:`Marrón`,
@@ -2078,6 +2275,34 @@ const I18N = {
     spaceLow:`Espacio libre insuficiente: %s MiB libres, %s MiB necesarios.`,
   },
   ru:{
+    timelineTitle:`Хронология событий`,
+    timelineEmpty:`Пока нет событий.`,
+    dHealth:`История загрузки`,
+    healthOk:`согласовано`,
+    healthFirst:`Первый запуск, базовое значение записано`,
+    healthUnknown:`недоступно`,
+    healthWarnPending:`Отключение ожидается, но образ загрузки всё ещё рутирован`,
+    healthWarnLost:`Root пропал без зарегистрированного отключения`,
+    healthWarnImage:`Образ загрузки изменился с прошлой проверки`,
+    preflash:`Проверка перед прошивкой`,
+    preflashNo:`Не готово к прошивке: %s`,
+    sysdiffTitle:`Различия системы`,
+    snapBtn:`Создать снимок`,
+    diffBtn:`Сравнить с последним`,
+    sysdiffNone:`Снимков пока нет - сначала создайте.`,
+    diffNew:`Снимок создан: %s`,
+    diffSame:`Изменений с последнего снимка нет.`,
+    diffChanged:`Изменено: %s`,
+    backupsTitle:`Менеджер резервных копий`,
+    invBtn:`Обновить список`,
+    invEmpty:`Резервные копии не найдены.`,
+    timelineHint:`Важные события (переключение root, восстановления, передача keybox, перепрошивка recovery, применение OTA, обновление хука, снимки diff) записываются с меткой времени в /data/adb/rdes/timeline.log. Список показывает последние 50 событий.`,
+    sysdiffHint:`Создайте снимок загрузочной и recovery-разделов (слот, состояние, SHA-256). Затем сравните его с последним снимком, чтобы увидеть изменения. Изменения записываются один раз в хронологию событий.`,
+    backupsHint:`Инвентарь только для чтения всех резервных копий: резервные копии recovery, образы по умолчанию, копии root-on.zip, подготовленные файлы восстановления и состояние keybox. Одинаковые файлы по двум путям показываются один раз.`,
+    preflashHint:`Проверяет выбранный образ перед прошивкой относительно целевого раздела: магия Android, соответствие слота и целевое устройство. Доступна рядом с каждым действием прошивки (переключения root, recovery, оба системных обновления с проверкой SPL OTA-архива, повторные прошивки после OTA) и как глобальная кнопка проверки сверху; результат OK (зелёный) или отказ (красный). Никогда не прошивает.`,
+    otaMirrorLabel:`Зеркало`,
+    mirrorOfficial:`Официальный`,
+    mirrorHint:`Список зеркал показывает только зеркала, которые сейчас раздают выбранный файл. Он обновляется автоматически при выборе файла, кэшируется на 5 минут и может обновляться вручную. Загрузка использует выбранное зеркало, но по-прежнему проверяется по официальным размеру и SHA-256.`,
     accent:`Акцент`,
     accentBlue:`Синяя`,
     accentBrown:`Коричневый`,
@@ -2418,6 +2643,34 @@ const I18N = {
     spaceLow:`Недостаточно свободного места: %s МиБ свободно, нужно %s МиБ.`,
   },
   pl:{
+    timelineTitle:`Oś czasu zdarzeń`,
+    timelineEmpty:`Brak zdarzeń.`,
+    dHealth:`Historia rozruchu`,
+    healthOk:`spójne`,
+    healthFirst:`Pierwsze uruchomienie, zapisano stan bazowy`,
+    healthUnknown:`niedostępne`,
+    healthWarnPending:`Wyłączenie oczekuje, ale obraz rozruchowy nadal ma root`,
+    healthWarnLost:`Root zniknął bez zarejestrowanego wyłączenia`,
+    healthWarnImage:`Obraz rozruchowy zmienił się od ostatniego sprawdzenia`,
+    preflash:`Kontrola przed wgraniem`,
+    preflashNo:`Nie gotowy do wgrania: %s`,
+    sysdiffTitle:`Różnice systemu`,
+    snapBtn:`Utwórz migawkę`,
+    diffBtn:`Porównaj z ostatnią`,
+    sysdiffNone:`Brak migawki - najpierw ją utwórz.`,
+    diffNew:`Migawka utworzona: %s`,
+    diffSame:`Brak zmian od ostatniej migawki.`,
+    diffChanged:`Zmieniono: %s`,
+    backupsTitle:`Menedżer kopii zapasowych`,
+    invBtn:`Odśwież listę`,
+    invEmpty:`Nie znaleziono kopii zapasowych.`,
+    timelineHint:`Ważne zdarzenia (przełączanie root, przywracanie, przekazanie keybox, ponowne wgranie recovery, zastosowanie OTA, aktualizacja hooka, migawki diff) są zapisywane ze znacznikiem czasu w /data/adb/rdes/timeline.log. Lista pokazuje 50 najnowszych zdarzeń.`,
+    sysdiffHint:`Utwórz migawkę partycji rozruchowej i recovery (slot, stan, SHA-256). Porównaj ją później z ostatnią migawką, aby zobaczyć zmiany. Zmiany są zapisywane raz w osi czasu zdarzeń.`,
+    backupsHint:`Inventarz tylko do odczytu wszystkich kopii zapasowych: kopie recovery, obrazy domyślne, kopie root-on.zip, przygotowane pliki przywracania i stan keybox. Te same pliki pod dwiema ścieżkami są pokazywane raz.`,
+    preflashHint:`Weryfikuje wybrany obraz względem docelowej partycji przed wgraniem: magia Androida, zgodność slotu i urządzenie docelowe. Dostępna przy każdej akcji wgrania (przełączniki root, recovery, oba aktualizatory systemu z kontrolą SPL archiwum OTA, ponowne wgrania po OTA) oraz jako globalny przycisk sprawdzania u góry; wynik OK (zielony) lub odmowa (czerwony). Nigdy nie wgrywa.`,
+    otaMirrorLabel:`Lustro`,
+    mirrorOfficial:`Oficjalny`,
+    mirrorHint:`Lista luster pokazuje tylko lustra, które aktualnie udostępniają wybrany plik. Odświeża się automatycznie przy wyborze pliku, jest buforowana przez 5 minut i można ją odświeżyć ręcznie. Pobieranie używa wybranego lustra, ale nadal jest weryfikowane względem oficjalnego rozmiaru i SHA-256.`,
     accent:`Akcent`,
     accentBlue:`Niebieski`,
     accentBrown:`Brązowy`,
@@ -2758,6 +3011,34 @@ const I18N = {
     spaceLow:`Za mało wolnego miejsca: %s MiB wolne, potrzebne %s MiB.`,
   },
   zh:{
+    timelineTitle:`事件时间线`,
+    timelineEmpty:`暂无事件。`,
+    dHealth:`启动历史`,
+    healthOk:`一致`,
+    healthFirst:`首次运行，已记录基线`,
+    healthUnknown:`不可用`,
+    healthWarnPending:`待禁用，但启动镜像仍有 Root`,
+    healthWarnLost:`Root 在未记录禁用的情况下消失`,
+    healthWarnImage:`自上次检查以来启动镜像已更改`,
+    preflash:`刷写前检查`,
+    preflashNo:`尚未准备好刷写：%s`,
+    sysdiffTitle:`系统差异`,
+    snapBtn:`创建快照`,
+    diffBtn:`与最新比较`,
+    sysdiffNone:`尚无快照 - 请先创建。`,
+    diffNew:`快照已创建：%s`,
+    diffSame:`自最新快照以来无变化。`,
+    diffChanged:`已更改：%s`,
+    backupsTitle:`备份管理器`,
+    invBtn:`刷新列表`,
+    invEmpty:`未找到备份。`,
+    timelineHint:`重要事件（Root 切换、恢复、Keybox 交接、Recovery 重刷、OTA 应用、Hook 更新、Diff 快照）会带时间戳记录在 /data/adb/rdes/timeline.log。列表显示最新的 50 个事件。`,
+    sysdiffHint:`对启动分区和 Recovery 分区创建快照（插槽、状态、SHA-256）。之后与最新快照比较即可看到变化。变化会一次性写入事件时间线。`,
+    backupsHint:`所有备份制品的只读清单：Recovery 备份、默认镜像、root-on.zip 副本、暂存恢复文件以及 Keybox 状态。两个文件夹路径下的相同文件只显示一次。`,
+    preflashHint:`刷写前将所选镜像与目标分区核对：Android Magic、插槽匹配和目标设备。在每个刷写操作旁均可用（Root 切换、Recovery、两个系统更新器（含 OTA ZIP SPL 检查）、OTA 后重刷），顶部也有全局检查按钮；结果显示 OK（绿色）或拒绝（红色）。它绝不会执行刷写。`,
+    otaMirrorLabel:`镜像`,
+    mirrorOfficial:`官方`,
+    mirrorHint:`镜像下拉列表仅显示当前提供所选文件的镜像。选择文件时自动刷新，缓存 5 分钟，也可手动刷新。下载使用所选镜像，但仍会对照官方大小和 SHA-256 进行验证。`,
     accent:`强调色`,
     accentBlue:`蓝色`,
     accentBrown:`棕色`,
@@ -3098,6 +3379,34 @@ const I18N = {
     spaceLow:`剩余空间不足：空闲 %s MiB，需要 %s MiB。`,
   },
   da:{
+    timelineTitle:`Hændelseslinje`,
+    timelineEmpty:`Ingen hændelser endnu.`,
+    dHealth:`Opstartslog`,
+    healthOk:`konsistent`,
+    healthFirst:`Første kørsel, baseline registreret`,
+    healthUnknown:`ikke tilgængelig`,
+    healthWarnPending:`Deaktivering venter, men opstartsbilledet har stadig root`,
+    healthWarnLost:`Root forsvandt uden registreret deaktivering`,
+    healthWarnImage:`Opstartsbilledet er ændret siden sidste kontrol`,
+    preflash:`Tjek før flash`,
+    preflashNo:`Ikke klar til flash: %s`,
+    sysdiffTitle:`Systemforskel`,
+    snapBtn:`Opret snapshot`,
+    diffBtn:`Sammenlign med seneste`,
+    sysdiffNone:`Ingen snapshot endnu - opret en først.`,
+    diffNew:`Snapshot oprettet: %s`,
+    diffSame:`Ingen ændringer siden seneste snapshot.`,
+    diffChanged:`Ændret: %s`,
+    backupsTitle:`Backup-administrator`,
+    invBtn:`Opdater liste`,
+    invEmpty:`Ingen sikkerhedskopier fundet.`,
+    timelineHint:`Vigtige hændelser (root-skift, gendannelser, keybox-overdragelser, recovery-reflashes, OTA-applikationer, hook-opdateringer, diff-snapshots) registreres med tidsstempel i /data/adb/rdes/timeline.log. Listen viser de nyeste 50 hændelser.`,
+    sysdiffHint:`Opret et snapshot af boot- og recovery-partitionerne (slot, tilstand, SHA-256). Sammenlign det senere med det seneste snapshot for at se ændringer. Ændringer skrives én gang til hændelseslinjen.`,
+    backupsHint:`Skrivebeskyttet inventar over alle sikkerhedskopier: recovery-backups, standardbilleder, kopier af root-on.zip, klargjorte gendannelsesfiler og keybox-tilstand. Samme filer under to mapper vises én gang.`,
+    preflashHint:`Verificerer det valgte billede mod målpartitionen før flash: Android-magi, slot-match og målenhed. Tilgængelig ved hver flash-handling (root-skift, recovery, begge systemopdateringer med SPL-kontrol af OTA-ZIP, reflash efter OTA) og som global kontrolknap øverst; resultat viser OK (grønt) eller afvisning (rødt). Den flasher aldrig.`,
+    otaMirrorLabel:`Spejl`,
+    mirrorOfficial:`Officiel`,
+    mirrorHint:`Spejlmenuen viser kun spejle, der lige nu serverer den valgte fil. Den opdateres automatisk ved filvalg, caches i 5 minutter og kan opdateres manuelt. Download bruger det valgte spejl, men verificeres stadig mod officiel størrelse og SHA-256.`,
     accent:`Akcent`,
     accentBlue:`Blå`,
     accentBrown:`Brun`,
@@ -3438,6 +3747,34 @@ const I18N = {
     spaceLow:`Ikke nok fri plads: %s MiB fri, %s MiB nødvendig.`,
   },
   fi:{
+    timelineTitle:`Tapahtumien aikajana`,
+    timelineEmpty:`Ei vielä tapahtumia.`,
+    dHealth:`Käynnistyshistoria`,
+    healthOk:`johdonmukainen`,
+    healthFirst:`Ensimmäinen suoritus, lähtötaso tallennettu`,
+    healthUnknown:`ei saatavilla`,
+    healthWarnPending:`Käytöstäpoisto odottaa, mutta käynnistyskuva on edelleen rootattu`,
+    healthWarnLost:`Root katosi ilman rekisteröityä käytöstäpoistoa`,
+    healthWarnImage:`Käynnistyskuva muuttunut viime tarkistuksen jälkeen`,
+    preflash:`Tarkistus ennen flashausta`,
+    preflashNo:`Ei valmis flashaukseen: %s`,
+    sysdiffTitle:`Järjestelmäero`,
+    snapBtn:`Ota tilannekuva`,
+    diffBtn:`Vertaa uusimpaan`,
+    sysdiffNone:`Ei vielä tilannekuvaa - ota ensin.`,
+    diffNew:`Tilannekuva otettu: %s`,
+    diffSame:`Ei muutoksia uusimman tilannekuvan jälkeen.`,
+    diffChanged:`Muuttunut: %s`,
+    backupsTitle:`Varmuuskopioiden hallinta`,
+    invBtn:`Päivitä luettelo`,
+    invEmpty:`Varmuuskopioita ei löytynyt.`,
+    timelineHint:`Tärkeät tapahtumat (root-kytkennät, palautukset, keybox-siirrot, recovery-uudelleenflashaukset, OTA-sovellukset, hook-päivitykset, diff-kuvat) tallennetaan aikaleimalla tiedostoon /data/adb/rdes/timeline.log. Luettelo näyttää 50 uusinta tapahtumaa.`,
+    sysdiffHint:`Ota tilannekuva käynnistys- ja recovery-osionoista (slot, tila, SHA-256). Vertaa sitä myöhemmin uusimpaan tilannekuvaan nähdäksesi muutokset. Muutokset kirjoitetaan kerran tapahtumien aikajanalle.`,
+    backupsHint:`Vain luku -inventaario kaikista varmuuskopioista: recovery-varmuuskopiot, oletuskuvat, root-on.zip-kopiot, valmistellut palautustiedostot ja keybox-tila. Samat tiedostot kahden kansion alla näytetään kerran.`,
+    preflashHint:`Tarkistaa valitun kuvan kohde-osiota vasten ennen flashausta: Android-taika, slot-vastaavuus ja kohdelaite. Saatavana jokaisen flash-toiminnon vieressä (root-kytkennät, recovery, molemmat järjestelmäpäivitykset mukaan lukien OTA-ZIP:n SPL-tarkistus, OTA:n jälkeiset uudelleenflashaukset) ja globaalina tarkistuspainikkeena ylhäällä; tulos näyttää OK (vihreä) tai hylkäämisen (punainen). Se ei koskaan flashaa.`,
+    otaMirrorLabel:`Peili`,
+    mirrorOfficial:`Virallinen`,
+    mirrorHint:`Peilivalikko näyttää vain peilit, jotka palvelevat valittua tiedostoa parhaillaan. Se päivittyy automaattisesti tiedoston valinnassa, tallennetaan välimuistiin 5 minuutiksi ja voidaan päivittää manuaalisesti. Lataus käyttää valittua peiliä, mutta se varmistetaan silti virallista kokoa ja SHA-256:ta vasten.`,
     accent:`Korostusväri`,
     accentBlue:`Sininen`,
     accentBrown:`Ruskea`,
@@ -3778,6 +4115,34 @@ const I18N = {
     spaceLow:`Ei tarpeeksi vapaata tilaa: %s MiB vapaana, tarvitaan %s MiB.`,
   },
   el:{
+    timelineTitle:`Χρονολόγιο συμβάντων`,
+    timelineEmpty:`Δεν υπάρχουν ακόμη συμβάντα.`,
+    dHealth:`Ιστορικό εκκίνησης`,
+    healthOk:`συνεπές`,
+    healthFirst:`Πρώτη εκτέλεση, καταγράφηκε γραμμή βάσης`,
+    healthUnknown:`μη διαθέσιμο`,
+    healthWarnPending:`Εκκρεμεί απενεργοποίηση, αλλά η εικόνα εκκίνησης έχει ακόμη root`,
+    healthWarnLost:`Το root εξαφανίστηκε χωρίς καταγεγραμμένη απενεργοποίηση`,
+    healthWarnImage:`Η εικόνα εκκίνησης άλλαξε από τον τελευταίο έλεγχο`,
+    preflash:`Έλεγχος πριν το flash`,
+    preflashNo:`Δεν είναι έτοιμο για flash: %s`,
+    sysdiffTitle:`Διαφορά συστήματος`,
+    snapBtn:`Δημιουργία στιγμιότυπου`,
+    diffBtn:`Σύγκριση με το τελευταίο`,
+    sysdiffNone:`Δεν υπάρχει ακόμη στιγμιότυπο - δημιουργήστε πρώτα.`,
+    diffNew:`Στιγμιότυπο δημιουργήθηκε: %s`,
+    diffSame:`Καμία αλλαγή από το τελευταίο στιγμιότυπο.`,
+    diffChanged:`Άλλαξε: %s`,
+    backupsTitle:`Διαχείριση αντιγράφων ασφαλείας`,
+    invBtn:`Ενημέρωση λίστας`,
+    invEmpty:`Δεν βρέθηκαν αντίγραφα ασφαλείας.`,
+    timelineHint:`Τα σημαντικά συμβάντα (εναλλαγές root, επαναφορές, μεταφορές keybox, επαναφλασαρίσματα recovery, εφαρμογές OTA, ενημερώσεις hook, στιγμιότυπα diff) καταγράφονται με χρονική σήμανση στο /data/adb/rdes/timeline.log. Η λίστα δείχνει τα 50 πιο πρόσφατα συμβάντα.`,
+    sysdiffHint:`Δημιουργήστε ένα στιγμιότυπο των διαμερισμάτων εκκίνησης και recovery (slot, κατάσταση, SHA-256). Συγκρίνετέ το αργότερα με το τελευταίο στιγμιότυπο για να δείτε τις αλλαγές. Οι αλλαγές γράφονται μία φορά στη χρονογραμμή συμβάντων.`,
+    backupsHint:`Καταγραφή μόνο ανάγνωσης όλων των αντιγράφων ασφαλείας: αντίγραφα recovery, προεπιλεγμένες εικόνες, αντίγραφα του root-on.zip, προετοιμασμένα αρχεία επαναφοράς και κατάσταση keybox. Τα ίδια αρχεία σε δύο διαδρομές εμφανίζονται μία φορά.`,
+    preflashHint:`Επαληθεύει την επιλεγμένη εικόνα έναντι του διαμερίσματος-στόχου πριν από το flash: μαγεία Android, αντιστοίχιση slot και συσκευή-στόχος. Διαθέσιμη δίπλα σε κάθε ενέργεια flash (εναλλαγές root, recovery, και οι δύο ενημερώσεις συστήματος με έλεγχο SPL του OTA-ZIP, επαναφλασαρίσματα μετά OTA) και ως καθολικό κουμπί ελέγχου πάνω; αποτέλεσμα OK (πράσινο) ή απόρριψη (κόκκινο). Δεν κάνει ποτέ flash.`,
+    otaMirrorLabel:`Καθρέφτης`,
+    mirrorOfficial:`Επίσημο`,
+    mirrorHint:`Το μενού καθρεφτών δείχνει μόνο καθρέφτες που εξυπηρετούν τώρα το επιλεγμένο αρχείο. Ανανεώνεται αυτόματα κατά την επιλογή αρχείου, αποθηκεύεται στην κρυφή μνήμη για 5 λεπτά και μπορεί να ανανεωθεί χειροκίνητα. Η λήψη χρησιμοποιεί τον επιλεγμένο καθρέφτη αλλά εξακολουθεί να επαληθεύεται ως προς το επίσημο μέγεθος και το SHA-256.`,
     accent:`Τόνος`,
     accentBlue:`Μπλε`,
     accentBrown:`Καφέ`,
@@ -4118,6 +4483,34 @@ const I18N = {
     spaceLow:`Δεν υπάρχει αρκετός ελεύθερος χώρος: %s MiB ελεύθερα, απαιτούνται %s MiB.`,
   },
   it:{
+    timelineTitle:`Cronologia eventi`,
+    timelineEmpty:`Nessun evento ancora.`,
+    dHealth:`Cronologia avvio`,
+    healthOk:`coerente`,
+    healthFirst:`Prima esecuzione, baseline registrata`,
+    healthUnknown:`non disponibile`,
+    healthWarnPending:`Disattivazione in sospeso, ma l'immagine di avvio è ancora rooted`,
+    healthWarnLost:`Root sparito senza una disattivazione registrata`,
+    healthWarnImage:`Immagine di avvio cambiata dall'ultimo controllo`,
+    preflash:`Controllo pre-flash`,
+    preflashNo:`Non pronto per il flash: %s`,
+    sysdiffTitle:`Diff di sistema`,
+    snapBtn:`Crea istantanea`,
+    diffBtn:`Confronta con l'ultima`,
+    sysdiffNone:`Nessuna istantanea ancora - creane una prima.`,
+    diffNew:`Istantanea creata: %s`,
+    diffSame:`Nessuna modifica dall'ultima istantanea.`,
+    diffChanged:`Modificato: %s`,
+    backupsTitle:`Gestione backup`,
+    invBtn:`Aggiorna elenco`,
+    invEmpty:`Nessun backup trovato.`,
+    timelineHint:`Gli eventi importanti (commutazioni root, ripristini, trasferimenti keybox, reflash recovery, applicazioni OTA, aggiornamenti hook, istantanee diff) vengono registrati con timestamp in /data/adb/rdes/timeline.log. L'elenco mostra gli ultimi 50 eventi.`,
+    sysdiffHint:`Crea un'istantanea delle partizioni di avvio e recovery (slot, stato, SHA-256). Confrontala poi con l'ultima per vedere cosa è cambiato. Le modifiche vengono scritte una volta nella cronologia eventi.`,
+    backupsHint:`Inventario in sola lettura di tutti i backup: backup recovery, immagini predefinite, copie di root-on.zip, file di ripristino preparati e stato keybox. Gli stessi file su due percorsi vengono mostrati una volta.`,
+    preflashHint:`Verifica l'immagine selezionata rispetto alla partizione di destinazione prima del flash: magia Android, corrispondenza slot e dispositivo di destinazione. Disponibile accanto a ogni azione di flash (commutazioni root, recovery, entrambi gli aggiornamenti di sistema con controllo SPL del ZIP OTA, reflash post-OTA) e come pulsante di verifica globale in alto; risultato OK (verde) o rifiuto (rosso). Non flashe mai.`,
+    otaMirrorLabel:`Mirror`,
+    mirrorOfficial:`Ufficiale`,
+    mirrorHint:`Il menu mirror mostra solo i mirror che servono attualmente il file selezionato. Si aggiorna automaticamente alla selezione del file, è memorizzato nella cache per 5 minuti e può essere aggiornato manualmente. Il download usa il mirror scelto ma viene comunque verificato contro dimensione e SHA-256 ufficiali.`,
     accent:`Accento`,
     accentBlue:`Blu`,
     accentBrown:`Marrone`,
@@ -4458,6 +4851,34 @@ const I18N = {
     spaceLow:`Spazio libero insufficiente: %s MiB liberi, %s MiB necessari.`,
   },
   ja:{
+    timelineTitle:`イベントタイムライン`,
+    timelineEmpty:`イベントはまだありません。`,
+    dHealth:`起動履歴`,
+    healthOk:`整合性あり`,
+    healthFirst:`初回実行、ベースラインを記録しました`,
+    healthUnknown:`利用できません`,
+    healthWarnPending:`無効化待ちですが、起動イメージはまだルート化されています`,
+    healthWarnLost:`登録された無効化なしに Root が消えました`,
+    healthWarnImage:`前回の確認から起動イメージが変更されました`,
+    preflash:`フラッシュ前チェック`,
+    preflashNo:`フラッシュ準備ができていません: %s`,
+    sysdiffTitle:`システム差分`,
+    snapBtn:`スナップショットを作成`,
+    diffBtn:`最新と比較`,
+    sysdiffNone:`スナップショットはまだありません。先に作成してください。`,
+    diffNew:`スナップショットを作成しました: %s`,
+    diffSame:`最新のスナップショットから変更はありません。`,
+    diffChanged:`変更: %s`,
+    backupsTitle:`バックアップマネージャー`,
+    invBtn:`リストを更新`,
+    invEmpty:`バックアップが見つかりません。`,
+    timelineHint:`重要なイベント（Root 切り替え、復元、Keybox 譲渡、Recovery の再フラッシュ、OTA 適用、Hook 更新、Diff スナップショット）は /data/adb/rdes/timeline.log にタイムスタンプ付きで記録されます。リストは最新 50 件を表示します。`,
+    sysdiffHint:`起動および Recovery パーティション（スロット、状態、SHA-256）のスナップショットを作成します。後で最新のスナップショットと比較して変更を確認できます。変更はイベントタイムラインに一度だけ書き込まれます。`,
+    backupsHint:`すべてのバックアップ成果物の読み取り専用目録: Recovery バックアップ、既定イメージ、root-on.zip コピー、準備済み復元ファイル、Keybox 状態。2つのフォルダーパスにある同じファイルは一度だけ表示されます。`,
+    preflashHint:`フラッシュ前に選択したイメージを対象パーティションと照合します: Android マジック、スロット一致、対象デバイス。各フラッシュ操作の横（Root切り替え、Recovery、両システム更新（OTA ZIPのSPLチェック含む）、OTA後再フラッシュ）と上部のグローバルチェックボタンで利用可能。結果はOK（緑）または拒否（赤）を表示します。フラッシュは実行しません。`,
+    otaMirrorLabel:`ミラー`,
+    mirrorOfficial:`公式`,
+    mirrorHint:`ミラードロップダウンには、選択したファイルを現在配信しているミラーのみが表示されます。ファイル選択時に自動更新され、5分間キャッシュされ、手動でも更新できます。ダウンロードは選択したミラーを使用しますが、公式のサイズとSHA-256に対して引き続き検証されます。`,
     accent:`アクセント`,
     accentBlue:`ブルー`,
     accentBrown:`ブラウン`,
@@ -4798,6 +5219,34 @@ const I18N = {
     spaceLow:`空き容量が不足しています: 空き %s MiB、必要 %s MiB。`,
   },
   nl:{
+    timelineTitle:`Gebeurtenissentijdlijn`,
+    timelineEmpty:`Nog geen gebeurtenissen.`,
+    dHealth:`Opstartgeschiedenis`,
+    healthOk:`consistent`,
+    healthFirst:`Eerste uitvoering, basislijn vastgelegd`,
+    healthUnknown:`niet beschikbaar`,
+    healthWarnPending:`Deactivering in behandeling, maar het opstartimage heeft nog steeds root`,
+    healthWarnLost:`Root verdwenen zonder geregistreerde deactivering`,
+    healthWarnImage:`Opstartimage gewijzigd sinds de laatste controle`,
+    preflash:`Controle vóór flash`,
+    preflashNo:`Niet klaar om te flashen: %s`,
+    sysdiffTitle:`Systeemverschil`,
+    snapBtn:`Snapshot maken`,
+    diffBtn:`Vergelijk met laatste`,
+    sysdiffNone:`Nog geen snapshot - maak er eerst een.`,
+    diffNew:`Snapshot gemaakt: %s`,
+    diffSame:`Geen wijzigingen sinds de laatste snapshot.`,
+    diffChanged:`Gewijzigd: %s`,
+    backupsTitle:`Back-upbeheer`,
+    invBtn:`Lijst vernieuwen`,
+    invEmpty:`Geen back-ups gevonden.`,
+    timelineHint:`Belangrijke gebeurtenissen (root-wisselingen, herstellingen, keybox-overdrachten, recovery-reflashes, OTA-toepassingen, hook-updates, diff-snapshots) worden met tijdstempel opgeslagen in /data/adb/rdes/timeline.log. De lijst toont de 50 nieuwste gebeurtenissen.`,
+    sysdiffHint:`Maak een snapshot van de boot- en recovery-partities (slot, status, SHA-256). Vergelijk het later met de laatste snapshot om wijzigingen te zien. Wijzigingen worden één keer naar de gebeurtenissentijdlijn geschreven.`,
+    backupsHint:`Alleen-lezen inventaris van alle back-ups: recovery-back-ups, standaardafbeeldingen, kopieën van root-on.zip, voorbereide herstelbestanden en keybox-status. Dezelfde bestanden onder twee mappaden worden één keer getoond.`,
+    preflashHint:`Verifieert de geselecteerde afbeelding tegen de doelpartitie vóór het flashen: Android-magie, slot-matching en doelapparaat. Beschikbaar naast elke flash-actie (root-wisselingen, recovery, beide systeemupdaters met SPL-controle van de OTA-ZIP, reflashes na OTA) en als globale controleknop bovenaan; resultaat toont OK (groen) of weigering (rood). Het flasht nooit.`,
+    otaMirrorLabel:`Mirror`,
+    mirrorOfficial:`Officieel`,
+    mirrorHint:`De mirrorlijst toont alleen mirrors die het geselecteerde bestand nu bedienen. Hij vernieuwt automatisch bij bestandsselectie, wordt 5 minuten gecachet en kan handmatig worden vernieuwd. De download gebruikt de gekozen mirror maar wordt nog steeds geverifieerd tegen de officiële grootte en SHA-256.`,
     accent:`Accent`,
     accentBlue:`Blauw`,
     accentBrown:`Bruin`,
@@ -5138,6 +5587,34 @@ const I18N = {
     spaceLow:`Niet genoeg vrije ruimte: %s MiB vrij, %s MiB nodig.`,
   },
   cs:{
+    timelineTitle:`Časová osa událostí`,
+    timelineEmpty:`Zatím žádné události.`,
+    dHealth:`Historie spouštění`,
+    healthOk:`konzistentní`,
+    healthFirst:`První spuštění, základní stav zaznamenán`,
+    healthUnknown:`nedostupné`,
+    healthWarnPending:`Čeká se na deaktivaci, ale zaváděcí obraz má stále root`,
+    healthWarnLost:`Root zmizel bez registrované deaktivace`,
+    healthWarnImage:`Zaváděcí obraz se od poslední kontroly změnil`,
+    preflash:`Kontrola před flashnutím`,
+    preflashNo:`Není připraveno k flashnutí: %s`,
+    sysdiffTitle:`Rozdíl systému`,
+    snapBtn:`Vytvořit snímek`,
+    diffBtn:`Porovnat s posledním`,
+    sysdiffNone:`Zatím žádný snímek - nejprve jej vytvořte.`,
+    diffNew:`Snímek vytvořen: %s`,
+    diffSame:`Žádné změny od posledního snímku.`,
+    diffChanged:`Změněno: %s`,
+    backupsTitle:`Správce záloh`,
+    invBtn:`Obnovit seznam`,
+    invEmpty:`Nebyly nalezeny žádné zálohy.`,
+    timelineHint:`Důležité události (přepínání root, obnovy, předání keybox, přeflashnutí recovery, aplikace OTA, aktualizace hooku, snímky diff) se zaznamenávají s časovým razítkem do /data/adb/rdes/timeline.log. Seznam zobrazuje 50 nejnovějších událostí.`,
+    sysdiffHint:`Vytvořte snímek zaváděcích a recovery oddílů (slot, stav, SHA-256). Později jej porovnejte s posledním snímkem, abyste viděli změny. Změny se zapíší jednou do časové osy událostí.`,
+    backupsHint:`Inventář pouze pro čtení všech záloh: zálohy recovery, výchozí obrazy, kopie root-on.zip, připravené soubory obnovy a stav keybox. Stejné soubory pod dvěma cestami se zobrazí jednou.`,
+    preflashHint:`Před flashnutím ověří vybraný obraz proti cílovému oddílu: androidí magie, shoda slotu a cílové zařízení. K dispozici u každé akce flashnutí (přepínání root, recovery, obě systémové aktualizace s kontrolou SPL souboru OTA, přeflashnutí po OTA) a jako globální tlačítko kontroly nahoře; výsledek OK (zelený) nebo odmítnutí (červené). Nikdy neflasheuje.`,
+    otaMirrorLabel:`Zrcadlo`,
+    mirrorOfficial:`Oficiální`,
+    mirrorHint:`Rozbalovací nabídka zrcadel zobrazuje pouze zrcadla, která právě obsluhují vybraný soubor. Při výběru souboru se automaticky obnoví, je 5 minut ukládána do mezipaměti a lze ji obnovit ručně. Stahování používá vybrané zrcadlo, ale stále je ověřováno proti oficiální velikosti a SHA-256.`,
     accent:`Akcent`,
     accentBlue:`Modrý`,
     accentBrown:`Hnědá`,
@@ -5478,6 +5955,34 @@ const I18N = {
     spaceLow:`Nedostatek volného místa: %s MiB volných, potřeba %s MiB.`,
   },
   hi:{
+    timelineTitle:`घटना समयरेखा`,
+    timelineEmpty:`अभी कोई घटना नहीं।`,
+    dHealth:`बूट इतिहास`,
+    healthOk:`संगत`,
+    healthFirst:`पहला रन, आधार रेखा दर्ज की गई`,
+    healthUnknown:`उपलब्ध नहीं`,
+    healthWarnPending:`अक्षमीकरण लंबित है, लेकिन बूट छवि अभी भी रूटेड है`,
+    healthWarnLost:`रूट बिना पंजीकृत अक्षमीकरण के गायब हो गया`,
+    healthWarnImage:`पिछली जांच के बाद से बूट छवि बदल गई`,
+    preflash:`फ्लैश से पहले जांच`,
+    preflashNo:`फ्लैश के लिए तैयार नहीं: %s`,
+    sysdiffTitle:`सिस्टम अंतर`,
+    snapBtn:`स्नैपशॉट बनाएं`,
+    diffBtn:`नवीनतम से तुलना करें`,
+    sysdiffNone:`अभी कोई स्नैपशॉट नहीं - पहले एक बनाएं।`,
+    diffNew:`स्नैपशॉट बनाया गया: %s`,
+    diffSame:`नवीनतम स्नैपशॉट के बाद से कोई बदलाव नहीं।`,
+    diffChanged:`बदला गया: %s`,
+    backupsTitle:`बैकअप प्रबंधक`,
+    invBtn:`सूची ताज़ा करें`,
+    invEmpty:`कोई बैकअप नहीं मिला।`,
+    timelineHint:`महत्वपूर्ण घटनाएँ (root टॉगल, पुनर्स्थापन, keybox हस्तांतरण, recovery री-फ्लैश, OTA अनुप्रयोग, hook अद्यतन, diff स्नैपशॉट) टाइमस्टैम्प के साथ /data/adb/rdes/timeline.log में दर्ज की जाती हैं। सूची नवीनतम 50 घटनाएँ दिखाती है।`,
+    sysdiffHint:`बूट और recovery विभाजनों का स्नैपशॉट लें (स्लॉट, स्थिति, SHA-256)। बाद में परिवर्तन देखने के लिए उसे नवीनतम स्नैपशॉट से तुलना करें। परिवर्तन एक बार घटना समयरेखा पर लिखे जाते हैं।`,
+    backupsHint:`सभी बैकअप आर्टिफैक्ट्स की केवल-पठन सूची: recovery बैकअप, डिफ़ॉल्ट छवियाँ, root-on.zip प्रतियाँ, तैयार पुनर्स्थापन फ़ाइलें और keybox स्थिति। दो फ़ोल्डर पथों के अंतर्गत समान फ़ाइलें एक बार दिखाई जाती हैं।`,
+    preflashHint:`फ्लैश से पहले चयनित छवि को लक्ष्य विभाजन से सत्यापित करता है: Android मैजिक, स्लॉट मिलान और लक्ष्य डिवाइस। हर फ्लैश क्रिया के बगल में उपलब्ध (root टॉगल, recovery, दोनों सिस्टम अपडेटर जिसमें OTA ZIP SPL जांच शामिल है, OTA के बाद री-फ्लैश) और ऊपर वैश्विक जांच बटन के रूप में; परिणाम OK (हरा) या अस्वीकृति (लाल) दिखाता है। यह कभी भी फ्लैश नहीं करता।`,
+    otaMirrorLabel:`मिरर`,
+    mirrorOfficial:`आधिकारिक`,
+    mirrorHint:`मिरर ड्रॉपडाउन केवल उन मिररों को दिखाता है जो चयनित फ़ाइल को अभी परोस रहे हैं। यह फ़ाइल चयन पर स्वतः ताज़ा होता है, 5 मिनट के लिए कैश होता है और मैन्युअल रूप से भी ताज़ा किया जा सकता है। डाउनलोड चयनित मिरर का उपयोग करता है लेकिन आधिकारिक आकार और SHA-256 के विरुद्ध सत्यापित होता है।`,
     accent:`एक्सेंट`,
     accentBlue:`नीली`,
     accentBrown:`भूरा`,
@@ -5818,6 +6323,34 @@ const I18N = {
     spaceLow:`पर्याप्त खाली स्थान नहीं: %s MiB खाली, %s MiB चाहिए।`,
   },
   ar:{
+    timelineTitle:`الخط الزمني للأحداث`,
+    timelineEmpty:`لا توجد أحداث بعد.`,
+    dHealth:`سجل الإقلاع`,
+    healthOk:`متسق`,
+    healthFirst:`أول تشغيل، تم تسجيل خط الأساس`,
+    healthUnknown:`غير متاح`,
+    healthWarnPending:`تعطيل معلق، لكن صورة الإقلاع ما زالت ذات صلاحية جذر`,
+    healthWarnLost:`اختفى الجذر دون تعطيل مسجل`,
+    healthWarnImage:`تغيرت صورة الإقلاع منذ آخر فحص`,
+    preflash:`فحص قبل الفلاش`,
+    preflashNo:`غير جاهز للفلاش: %s`,
+    sysdiffTitle:`فرق النظام`,
+    snapBtn:`إنشاء لقطة`,
+    diffBtn:`مقارنة مع الأحدث`,
+    sysdiffNone:`لا توجد لقطة بعد - أنشئ واحدة أولاً.`,
+    diffNew:`تم إنشاء اللقطة: %s`,
+    diffSame:`لا تغييرات منذ آخر لقطة.`,
+    diffChanged:`تغيّر: %s`,
+    backupsTitle:`مدير النسخ الاحتياطية`,
+    invBtn:`تحديث القائمة`,
+    invEmpty:`لم يتم العثور على نسخ احتياطية.`,
+    timelineHint:`يتم تسجيل الأحداث المهمة (تبديل الجذر، الاستعادة، نقل keybox، إعادة الفلاش للـ recovery، تطبيق OTA، تحديثات الـ hook، لقطات diff) مع طابع زمني في /data/adb/rdes/timeline.log. تعرض القائمة آخر 50 حدثاً.`,
+    sysdiffHint:`أنشئ لقطة لأقسام الإقلاع والـ recovery (الفتحة، الحالة، SHA-256). قارنها لاحقاً بأحدث لقطة لمعرفة التغييرات. تتم كتابة التغييرات مرة واحدة في الخط الزمني للأحداث.`,
+    backupsHint:`جرد للقراءة فقط لجميع النسخ الاحتياطية: نسخ الـ recovery، الصور الافتراضية، نسخ root-on.zip، ملفات الاستعادة المعدة وحالة keybox. تظهر الملفات نفسها تحت مساري مجلدين مرة واحدة.`,
+    preflashHint:`يتحقق من الصورة المحددة مقابل القسم المستهدف قبل الفلاش: سحر Android، تطابق الفتحة والجهاز المستهدف. متاح بجوار كل إجراء فلاش (تبديل الجذر، recovery، محدثا النظام مع فحص SPL لملف OTA، إعادة الفلاش بعد OTA) وكزر تحقق عام في الأعلى؛ تعرض النتيجة OK (أخضر) أو رفضاً (أحمر). لا يقوم بالفلاش أبداً.`,
+    otaMirrorLabel:`المرآة`,
+    mirrorOfficial:`رسمي`,
+    mirrorHint:`تعرض قائمة المرايا المنسدلة فقط المرايا التي تخدم الملف المحدد الآن. يتم تحديثها تلقائياً عند اختيار ملف، ويتم تخزينها مؤقتاً لمدة 5 دقائق ويمكن تحديثها يدوياً. يستخدم التنزيل المرآة المختارة لكنه يظل متحققاً منه مقابل الحجم الرسمي و SHA-256.`,
     accent:`لون مميز`,
     accentBlue:`أزرق`,
     accentBrown:`بني`,
@@ -6158,6 +6691,34 @@ const I18N = {
     spaceLow:`لا توجد مساحة حرة كافية: %s MiB حرة، مطلوب %s MiB.`,
   },
   pt:{
+    timelineTitle:`Linha do tempo de eventos`,
+    timelineEmpty:`Nenhum evento ainda.`,
+    dHealth:`Histórico de inicialização`,
+    healthOk:`consistente`,
+    healthFirst:`Primeira execução, linha de base registrada`,
+    healthUnknown:`indisponível`,
+    healthWarnPending:`Desativação pendente, mas a imagem de inicialização ainda tem root`,
+    healthWarnLost:`Root desapareceu sem uma desativação registrada`,
+    healthWarnImage:`Imagem de inicialização alterada desde a última verificação`,
+    preflash:`Verificação antes do flash`,
+    preflashNo:`Não pronto para flash: %s`,
+    sysdiffTitle:`Diff do sistema`,
+    snapBtn:`Criar instantâneo`,
+    diffBtn:`Comparar com o mais recente`,
+    sysdiffNone:`Nenhum instantâneo ainda - crie um primeiro.`,
+    diffNew:`Instantâneo criado: %s`,
+    diffSame:`Sem alterações desde o último instantâneo.`,
+    diffChanged:`Alterado: %s`,
+    backupsTitle:`Gerenciador de backups`,
+    invBtn:`Atualizar lista`,
+    invEmpty:`Nenhum backup encontrado.`,
+    timelineHint:`Eventos importantes (alternâncias de root, restaurações, transferências de keybox, reflashes de recovery, aplicações OTA, atualizações de hook, instantâneos diff) são registrados com carimbo de data/hora em /data/adb/rdes/timeline.log. A lista mostra os 50 eventos mais recentes.`,
+    sysdiffHint:`Crie um instantâneo das partições de inicialização e recovery (slot, estado, SHA-256). Compare-o depois com o último instantâneo para ver o que mudou. As alterações são gravadas uma vez na linha do tempo de eventos.`,
+    backupsHint:`Inventário somente leitura de todos os artefatos de backup: backups de recovery, imagens padrão, cópias de root-on.zip, arquivos de restauração preparados e estado de keybox. Os mesmos arquivos sob dois caminhos são mostrados uma vez.`,
+    preflashHint:`Verifica a imagem selecionada contra a partição de destino antes do flash: magia Android, correspondência de slot e dispositivo de destino. Disponível ao lado de cada ação de flash (alternâncias de root, recovery, ambos os atualizadores do sistema com verificação SPL do ZIP OTA, reflashes pós-OTA) e como botão de verificação global no topo; resultado OK (verde) ou recusa (vermelho). Nunca flasheia.`,
+    otaMirrorLabel:`Espelho`,
+    mirrorOfficial:`Oficial`,
+    mirrorHint:`O menu de espelhos mostra apenas espelhos que estão servindo o arquivo selecionado agora. Ele atualiza automaticamente na seleção do arquivo, fica em cache por 5 minutos e pode ser atualizado manualmente. O download usa o espelho escolhido, mas ainda é verificado contra o tamanho oficial e o SHA-256.`,
     accent:`Destaque`,
     accentBlue:`Azul`,
     accentBrown:`Castanho`,
@@ -6498,6 +7059,34 @@ const I18N = {
     spaceLow:`Espaço livre insuficiente: %s MiB livres, %s MiB necessários.`,
   },
   id:{
+    timelineTitle:`Linimasa kejadian`,
+    timelineEmpty:`Belum ada kejadian.`,
+    dHealth:`Riwayat boot`,
+    healthOk:`konsisten`,
+    healthFirst:`Jalankan pertama, garis dasar tercatat`,
+    healthUnknown:`tidak tersedia`,
+    healthWarnPending:`Penonaktifan tertunda, tetapi citra boot masih memiliki root`,
+    healthWarnLost:`Root hilang tanpa penonaktifan terdaftar`,
+    healthWarnImage:`Citra boot berubah sejak pemeriksaan terakhir`,
+    preflash:`Periksa sebelum flash`,
+    preflashNo:`Belum siap untuk flash: %s`,
+    sysdiffTitle:`Selisih sistem`,
+    snapBtn:`Buat snapshot`,
+    diffBtn:`Bandingkan dengan terbaru`,
+    sysdiffNone:`Belum ada snapshot - buat dulu.`,
+    diffNew:`Snapshot dibuat: %s`,
+    diffSame:`Tidak ada perubahan sejak snapshot terakhir.`,
+    diffChanged:`Berubah: %s`,
+    backupsTitle:`Manajer cadangan`,
+    invBtn:`Segarkan daftar`,
+    invEmpty:`Tidak ada cadangan ditemukan.`,
+    timelineHint:`Peristiwa penting (toggle root, pemulihan, serah terima keybox, reflash recovery, penerapan OTA, pembaruan hook, snapshot diff) dicatat dengan stempel waktu di /data/adb/rdes/timeline.log. Daftar menampilkan 50 peristiwa terbaru.`,
+    sysdiffHint:`Buat snapshot partisi boot dan recovery (slot, status, SHA-256). Bandingkan nanti dengan snapshot terbaru untuk melihat perubahan. Perubahan ditulis sekali ke linimasa kejadian.`,
+    backupsHint:`Inventaris hanya-baca semua artefak cadangan: cadangan recovery, citra bawaan, salinan root-on.zip, berkas pemulihan tersiap dan status keybox. Berkas yang sama di dua jalur folder ditampilkan sekali.`,
+    preflashHint:`Memverifikasi citra terpilih terhadap partisi target sebelum flash: sihir Android, kecocokan slot dan perangkat target. Tersedia di samping setiap aksi flash (toggle root, recovery, kedua pembaruan sistem dengan pemeriksaan SPL ZIP OTA, reflash pasca-OTA) dan sebagai tombol pemeriksaan global di atas; hasil menampilkan OK (hijau) atau penolakan (merah). Tidak pernah melakukan flash.`,
+    otaMirrorLabel:`Cermin`,
+    mirrorOfficial:`Resmi`,
+    mirrorHint:`Dropdown cermin hanya menampilkan cermin yang sedang melayani berkas terpilih. Diperbarui otomatis saat berkas dipilih, di-cache selama 5 menit dan dapat diperbarui manual. Unduhan menggunakan cermin yang dipilih tetapi tetap diverifikasi terhadap ukuran resmi dan SHA-256.`,
     accent:`Aksen`,
     accentBlue:`Biru`,
     accentBrown:`Coklat`,
@@ -6838,6 +7427,34 @@ const I18N = {
     spaceLow:`Ruang kosong tidak cukup: %s MiB kosong, dibutuhkan %s MiB.`,
   },
   ko:{
+    timelineTitle:`이벤트 타임라인`,
+    timelineEmpty:`아직 이벤트가 없습니다.`,
+    dHealth:`부팅 기록`,
+    healthOk:`일관됨`,
+    healthFirst:`첫 실행, 기준선 기록됨`,
+    healthUnknown:`사용 불가`,
+    healthWarnPending:`비활성화 대기 중이지만 부팅 이미지에 여전히 root가 있습니다`,
+    healthWarnLost:`등록된 비활성화 없이 root가 사라졌습니다`,
+    healthWarnImage:`마지막 검사 이후 부팅 이미지가 변경되었습니다`,
+    preflash:`플래시 전 검사`,
+    preflashNo:`플래시 준비 안 됨: %s`,
+    sysdiffTitle:`시스템 차이`,
+    snapBtn:`스냅샷 만들기`,
+    diffBtn:`최신과 비교`,
+    sysdiffNone:`아직 스냅샷이 없습니다. 먼저 만드세요.`,
+    diffNew:`스냅샷 생성됨: %s`,
+    diffSame:`최신 스냅샷 이후 변경 사항이 없습니다.`,
+    diffChanged:`변경됨: %s`,
+    backupsTitle:`백업 관리자`,
+    invBtn:`목록 새로고침`,
+    invEmpty:`백업을 찾을 수 없습니다.`,
+    timelineHint:`중요 이벤트(Root 토글, 복원, Keybox 인계, Recovery 재플래시, OTA 적용, Hook 업데이트, Diff 스냅샷)는 /data/adb/rdes/timeline.log에 타임스탬프와 함께 기록됩니다. 목록은 최신 50개 이벤트를 표시합니다.`,
+    sysdiffHint:`부팅 및 Recovery 파티션(슬롯, 상태, SHA-256)의 스냅샷을 만드세요. 나중에 최신 스냅샷과 비교하여 변경 사항을 확인할 수 있습니다. 변경 사항은 이벤트 타임라인에 한 번 기록됩니다.`,
+    backupsHint:`모든 백업 산출물의 읽기 전용 목록: Recovery 백업, 기본 이미지, root-on.zip 사본, 준비된 복원 파일 및 Keybox 상태. 두 폴더 경로 아래 동일한 파일은 한 번만 표시됩니다.`,
+    preflashHint:`플래시 전에 선택한 이미지를 대상 파티션과 대조합니다: Android 매직, 슬롯 일치, 대상 기기. 모든 플래시 작업 옆(Root 토글, Recovery, 두 시스템 업데이터(OTA ZIP SPL 확인 포함), OTA 후 재플래시)과 상단의 전역 확인 버튼으로 사용할 수 있습니다. 결과는 OK(녹색) 또는 거부(빨간색)로 표시됩니다. 플래시를 수행하지 않습니다.`,
+    otaMirrorLabel:`미러`,
+    mirrorOfficial:`공식`,
+    mirrorHint:`미러 드롭다운에는 현재 선택한 파일을 제공하는 미러만 표시됩니다. 파일 선택 시 자동으로 새로고침되며 5분 동안 캐시되고 수동 새로고침도 가능합니다. 다운로드는 선택한 미러를 사용하지만 공식 크기와 SHA-256에 대해 계속 검증됩니다.`,
     accent:`액센트`,
     accentBlue:`파랑`,
     accentBrown:`갈색`,
@@ -7178,6 +7795,34 @@ const I18N = {
     spaceLow:`여유 공간이 부족합니다: %s MiB 여유, %s MiB 필요.`,
   },
   tr:{
+    timelineTitle:`Olay zaman çizelgesi`,
+    timelineEmpty:`Henüz olay yok.`,
+    dHealth:`Önyükleme geçmişi`,
+    healthOk:`tutarlı`,
+    healthFirst:`İlk çalıştırma, temel çizgi kaydedildi`,
+    healthUnknown:`kullanılamıyor`,
+    healthWarnPending:`Devre dışı bırakma bekliyor, ancak önyükleme görüntüsü hâlâ root'lu`,
+    healthWarnLost:`Root, kayıtlı bir devre dışı bırakma olmadan kayboldu`,
+    healthWarnImage:`Önyükleme görüntüsü son kontrolden bu yana değişti`,
+    preflash:`Flash öncesi kontrol`,
+    preflashNo:`Flash için hazır değil: %s`,
+    sysdiffTitle:`Sistem farkı`,
+    snapBtn:`Anlık görüntü al`,
+    diffBtn:`En son ile karşılaştır`,
+    sysdiffNone:`Henüz anlık görüntü yok - önce bir tane alın.`,
+    diffNew:`Anlık görüntü alındı: %s`,
+    diffSame:`Son anlık görüntüden bu yana değişiklik yok.`,
+    diffChanged:`Değişti: %s`,
+    backupsTitle:`Yedek Yöneticisi`,
+    invBtn:`Listeyi yenile`,
+    invEmpty:`Yedek bulunamadı.`,
+    timelineHint:`Önemli olaylar (root geçişleri, geri yüklemeler, keybox devirleri, recovery yeniden flashları, OTA uygulamaları, hook güncellemeleri, diff anlık görüntüleri) /data/adb/rdes/timeline.log içine zaman damgasıyla kaydedilir. Liste en yeni 50 olayı gösterir.`,
+    sysdiffHint:`Önyükleme ve recovery bölümlerinin (slot, durum, SHA-256) anlık görüntüsünü alın. Daha sonra değişiklikleri görmek için en son anlık görüntüyle karşılaştırın. Değişiklikler olay zaman çizelgesine bir kez yazılır.`,
+    backupsHint:`Tüm yedek öğelerinin salt okunur envanteri: recovery yedekleri, varsayılan görüntüler, root-on.zip kopyaları, hazırlanmış geri yükleme dosyaları ve keybox durumu. İki klasör yolunda aynı dosyalar bir kez gösterilir.`,
+    preflashHint:`Flash'tan önce seçilen görüntüyü hedef bölüme karşı doğrular: Android büyüsü, slot eşleşmesi ve hedef cihaz. Her flash eyleminin yanında (root geçişleri, recovery, OTA ZIP SPL kontrolü dahil her iki sistem güncelleyicisi, OTA sonrası yeniden flashlar) ve üstte genel kontrol düğmesi olarak kullanılabilir; sonuç OK (yeşil) veya ret (kırmızı) gösterir. Hiçbir zaman flash yapmaz.`,
+    otaMirrorLabel:`Yansıtıcı`,
+    mirrorOfficial:`Resmî`,
+    mirrorHint:`Yansıtıcı açılır menüsü yalnızca seçilen dosyayı şu anda sunan yansıtıcıları gösterir. Dosya seçiminde otomatik yenilenir, 5 dakika önbelleğe alınır ve elle yenilenebilir. İndirme seçilen yansıtıcıyı kullanır ancak resmî boyut ve SHA-256'ya karşı doğrulanmaya devam eder.`,
     accent:`Vurgu`,
     accentBlue:`Mavi`,
     accentBrown:`Kahverengi`,
@@ -7518,6 +8163,34 @@ const I18N = {
     spaceLow:`Yeterli boş alan yok: %s MiB boş, %s MiB gerekli.`,
   },
   sv:{
+    timelineTitle:`Händelsehistorik`,
+    timelineEmpty:`Inga händelser ännu.`,
+    dHealth:`Starthistorik`,
+    healthOk:`konsekvent`,
+    healthFirst:`Första körning, baslinje registrerad`,
+    healthUnknown:`inte tillgänglig`,
+    healthWarnPending:`Inaktivering väntar, men startbilden har fortfarande root`,
+    healthWarnLost:`Root försvann utan en registrerad inaktivering`,
+    healthWarnImage:`Startbilden ändrades sedan senaste kontrollen`,
+    preflash:`Kontroll före flash`,
+    preflashNo:`Inte redo för flash: %s`,
+    sysdiffTitle:`Systemskillnad`,
+    snapBtn:`Skapa ögonblicksbild`,
+    diffBtn:`Jämför med senaste`,
+    sysdiffNone:`Ingen ögonblicksbild ännu - skapa en först.`,
+    diffNew:`Ögonblicksbild skapad: %s`,
+    diffSame:`Inga ändringar sedan senaste ögonblicksbilden.`,
+    diffChanged:`Ändrat: %s`,
+    backupsTitle:`Säkerhetskopieringshanterare`,
+    invBtn:`Uppdatera lista`,
+    invEmpty:`Inga säkerhetskopior hittades.`,
+    timelineHint:`Viktiga händelser (root-växlingar, återställningar, keybox-överlämningar, recovery-reflashar, OTA-tillämpningar, hook-uppdateringar, diff-ögonblicksbilder) registreras med tidsstämpel i /data/adb/rdes/timeline.log. Listan visar de 50 senaste händelserna.`,
+    sysdiffHint:`Skapa en ögonblicksbild av start- och recovery-partitionerna (slot, tillstånd, SHA-256). Jämför den senare med senaste ögonblicksbilden för att se ändringar. Ändringar skrivs en gång till händelsehistoriken.`,
+    backupsHint:`Läsbar inventering av alla säkerhetskopior: recovery-säkerhetskopior, standardbilder, kopior av root-on.zip, förberedda återställningsfiler och keybox-status. Samma filer under två mappsökvägar visas en gång.`,
+    preflashHint:`Verifierar den valda bilden mot målpartitionen före flash: Android-magi, slot-matchning och målsenhet. Tillgänglig bredvid varje flash-åtgärd (root-växlingar, recovery, båda systemuppdaterarna med SPL-kontroll av OTA-ZIP, reflash efter OTA) och som global kontrollknapp överst; resultatet visar OK (grönt) eller avslag (rött). Den flashear aldrig.`,
+    otaMirrorLabel:`Spegel`,
+    mirrorOfficial:`Officiell`,
+    mirrorHint:`Spegelmenyn visar bara speglar som just nu serverar den valda filen. Den uppdateras automatiskt vid filval, cachelagras i 5 minuter och kan uppdateras manuellt. Nedladdningen använder den valda spegeln men verifieras fortfarande mot officiell storlek och SHA-256.`,
     accent:`Accent`,
     accentBlue:`Blå`,
     accentBrown:`Brun`,
@@ -7858,6 +8531,34 @@ const I18N = {
     spaceLow:`Inte tillräckligt med ledigt utrymme: %s MiB ledigt, %s MiB krävs.`,
   },
   no:{
+    timelineTitle:`Hendelsestidslinje`,
+    timelineEmpty:`Ingen hendelser ennå.`,
+    dHealth:`Oppstartslogg`,
+    healthOk:`konsistent`,
+    healthFirst:`Første kjøring, grunnlinje registrert`,
+    healthUnknown:`ikke tilgjengelig`,
+    healthWarnPending:`Deaktivering venter, men oppstartsbildet har fortsatt root`,
+    healthWarnLost:`Root forsvant uten en registrert deaktivering`,
+    healthWarnImage:`Oppstartsbildet er endret siden siste kontroll`,
+    preflash:`Sjekk før flash`,
+    preflashNo:`Ikke klar for flash: %s`,
+    sysdiffTitle:`Systemforskjell`,
+    snapBtn:`Opprett øyeblikksbilde`,
+    diffBtn:`Sammenlign med siste`,
+    sysdiffNone:`Ingen øyeblikksbilde ennå - opprett en først.`,
+    diffNew:`Øyeblikksbilde opprettet: %s`,
+    diffSame:`Ingen endringer siden siste øyeblikksbilde.`,
+    diffChanged:`Endret: %s`,
+    backupsTitle:`Sikkerhetskopiadministrator`,
+    invBtn:`Oppdater liste`,
+    invEmpty:`Ingen sikkerhetskopier funnet.`,
+    timelineHint:`Viktige hendelser (root-vekslinger, gjenopprettinger, keybox-overføringer, recovery-reflash, OTA-anvendelser, hook-oppdateringer, diff-øyeblikksbilder) registreres med tidsstempel i /data/adb/rdes/timeline.log. Listen viser de 50 nyeste hendelsene.`,
+    sysdiffHint:`Opprett et øyeblikksbilde av oppstarts- og recovery-partisjonene (slot, tilstand, SHA-256). Sammenlign det senere med siste øyeblikksbilde for å se endringer. Endringer skrives én gang til hendelsestidslinjen.`,
+    backupsHint:`Skrivebeskyttet oversikt over alle sikkerhetskopier: recovery-sikkerhetskopier, standardbilder, kopier av root-on.zip, forberedte gjenopprettingsfiler og keybox-tilstand. Samme filer under to mappebaner vises én gang.`,
+    preflashHint:`Verifiserer det valgte bildet mot målpartisjonen før flash: Android-magi, slot-samsvar og målenhet. Tilgjengelig ved siden av hver flash-handling (root-vekslinger, recovery, begge systemoppdateringer med SPL-kontroll av OTA-ZIP, reflash etter OTA) og som global kontrollknapp øverst; resultatet viser OK (grønt) eller avslag (rødt). Den flasher aldri.`,
+    otaMirrorLabel:`Speil`,
+    mirrorOfficial:`Offisiell`,
+    mirrorHint:`Speilmenyen viser bare speil som serverer den valgte filen akkurat nå. Den oppdateres automatisk ved filvalg, mellomlagres i 5 minutter og kan oppdateres manuelt. Nedlastingen bruker det valgte speilet, men verifiseres fortsatt mot offisiell størrelse og SHA-256.`,
     accent:`Aksent`,
     accentBlue:`Blå`,
     accentBrown:`Brun`,
@@ -8198,6 +8899,34 @@ const I18N = {
     spaceLow:`Ikke nok ledig plass: %s MiB ledig, %s MiB nødvendig.`,
   },
   uk:{
+    timelineTitle:`Хронологія подій`,
+    timelineEmpty:`Поки що подій немає.`,
+    dHealth:`Історія завантаження`,
+    healthOk:`узгоджено`,
+    healthFirst:`Перший запуск, базове значення записано`,
+    healthUnknown:`недоступно`,
+    healthWarnPending:`Очікується вимкнення, але образ завантаження досі з root`,
+    healthWarnLost:`Root зник без зареєстрованого вимкнення`,
+    healthWarnImage:`Образ завантаження змінився з останньої перевірки`,
+    preflash:`Перевірка перед прошивкою`,
+    preflashNo:`Не готово до прошивки: %s`,
+    sysdiffTitle:`Різниця системи`,
+    snapBtn:`Створити знімок`,
+    diffBtn:`Порівняти з останнім`,
+    sysdiffNone:`Знімків ще немає - спочатку створіть.`,
+    diffNew:`Знімок створено: %s`,
+    diffSame:`Змін з останнього знімка немає.`,
+    diffChanged:`Змінено: %s`,
+    backupsTitle:`Менеджер резервних копій`,
+    invBtn:`Оновити список`,
+    invEmpty:`Резервні копії не знайдено.`,
+    timelineHint:`Важливі події (перемикання root, відновлення, передача keybox, перепрошивка recovery, застосування OTA, оновлення хука, знімки diff) записуються з позначкою часу в /data/adb/rdes/timeline.log. Список показує останні 50 подій.`,
+    sysdiffHint:`Створіть знімок завантажувальних і recovery-розділів (слот, стан, SHA-256). Потім порівняйте його з останнім знімком, щоб побачити зміни. Зміни записуються один раз у хронологію подій.`,
+    backupsHint:`Інвентар лише для читання всіх резервних копій: резервні копії recovery, образи за замовчуванням, копії root-on.zip, підготовлені файли відновлення та стан keybox. Однакові файли за двома шляхами показуються один раз.`,
+    preflashHint:`Перевіряє вибраний образ перед прошивкою відносно цільового розділу: магія Android, відповідність слота та цільовий пристрій. Доступно поруч із кожною дією прошивки (перемикання root, recovery, обидва оновлювачі системи з перевіркою SPL OTA-ZIP, повторні прошивки після OTA) та як глобальна кнопка перевірки вгорі; результат показує OK (зелений) або відмову (червоний). Ніколи не прошиває.`,
+    otaMirrorLabel:`Дзеркало`,
+    mirrorOfficial:`Офіційний`,
+    mirrorHint:`Спадний список дзеркал показує лише дзеркала, які зараз роздають вибраний файл. Він оновлюється автоматично під час вибору файла, кешується на 5 хвилин і може оновлюватися вручну. Завантаження використовує вибране дзеркало, але все одно перевіряється за офіційними розміром та SHA-256.`,
     accent:`Акцент`,
     accentBlue:`Синій`,
     accentBrown:`Коричневий`,
@@ -8540,6 +9269,19 @@ const I18N = {
 };
 
 const HELPER = '/data/adb/modules/rdes/tools/webui.sh';
+document.addEventListener('click', function (e) {
+  const el = e.target;
+  if (!el || !el.id) return;
+  if (el.id === 'btnSysupdMetaCheck') {
+    showSysupdInfo(document.getElementById('sysupdSource').value, 'sysupdInfo');
+  } else if (el.id === 'btnLosupdMetaCheck') {
+    showSysupdInfo(document.getElementById('losupdSource').value, 'losupdInfo');
+  } else if (el.id === 'btnGlobalPreflash') {
+    const sc = document.getElementById('sysupdSource');
+    const lc = document.getElementById('losupdSource');
+    showSysupdInfo(sc.value || lc.value, sc.value ? 'sysupdInfo' : 'losupdInfo');
+  }
+}, true);
 const msg = document.getElementById('msg');
 const statusBox = document.getElementById('status');
 const rawBox = document.getElementById('raw');
@@ -8914,6 +9656,16 @@ function renderDoctor() {
   add(t('dExpected'), rootOn ? t('rootOn') : t('rootOff'), '');
   check(t('dBootExpected'), s.BOOT_MATCH, true);
 
+  // Boot history monitor verdict (recorded on every Safety Check run).
+  if (s.HEALTH === 'ok') add(t('dHealth'), t('healthOk'), 'pass');
+  else if (s.HEALTH === 'warn') {
+    const hk = s.HEALTH_DETAIL === 'pending-root-on' ? 'healthWarnPending'
+      : s.HEALTH_DETAIL === 'root-lost' ? 'healthWarnLost' : 'healthWarnImage';
+    add(t('dHealth'), t(hk), 'warn');
+    warns++;
+  } else if (s.HEALTH === 'first') add(t('dHealth'), t('healthFirst'), 'skip');
+  else add(t('dHealth'), t('healthUnknown'), 'skip');
+
   if (staged) check(t('dStaged'), 'yes');
   else if (pending) check(t('dStaged'), 'no');
   else add(t('dStaged'), t('dWillStage'), 'skip');
@@ -9230,8 +9982,23 @@ async function doctor() {
 async function refresh(silent) {
   if (!silent) busy(true);
   try {
+    // Render the last known status immediately from local storage, then
+    // refresh it in the background. Makes the first status window appear
+    // instantly while the backend data loads.
+    try {
+      const cached = localStorage.getItem('rdes.status');
+      if (cached) {
+        const cs = parseKv(cached);
+        if ('BOOT_STATE' in cs) {
+          lastStatus = cs;
+          statusState = { kind: 'status', s: cs };
+          renderStatus();
+        }
+      }
+    } catch (e) { /* localStorage unavailable: skip */ }
     const raw = await execRoot(HELPER + ' status');
     renderRaw(raw);
+    try { localStorage.setItem('rdes.status', raw); } catch (e) { }
     const s = parseKv(raw);
     if (!('BOOT_STATE' in s)) {
       statusState = { kind: 'error', s: null };
@@ -9241,6 +10008,8 @@ async function refresh(silent) {
     }
     lastStatus = s;
     statusState = { kind: 'status', s };
+    const bt = document.getElementById('buildTag');
+    if (bt) bt.textContent = 'rdes-' + (s.VER || '?') + ' - Build ' + (s.BUILD || '');
     const on = s.BOOT_STATE === 'on';
     statePill.textContent = on ? t('rootOn') : t('rootOff');
     statePill.className = 'pill ' + (on ? 'on' : 'off');
@@ -9250,6 +10019,7 @@ async function refresh(silent) {
       spaceSdMib = Number(sp.SD_FREE_MB) || 0;
     } catch (e) { spaceDataMib = null; spaceSdMib = null; }
     renderStatus();
+    loadTimeline(true);
     if (!silent) sayT('refreshed', 'ok');
     return s;
   } catch (e) {
@@ -9567,6 +10337,7 @@ async function reflashRecovery() {
     return;
   }
   const confirmMsg = t('recoveryConfirm').replace(/<\/?code>/g, '');
+  runPreflash('recovery-active', src, document.getElementById('recoveryPreflashNote'));
   if (!await ask(t('recoveryReflash'), confirmMsg, t('confirm'))) return;
   busy(true);
   try {
@@ -9582,6 +10353,10 @@ async function reflashRecovery() {
 
 document.getElementById('btnRecoveryScan').onclick = () => scanRecovery(false);
 document.getElementById('btnRecoveryReflash').onclick = () => reflashRecovery();
+document.getElementById('btnPreflashOff').onclick = () =>
+  runPreflash('boot-active', 'off', document.getElementById('preflashRootNote'));
+document.getElementById('btnPreflashOn').onclick = () =>
+  runPreflash('boot-active', 'on', document.getElementById('preflashRootNote'));
 
 // --- crDroid system updater: A/B OTA apply to the inactive slot -------------
 const sysupdSection = document.getElementById('sysupdSection');
@@ -9678,7 +10453,6 @@ async function scanSysupd(silent) {
       sysupdSource.appendChild(o);
     });
     const doneSlot = (done === 'a' || done === 'b') ? done : '';
-    if (sources.length) await showSysupdInfo(sysupdSource.value);
     sysupdButtons(doneSlot);
     sysupdProgress.textContent = doneSlot ? t('sysupdDone', doneSlot)
       : (sources.length ? t('sysupdFound', String(sources.length)) : t('sysupdIdle'));
@@ -9764,22 +10538,26 @@ async function sysupdCheck(path) {
   return parseKv(raw);
 }
 
-async function showSysupdInfo(path) {
-  const box = document.getElementById('sysupdInfo');
-  if (!box) return;
-  if (!path) { box.textContent = ''; return; }
+async function showSysupdInfo(path, boxId) {
+  const box = document.getElementById(boxId || 'sysupdInfo');
+  if (!path) { sayT('sysupdNoSrc', 'err'); return; }
+  if (box) box.textContent = t('loading');
   try {
-    const info = await sysupdCheck(path);
+    const raw = payloadMsg(await execRoot(HELPER + ' sysupd-meta ' + shQuote(path)));
+    const info = parseKv(raw);
     if (info.DG === '2') {
-      box.textContent = t('sysupdOldBuild');
+      if (box) { box.textContent = t('sysupdOldBuild'); box.className = 'msg err'; }
       return;
     }
     const spl = (info.SPL && info.SPL !== 'none') ? info.SPL : '?';
     const inst = (info.INST_SPL && info.INST_SPL !== 'none') ? info.INST_SPL : '?';
-    box.textContent = t('sysupdSPL', spl, inst) +
-      (info.DG === '1' ? ' ' + t('sysupdDowngrade') : '');
+    const verdict = info.DG === '1'
+      ? t('ok') + ' (' + t('sysupdDowngrade') + ')'
+      : t('ok');
+    const m = verdict + '\n' + t('sysupdSPL', spl, inst);
+    if (box) { box.textContent = m; box.className = 'msg ok'; }
   } catch (e) {
-    box.textContent = localizeOut(String(e.message || e));
+    if (box) { box.textContent = localizeOut(String(e.message || e)); box.className = 'msg err'; }
   }
 }
 
@@ -9795,7 +10573,9 @@ async function flashSysupd() {
   }
   if (info.DG === '2') { sayT('sysupdOldBuild', 'err'); return; }
   await envWarn();
-  const text = t('sysupdConfirm') +
+  const spl = (info.SPL && info.SPL !== 'none') ? info.SPL : '?';
+  const inst = (info.INST_SPL && info.INST_SPL !== 'none') ? info.INST_SPL : '?';
+  const text = t('sysupdConfirm') + '\n\n' + t('sysupdSPL', spl, inst) +
     (info.DG === '1' ? ' ' + t('sysupdDowngrade') : '');
   if (!await ask(t('sysupdFlash'), text, t('confirm'))) return;
   busy(true);
@@ -9821,6 +10601,7 @@ async function reflashSysupdRecovery() {
   if (!sysupdDoneSlot) return;
   const src = sysupdRecovery.value;
   if (!src) { sayT('sysupdRecoveryMissing', 'err'); return; }
+  runPreflash('sysupd-recovery', src, sysupdRecoveryNote);
   if (!await ask(t('sysupdReflashRecovery'),
                  t('sysupdRecoveryConfirm', sysupdDoneSlot), t('confirm'))) return;
   busy(true);
@@ -9839,6 +10620,7 @@ async function reflashSysupdRecovery() {
 async function reflashSysupdBoot() {
   if (!sysupdDoneSlot || !sysupdRoot) return;
   const img = sysupdBoot.value;
+  if (img) runPreflash('sysupd-boot', img, sysupdBootNote);
   if (!await ask(t('sysupdReflashBoot'),
                  t('sysupdBootConfirm', sysupdDoneSlot), t('confirm'))) return;
   busy(true);
@@ -10156,6 +10938,32 @@ document.getElementById('btnSysupdRecovery').onclick = () => reflashSysupdRecove
 document.getElementById('btnSysupdRecoveryScan').onclick = () => scanSysupdTargets('rec');
 document.getElementById('btnSysupdBoot').onclick = () => reflashSysupdBoot();
 document.getElementById('btnSysupdBootScan').onclick = () => scanSysupdTargets('boot');
+
+// --- Pre-Flash Check: verify one selected image against its target partition --
+async function runPreflash(target, img, noteEl) {
+  if (!img) { sayT('recoveryNoSrc', 'err'); return false; }
+  try {
+    const r = parseKv(payloadMsg(await execRoot(HELPER + ' preflash ' + target + ' ' + shQuote(img))));
+    if (r.OK === 'yes') {
+      noteEl.textContent = t('ok') + (r.PENDING === 'yes' ? ' · ' + t('pendYes') : '');
+      noteEl.className = 'msg ok';
+    } else {
+      noteEl.textContent = t('preflashNo', r.REASON || '');
+      noteEl.className = 'msg err';
+    }
+    noteEl.hidden = false;
+    return r.OK === 'yes';
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return false;
+  }
+}
+document.getElementById('btnRecoveryPreflash').onclick = () =>
+  runPreflash('recovery-active', recoverySource.value, document.getElementById('recoveryPreflashNote'));
+document.getElementById('btnSysupdRecoveryCheck').onclick = () =>
+  runPreflash('sysupd-recovery', sysupdRecovery.value, sysupdRecoveryNote);
+document.getElementById('btnSysupdBootCheck').onclick = () =>
+  runPreflash('sysupd-boot', sysupdBoot.value, sysupdBootNote);
 document.getElementById('btnSysupdReboot').onclick = async () => {
   if (!sysupdDoneSlot) return;
   if (!await ask(t('cRebootTitle'), t('cRebootText'), t('cRebootOk'))) return;
@@ -10286,7 +11094,9 @@ function otaPhase(detail) {
 
 // Render a text progress element as a bar with a percent marker. The bar is
 // rebuilt lazily, so a plain textContent assignment elsewhere keeps working
-// and the next poll redraws it.
+// and the next poll redraws it. The text passed in already contains the
+// formatted percent (the translation keys embed %s% and the number), so it
+// is used verbatim, and the bar width mirrors the same value.
 function setPct(el, pct, text) {
   let bar = el.querySelector('.pg');
   if (!bar) {
@@ -10306,7 +11116,7 @@ function setPct(el, pct, text) {
     tx.className = 'pg-text';
     el.appendChild(tx);
   }
-  tx.textContent = (text ? text + ' ' : '') + p + '%';
+  tx.textContent = text || '';
 }
 
 function etaLine(got, total) {  const now = Date.now();
@@ -10434,6 +11244,7 @@ async function fetchOta(silent) {
                               ' · ' + t('otaFound', String(list.length));
     if (!silent) sayT(list.length ? 'otaFound' : 'otaNoEntries',
                       list.length ? 'ok' : 'err', String(list.length));
+    loadMirrors('ota', true, true);
     return list;
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
@@ -10482,7 +11293,8 @@ async function downloadOta() {
     const dev = otaDevice.value || '';
     const cmd = HELPER + ' ota-download ' + entry + ' ' + threads +
                 ' ' + shQuote(dev) + ' ' + shQuote(target) +
-                ' ' + shQuote(otaBranch.value || '');
+                ' ' + shQuote(otaBranch.value || '') +
+                ' ' + shQuote(document.getElementById('otaMirror').value || '0');
     const raw = payloadMsg(await execRoot(cmd));
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
@@ -10606,6 +11418,7 @@ async function fetchLos(silent) {
                               ' · ' + t('otaFound', String(list.length));
     if (!silent) sayT(list.length ? 'otaFound' : 'otaNoEntries',
                       list.length ? 'ok' : 'err', String(list.length));
+    loadMirrors('los', true, true);
     return list;
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
@@ -10654,7 +11467,8 @@ async function downloadLos() {
     const dev = losDevice.value || '';
     const cmd = HELPER + ' los-download ' + entry + ' ' + threads +
                 ' ' + shQuote(dev) + ' ' + shQuote(target) +
-                ' ' + shQuote(losBranch.value || '');
+                ' ' + shQuote(losBranch.value || '') +
+                ' ' + shQuote(document.getElementById('losMirror').value || '0');
     const raw = payloadMsg(await execRoot(cmd));
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
@@ -10950,6 +11764,7 @@ async function fetchGapps(silent) {
     const n = (data.variants || []).length;
     gappsProgress.textContent = t('gappsFound', String(n));
     if (!silent) sayT('gappsFound', 'ok', String(n));
+    loadMirrors('gapps', true, true);
     return data;
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
@@ -11002,7 +11817,8 @@ async function downloadGapps() {
     const cmd = HELPER + ' gapps-download ' + entry + ' ' + threads +
                 ' ' + shQuote(target) + ' ' + shQuote(gappsVendor.value || 'mindthegapps') +
                 ' ' + shQuote(gappsAndroid.value || '') + ' ' + shQuote(gappsArch) +
-                ' ' + shQuote(gappsReleaseArg());
+                ' ' + shQuote(gappsReleaseArg()) +
+                ' ' + shQuote(document.getElementById('gappsMirror').value || '0');
     const raw = payloadMsg(await execRoot(cmd));
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
@@ -11118,9 +11934,173 @@ async function applyIntegrityVisibility() {
   } catch (e) { /* detection failed: keep the controls available */ }
 }
 
+// Event timeline: newest backend events, rendered newest first.
+const TL_ICONS = {
+  root: '◉', restore: '↶', hook: '✚', keybox: '◆', dump: '⇧',
+  recovery: '⟳', sysupd: '⇪', losupd: '⇪', staged: '▤', diff: '⇄',
+};
+function tlRow(ts, type, msg) {
+  const div = document.createElement('div');
+  div.className = 'row timeline-row';
+  const t = document.createElement('span');
+  t.className = 'tl-time';
+  t.textContent = ts;
+  const k = document.createElement('span');
+  k.className = 'tl-type';
+  k.textContent = (TL_ICONS[type] || '·') + ' ' + type;
+  const m = document.createElement('span');
+  m.className = 'tl-msg';
+  m.textContent = msg;
+  div.append(t, k, m);
+  return div;
+}
+async function loadTimeline(silent) {
+  try {
+    const raw = decodeB64(payloadMsg(await execRoot(HELPER + ' timeline')));
+    const box = document.getElementById('timelineBox');
+    box.textContent = '';
+    const lines = raw.split('\n').filter(Boolean).reverse();
+    if (!lines.length) {
+      box.textContent = t('timelineEmpty');
+      return;
+    }
+    for (const line of lines) {
+      const p1 = line.indexOf('|');
+      if (p1 < 0) continue;
+      const p2 = line.indexOf('|', p1 + 1);
+      const type = p2 < 0 ? '' : line.slice(p1 + 1, p2);
+      const msg = p2 < 0 ? line.slice(p1 + 1) : line.slice(p2 + 1);
+      box.appendChild(tlRow(line.slice(0, p1), type, msg));
+    }
+  } catch (e) {
+    if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+document.getElementById('btnTimelineRefresh').onclick = () => loadTimeline(false);
+
+// --- System Diff: capture and compare hash snapshots ------------------------
+const sysdiffNote = document.getElementById('sysdiffNote');
+async function captureSnap() {
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' snap'));
+    sysdiffNote.textContent = t('diffNew', raw.replace(/^OK_SNAP:/, ''));
+    sysdiffNote.className = 'msg ok';
+    sysdiffNote.hidden = false;
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+async function runDiff() {
+  busy(true);
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' sysdiff'));
+    const r = parseKv(raw);
+    if (r.DIFF === 'no') {
+      sysdiffNote.textContent = t('diffSame');
+      sysdiffNote.className = 'msg ok';
+    } else if (r.DIFF === 'yes') {
+      sysdiffNote.textContent = t('diffChanged', String(r.CHANGED || '').split('|').join(', '));
+      sysdiffNote.className = 'msg err';
+    } else {
+      sysdiffNote.textContent = t('sysdiffNone');
+      sysdiffNote.className = '';
+    }
+    sysdiffNote.hidden = false;
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+document.getElementById('btnSnap').onclick = captureSnap;
+document.getElementById('btnDiff').onclick = runDiff;
+
+// --- Backup Manager: read-only inventory ------------------------------------
+async function loadInventory(silent) {
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' backup-inv'));
+    const m = raw.match(/COUNT=(\d+) INV=([A-Za-z0-9+/=]+)/);
+    const box = document.getElementById('invBox');
+    box.textContent = '';
+    if (!m || Number(m[1]) === 0) { box.textContent = t('invEmpty'); return; }
+    const lines = decodeB64(m[2]).split('\n').filter(Boolean);
+    for (const line of lines) {
+      const p = line.split('|');
+      if (p.length < 4) continue;
+      const row = document.createElement('div');
+      row.className = 'row timeline-row';
+      const k = document.createElement('span');
+      k.className = 'tl-type';
+      k.textContent = p[0];
+      const path = document.createElement('span');
+      path.className = 'tl-msg';
+      path.textContent = p[1];
+      const meta = document.createElement('span');
+      meta.className = 'tl-time';
+      meta.textContent = otaMiB(Number(p[2]) || 0) + ' · ' + p[3];
+      row.append(k, path, meta);
+      box.appendChild(row);
+    }
+  } catch (e) {
+    if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+document.getElementById('btnInv').onclick = () => loadInventory(false);
+
+// --- Mirror selection: dropdown per provider, built from the backend list ---
+async function loadMirrors(provider, silent, probe) {
+  let cmd = '';
+  if (provider === 'ota') {
+    cmd = HELPER + ' mirrors ota ' + shQuote(otaEntry.value || '1') + ' ' +
+          shQuote(otaDevice.value || '') + ' ' + shQuote(otaBranch.value || '');
+  } else if (provider === 'los') {
+    cmd = HELPER + ' mirrors los ' + shQuote(losEntry.value || '1') + ' ' +
+          shQuote(losDevice.value || '') + ' ' + shQuote(losBranch.value || '');
+  } else {
+    cmd = HELPER + ' mirrors gapps ' + shQuote(gappsVariant.value || '1') + ' ' +
+          shQuote(gappsVendor.value || 'mindthegapps') + ' ' +
+          shQuote(gappsAndroid.value || '') + ' ' + shQuote(gappsArch) + ' ' +
+          shQuote(gappsReleaseArg());
+  }
+  cmd += ' ' + shQuote(probe ? '1' : '0');
+  const el = document.getElementById(provider === 'gapps' ? 'gappsMirror'
+    : provider === 'los' ? 'losMirror' : 'otaMirror');
+  try {
+    const raw = payloadMsg(await execRoot(cmd));
+    const m = raw.match(/COUNT=(\d+) INV=([A-Za-z0-9+/=]+)/);
+    const keep = el.value;
+    el.innerHTML = '';
+    const off = document.createElement('option');
+    off.value = '0';
+    off.textContent = t('mirrorOfficial');
+    el.appendChild(off);
+    if (m && Number(m[1]) > 1) {
+      const lines = decodeB64(m[2]).split('\n').filter(Boolean);
+      lines.forEach((line, i) => {
+        if (i === 0) return;
+        const p = line.split('|');
+        if (p.length < 2) return;
+        const o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = p[0];
+        el.appendChild(o);
+      });
+    }
+    if (keep && [...el.options].some(o => o.value === keep)) el.value = keep;
+  } catch (e) {
+    if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+document.getElementById('otaEntry').onchange = () => loadMirrors('ota', true, true);
+document.getElementById('losEntry').onchange = () => loadMirrors('los', true, true);
+document.getElementById('gappsVariant').onchange = () => loadMirrors('gapps', true, true);
+document.getElementById('btnOtaMirrors').onclick = () => loadMirrors('ota', false, true);
+document.getElementById('btnLosMirrors').onclick = () => loadMirrors('los', false, true);
+document.getElementById('btnGappsMirrors').onclick = () => loadMirrors('gapps', false, true);
+
+
+
 applyLang();
 applyIntegrityVisibility();
 refresh(true);
+loadInventory(true);
 scanPayload(true);
 scanRecovery(true);
 scanSysupd(true);

@@ -158,4 +158,11 @@ for S in a b; do
   PATCHED=$((PATCHED + 1))
 done
 [ "$PATCHED" -gt 0 ] || die "recovery partitions not found"
+# One timeline entry in the same format as webui.sh timeline_log.
+_TL=/data/adb/rdes/timeline.log
+_LT=$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)
+printf '%s|hook update ok slots=%s\n' "$_LT" "$PATCHED" >> "$_TL" 2>/dev/null
+_LN=$(wc -l < "$_TL" 2>/dev/null)
+case "$_LN" in ''|*[!0-9]*) _LN=0 ;; esac
+[ "$_LN" -gt 400 ] && tail -n 200 "$_TL" > "$_TL.tmp" 2>/dev/null && mv -f "$_TL.tmp" "$_TL" 2>/dev/null
 say "OK: OrangeFox restore hook updated in $PATCHED recovery slot(s)."

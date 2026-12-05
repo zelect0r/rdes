@@ -9,6 +9,59 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
+### v2.1.0: diagnostics, mirrors and speed
+
+- Added an **Event Timeline** section to the WebUI: important root toggles,
+  restores, keybox handoffs, recovery reflashes, OTA applies, hook updates and
+  System Diff snapshots/changes are recorded with a timestamp in
+  `/data/adb/rdes/timeline.log` and rendered newest first (the last 50
+  events) with a refresh button.
+- Added a **Boot Health Monitor** row to Safety Check: every check run
+  records slot, boot state and boot-image SHA-256; deviations (pending disable
+  while root is still on, root lost without a registered disable, boot image
+  changed externally) are shown in Safety Check and written once to the event
+  timeline.
+- Added the **Pre-Flash Check** everywhere: next to every image selection
+  (Disable/Enable Root stock and root-on images, active recovery, post-OTA
+  recovery and boot), in both System Updaters for the selected OTA ZIP
+  (magic, payload, slot and SPL comparison), and as a global check button at
+  the top of the WebUI. The result is shown in green (OK / downgrade) or red
+  (refusal / error); the check is read-only and never flashes.
+- The System Updater confirmation dialog shows the SPL comparison (ZIP vs.
+  installed) before flashing.
+- Added a **System Diff** section: captures hash snapshots of the boot and
+  recovery partitions and shows what changed since the latest snapshot
+  (slot, boot state/SHA, recovery SHA). Changes are logged once to the event
+  timeline.
+- Added a **Backup Manager** section: read-only inventory of all backup
+  artifacts (recovery backups, default images, root-on.zip copies, staged
+  restore, keybox state) with sizes and dates, deduplicated across the two
+  visible folder paths.
+- Added a **mirror selector** to the crDroid, LineageOS and GApps downloaders:
+  for each selected file the available mirrors are detected automatically at
+  selection time (LineageOS via the official mirror list, crDroid via the
+  live SourceForge mirror list with availability probes), cached for 5
+  minutes, and offered in a dropdown with a default "Official" choice. Only
+  mirrors that currently serve the exact file are offered. Size and SHA-256
+  are still verified against the official catalog.
+- The mirror probes run in small waves and the download start uses the cached
+  list, so confirmation-to-start is immediate.
+- Sped up the crDroid catalog fetch: branch JSON downloads and SourceForge
+  listing/size probes now run in parallel, so loading the build list takes a
+  few seconds instead of minutes.
+- The first status window opens instantly: the last known status is rendered
+  from local storage while the fresh status loads in the background, and the
+  expensive boot-state scan is cached for 15 seconds (invalidated on every
+  boot flash).
+- The WebUI header shows the module version and build date
+  (`rdes-v2.1.0 - Build 20261205`).
+- Extended the **Instructions** section with blocks for the Event Timeline,
+  System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
+  23 languages.
+- Fixed a device-shell incompatibility (`${var%%|*}` expansions) that broke
+  mirror probing on some Android shells, and moved module backups outside
+  `/data/adb/modules/` so the manager shows only one module entry.
+
 ### v2.0.0: System Updater, multilingual UI and module overhaul
 
 - Added the **System Updater - crDroid** section: applies a downloaded crDroid
@@ -132,18 +185,20 @@ assets.
   percent, and preserves first backups.
 - WebUI language button at the top right: English, German, French, Spanish,
   Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch,
-  Czech, Hindi, Arabic, Brazilian Portuguese and Indonesian. It defaults to the
-  system language and remembers a manual choice. Arabic switches the WebUI to
-  right-to-left layout.
+  Czech, Hindi, Arabic, Brazilian Portuguese, Indonesian, Korean, Turkish,
+  Swedish, Norwegian and Ukrainian. It defaults to the system language and
+  remembers a manual choice. Arabic switches the WebUI to right-to-left layout.
   The menu uses the shared `webroot/i18n.js` helper, each module keeps its own dictionary.
 - Two buttons directly below the language button: the mode button switches
-  between Dark, Light and AMOLED, the accent button between eight colors
-  (Blue, Green, Red, Purple, Orange, Cyan, Pink, Yellow). Both are independent,
-  stored locally in WebUI storage and applied to buttons, status, menus,
-  dialog and doctor output. Colors follow Material 3 roles (surface,
-  primary container and on-colors) derived from the selected accent seed.
-  The accent menu shows a color dot for each entry and a check mark on the
-  active one.
+  between Dark, Light and AMOLED, the accent button between sixteen colors
+  (Blue, Green, Red, Purple, Orange, Cyan, Pink, Yellow, Teal, Indigo, Slate,
+  Lime, Brown, Magenta, Mint, Crimson). Both are independent, stored locally in
+  WebUI storage and applied to buttons, status, menus, dialog and doctor
+  output. Colors follow Material 3 roles (surface, primary container and
+  on-colors) derived from the selected accent seed. The accent menu shows a
+  color dot for each entry and a check mark on the active one.
+- The header shows the module version and build date
+  (`rdes-v2.1.0 - Build 20261205`).
 - **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
 - **Keybox → crDroid** (optional, above Disable Root): imports the current
   `keybox.xml` into crDroid's `Settings.Secure` while root is still active.
@@ -226,6 +281,30 @@ assets.
   unpacking needed). Images are written to `/sdcard/Download/rdes/` and checked
   against the SHA-256 from the payload manifest. The dumper supports full
   payloads with raw, XZ and bzip2 operations and never flashes or reboots.
+- **Pre-Flash Check**: a read-only check available next to every flash action
+  (Disable/Enable Root, active recovery, post-OTA recovery and boot, both
+  System Updaters for the selected OTA ZIP) and as a global button at the top
+  of the WebUI. It verifies image magic, slot/target mapping and device
+  existence; for OTA ZIPs it validates the payload and compares the security
+  patch level with the installed ROM. The result is shown in green (OK /
+  downgrade) or red (refusal / error). It never flashes.
+- **Event Timeline**: lists the most recent events (root toggles, restores,
+  keybox handoffs, recovery reflashes, OTA applies, hook updates, diff
+  snapshots and changes) with timestamps, newest first.
+- **Boot Health Monitor** (in Safety Check): records slot, boot state and boot
+  image SHA-256 on every check and warns about deviations (pending disable
+  while root is on, root lost without a registered disable, externally changed
+  boot image).
+- **System Diff**: captures hash snapshots of the boot and recovery partitions
+  and shows what changed since the latest snapshot (slot, boot state/SHA,
+  recovery SHA).
+- **Backup Manager**: read-only inventory of all backup artifacts with sizes,
+  dates and deduplication across the two visible folder paths.
+- **Mirror selector** (crDroid, LineageOS, GApps): a dropdown per selected
+  file lists only mirrors that currently serve the exact file; the list is
+  built automatically at selection time, cached for 5 minutes and can be
+  refreshed manually. The download uses the chosen mirror and is still
+  verified against the official size and SHA-256.
 - **Keybox → crDroid** is hidden when no crDroid signature is detected, since
   the handoff has no effect on other ROMs. If signature detection fails, the
   button stays visible and warns before the import instead. The import itself
@@ -300,7 +379,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v1.8.3.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.1.0.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
@@ -318,7 +397,10 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 | Button | Action |
 |---|---|
 | **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
-| **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
+| **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison and the Boot Health Monitor verdict |
+| **Pre-Flash Check** | Read-only check next to every flash action (Disable/Enable Root, Recovery, both System Updaters for the selected OTA ZIP, post-OTA reflashes) and as a global button at the top; shows OK (green) or refusal (red), never flashes |
+| **Event Timeline / System Diff / Backup Manager** | Sections between Safety Check and Actions: event history with timestamps, boot/recovery hash snapshots with change view, and a read-only backup inventory |
+| **Mirror** | Dropdown in the crDroid, LineageOS and GApps downloaders: reflects the currently available mirrors for the selected file, auto-refreshes at selection, cached 5 minutes, with a manual refresh button |
 | **Update OrangeFox Hook** | Shown under Safety Check only when the active recovery hook or pending restore script is missing; rewrites only the script when possible, otherwise patches recovery slots, with percent progress shown while running |
 | **Delete Old Restore File** | Shown only when a stale restore is detected; removes the outdated staged copy, blocked while a restore is pending; long-press shows help |
 | **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots (also done automatically before disabling) |
@@ -488,7 +570,8 @@ never overwrite each other's status or done marker.
 The WebUI has a dedicated section that explains every action group:
 status/prepare/doctor/export, Disable/Enable Root, the OrangeFox hook,
 keybox handoff, Recovery Flash, Payload Dumper, the crDroid and LineageOS
- downloaders, GApps and both System Updaters. Each block is a collapsible
+ downloaders, GApps, both System Updaters, Mirror, Pre-Flash Check, Event
+ Timeline, System Diff and Backup Manager. Each block is a collapsible
 <details> under Instructions - Actions, translated in all 23 languages.
 
 ### Optional crDroid keybox handoff
