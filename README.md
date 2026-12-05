@@ -109,7 +109,7 @@ assets.
 - Added the **Download GApps** section (MindTheGapps and NikGapps with Android
   version, NikGapps release selection, included package list and SHA-256/size
   verification).
-- Added the **Recovery Flash - On Active Slot** section to scan and reflash
+- Added the **Recovery - Flash On Active Slot** section to scan and reflash
   `recovery_a.img` / `recovery_b.img` onto the active slot while preserving
   existing backups.
 - Updated the product name in module metadata, WebUI and docs to **Root Disable
@@ -256,7 +256,7 @@ assets.
 
 ### Recovery and payload
 
-- **Recovery Flash - On Active Slot**: scans `/sdcard/Download/rdes/` for the
+- **Recovery - Flash On Active Slot**: scans `/sdcard/Download/rdes/` for the
   slot backups and custom recovery builds, identifies each image (`OrangeFox`,
   `TWRP`, `StockRecovery`), verifies the `ANDROID!` magic, preserves the
   first-copy backups and flashes to the active recovery slot without rebooting.
