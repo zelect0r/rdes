@@ -9,7 +9,7 @@ assets.
 <details>
 <summary>Changelog: changes since v1.7.5</summary>
 
-### v2.2.0: recovery both slots, rdes updater and auto update checker
+### v2.2: recovery both slots, rdes updater and auto update checker
 
 - New **Recovery** section with two nested modes: **Flash On Active Slot**
   (moved) and **Flash On Both Slots** (writes one selected custom recovery
@@ -32,27 +32,6 @@ assets.
 - Instructions extended (rdes Updater, Check Update, pre-flash explanations,
   temporary payload note) in all 23 languages; README rewritten for the new
   features (386 i18n keys, 39 WebUI sections).
-
-### v2.2: final quality-of-life release
-
-- Ships the complete v2.1.x set: theming (Light/Dark/AMOLED with accent
-  tinting, black AMOLED dialogs), mirror selector, pre-flash checks, event
-  timeline with filter/clear, system diff with prune and auto-snapshots,
-  backup manager including module backups, update check, fetch progress and
-  fully translated instructions/READMEs.
-
-
-- Fetch progress: the crDroid catalog load shows live phases (branches,
-  SourceForge listing/sizes).
-- Event Timeline: filter by event type and clear the log.
-- System Diff: a **Prune** button keeps only the newest snapshots; a
-  snapshot is taken automatically before every flash.
-- Backup Manager: also lists module backups from
-  `/data/adb/rdes-backups/`.
-- Pre-Flash Check: every check is recorded in the event timeline.
-- **Check Update**: a button in Check And Prepare compares the installed
-  version with the latest GitHub release.
-- More backend errors are localized in all languages.
 
 ### v2.1.2: theming and catalog reliability
 
