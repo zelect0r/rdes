@@ -9,6 +9,23 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### v2.4.0: ZAMR module repository
+
+- New **zelect0r's Android Module Repositorys** section: load the module index
+  from ZAMR, pick a module and install or update it directly from the WebUI.
+- The version dropdown lists all GitHub releases of a module (draft,
+  prerelease and debug builds are hidden), including the zip file name;
+  installed modules are detected and updates are offered in their own list
+  with an Install Update button.
+- Installation runs through the active root solution, downloads the zip,
+  verifies `module.prop` and shows every step live in a log window; a reboot
+  button appears on success. **Note: the module install flow was tested with
+  APatch only; Magisk and KernelSU support is implemented via their official
+  CLIs but not yet verified on real devices.**
+- The repository banner is shown at the top of every section; opening a second
+  section now closes the previously opened one by default and scrolls it to
+  the top edge.
+
 ### v2.3.1: fixes and UI polish
 
 - Fixed GApps downloads always failing with `BAD_MIRROR`: the mirror index was

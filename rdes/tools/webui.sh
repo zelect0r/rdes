@@ -3580,6 +3580,350 @@ backup_inventory() {
   say "COUNT=$_N INV=$_B"
 }
 
+# --- ZAMR repository (zelect0r.github.io/zamr): module index + installer -------
+ZAMR_LINES="$ROOT/zamr-lines"
+ZAMR_VERSIONS="$ROOT/zamr-versions"
+
+zamr_fail() {
+  printf 'ERROR=%s\n' "$1"
+  exit 1
+}
+
+zamr_fetch() {
+  mkdir -p "$ROOT" 2>/dev/null
+  curl -fLsS --connect-timeout 15 --max-time 30 \
+    "https://zelect0r.github.io/zamr/json/modules.json?v=$(date +%s)" \
+    -o "$ROOT/zamr.json.tmp" 2>/dev/null || zamr_fail ZAMR_FETCH_FAILED
+  [ -s "$ROOT/zamr.json.tmp" ] || zamr_fail ZAMR_FETCH_FAILED
+  awk '
+    BEGIN { FS="\""; N=0 }
+    /^      "id": / {
+      if (N) emit()
+      N=1; id=$4; nm=""; vr=""; au=""; de=""; sz=""; ur=""
+    }
+    /^      "name": / { if (nm=="") nm=$4 }
+    /^      "version": / { if (vr=="") vr=$4 }
+    /^      "author": / { if (au=="") au=$4 }
+    /^      "description": / { if (de=="") de=$4 }
+    /^      "size": / { if (sz=="") sz=$4 }
+    /^          "zipUrl": / { if (ur=="") ur=$4 }
+    END { if (N) emit() }
+    function emit() {
+      if (id != "" && ur != "")
+        printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", id, nm, vr, de, au, sz, ur
+    }
+  ' "$ROOT/zamr.json.tmp" > "$ZAMR_LINES.tmp" 2>/dev/null
+  awk '
+    BEGIN { FS="\""; N=0 }
+    /^      "id": / { N=1; id=$4; lastv="" }
+    /^          "version": / { lastv=$4 }
+    /^          "zipUrl": / { if (N && lastv != "") printf "%s\t%s\t%s\n", id, lastv, $4 }
+  ' "$ROOT/zamr.json.tmp" > "$ZAMR_VERSIONS.tmp" 2>/dev/null
+  rm -f "$ROOT/zamr.json.tmp" 2>/dev/null
+  [ -s "$ZAMR_LINES.tmp" ] || zamr_fail ZAMR_NO_MODULES
+  mv -f "$ZAMR_LINES.tmp" "$ZAMR_LINES" 2>/dev/null || zamr_fail ZAMR_FETCH_FAILED
+  mv -f "$ZAMR_VERSIONS.tmp" "$ZAMR_VERSIONS" 2>/dev/null
+  _N=$(wc -l < "$ZAMR_LINES" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  say "COUNT=$_N"
+}
+
+zamr_list() {
+  if [ ! -f "$ZAMR_LINES" ]; then say "COUNT=0 LIST="; return; fi
+  _N=$(wc -l < "$ZAMR_LINES" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  _B=$(base64 -w0 "$ZAMR_LINES" 2>/dev/null) || _B=""
+  say "COUNT=$_N LIST=$_B"
+}
+
+ZAMR_LOG="$ROOT/zamr-install.log"
+ZAMR_STATE="$ROOT/.zamr-install-status"
+
+zamr_state_out() {
+  [ -f "$ZAMR_STATE" ] || { say "STATE=idle DETAIL=none"; return; }
+  _ST=$(cat "$ZAMR_STATE" 2>/dev/null)
+  case "$_ST" in
+    STATE=running*)
+      _PID=$(printf '%s' "$_ST" | sed -n 's/.*PID=\([0-9]*\).*/\1/p')
+      if [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null; then :; else
+        _MT=$(stat -c %Y "$ZAMR_STATE" 2>/dev/null); case "$_MT" in ''|*[!0-9]*) _MT=0 ;; esac
+        _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
+        [ $((_NOW - _MT)) -gt 20 ] && _ST="STATE=failed DETAIL=INTERRUPTED"
+      fi
+      ;;
+  esac
+  say "$_ST"
+}
+
+zamr_log() {
+  if [ -s "$ZAMR_LOG" ]; then
+    _B=$(tail -c 16384 "$ZAMR_LOG" 2>/dev/null | base64 -w0 2>/dev/null)
+    say "LOG_B64=$_B"
+  else
+    say "LOG_B64="
+  fi
+}
+
+_bin() {
+  for _c in "$@"; do
+    case "$_c" in
+      */*) [ -x "$_c" ] && { printf '%s' "$_c"; return 0; } ;;
+      *) command -v "$_c" >/dev/null 2>&1 && { printf '%s' "$_c"; return 0; } ;;
+    esac
+  done
+  return 1
+}
+
+zamr_run() {
+  _LINE="$1"
+  ID=$(printf '%s' "$_LINE" | cut -f1)
+  NM=$(printf '%s' "$_LINE" | cut -f2)
+  VR=$(printf '%s' "$_LINE" | cut -f3)
+  URL=$(printf '%s' "$_LINE" | cut -f7)
+  echo "Module: ${NM:-$ID} ${VR:+($VR)}"
+  [ -n "$URL" ] || { echo "ERROR: invalid entry"; exit 1; }
+  case "$URL" in https://github.com/*) ;; *) echo "ERROR: untrusted URL"; exit 1 ;; esac
+  F="zamr-$(ota_safe "$ID")-$(ota_safe "$VR").zip"
+  DEST="$DIR/$F"
+  echo "Downloading $URL"
+  curl -fLsS --connect-timeout 15 --max-time 300 -o "$DEST" "$URL" \
+    || { echo "ERROR: download failed"; rm -f "$DEST"; exit 1; }
+  echo "Downloaded $(stat -c %s "$DEST" 2>/dev/null) bytes -> $DEST"
+  unzip -l "$DEST" 2>/dev/null | awk '{print $NF}' | grep -qx 'module.prop' \
+    || { echo "ERROR: module.prop not found at ZIP root"; rm -f "$DEST"; exit 1; }
+  echo "module.prop OK"
+  R=$(root_kind)
+  echo "Root: $R"
+  case "$R" in
+    apatch)
+      APD=$(_bin apd /data/adb/ap/bin/apd)
+      [ -n "$APD" ] || { echo "ERROR: apd missing"; exit 1; }
+      echo "Installing via $APD ..."
+      "$APD" module install "$DEST" || { echo "ERROR: apd install failed"; exit 1; }
+      ;;
+    magisk)
+      MK=$(_bin magisk /data/adb/magisk/magisk /sbin/magisk)
+      [ -n "$MK" ] || { echo "ERROR: magisk missing"; exit 1; }
+      echo "Installing via $MK ..."
+      "$MK" --install-module "$DEST" || { echo "ERROR: magisk install failed"; exit 1; }
+      ;;
+    kernelsu)
+      KS=$(_bin ksud /data/adb/ksud /data/adb/kernelsu/ksud)
+      [ -n "$KS" ] || { echo "ERROR: ksud missing"; exit 1; }
+      echo "Installing via $KS ..."
+      "$KS" module install "$DEST" || { echo "ERROR: ksud install failed"; exit 1; }
+      ;;
+    *) echo "ERROR: unsupported root"; exit 1 ;;
+  esac
+  timeline_log module "ZAMR module installed: ${NM:-$ID} (${R})"
+  echo "OK"
+}
+
+zamr_worker() {
+  _LINE="$1"
+  printf 'STATE=running PID=%s DETAIL=running\n' "$$" > "$ZAMR_STATE.tmp" 2>/dev/null
+  mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
+  : > "$ZAMR_LOG" 2>/dev/null
+  echo "Installation started (PID $$)" >> "$ZAMR_LOG" 2>/dev/null
+  if zamr_run "$_LINE" >> "$ZAMR_LOG" 2>&1; then
+    printf 'STATE=done DETAIL=ok\n' > "$ZAMR_STATE.tmp" 2>/dev/null
+  else
+    printf 'STATE=failed DETAIL=failed\n' > "$ZAMR_STATE.tmp" 2>/dev/null
+  fi
+  mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
+}
+
+zamr_vlist() {
+  N="${1:-}"
+  if case "$N" in ''|*[!0-9]*) true ;; *) false ;; esac; then
+    _LINE=$(awk -v id="$N" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || _LINE=$(grep -m1 -F "$N" "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
+  else
+    [ -f "$ZAMR_LINES" ] || zamr_fail ZAMR_NO_INDEX
+    _LINE=$(sed -n "${N}p" "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
+  fi
+  _ID=$(printf '%s' "$_LINE" | cut -f1)
+  # Prefer the GitHub release API for the full list; fall back to modules.json.
+  _URL=$(printf '%s' "$_LINE" | cut -f7)
+  _REPO=$(printf '%s' "$_URL" | sed -n 's#https://github.com/\([^/]*/[^/]*\)/.*#\1#p')
+  _CACHE="$ROOT/.zamr-gh-$(printf '%s' "$_REPO" | sha256sum 2>/dev/null | cut -c1-8)"
+  _SRC="$ZAMR_VERSIONS"
+  if [ -n "$_REPO" ]; then
+    _AGE=9999
+    if [ -f "$_CACHE" ]; then
+      _MT=$(stat -c %Y "$_CACHE" 2>/dev/null)
+      case "$_MT" in ''|*[!0-9]*) _MT=0 ;; esac
+      _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
+      _AGE=$((_NOW - _MT))
+    fi
+    if [ ! -f "$_CACHE" ] || [ "$_AGE" -gt 300 ]; then
+      curl -fsSL -H 'Accept: application/vnd.github+json' --connect-timeout 8 --max-time 15 \
+        "https://api.github.com/repos/$_REPO/releases?per_page=100" > "$_CACHE.tmp" 2>/dev/null
+      if [ -s "$_CACHE.tmp" ]; then
+        _AWK="$ROOT/.zamr-gh.awk"
+        cat > "$_AWK" <<'EOF'
+BEGIN { FS = "\"" }
+/"tag_name":/ {
+  tag = $4;
+  skip = 0;
+  if (tag ~ /[Dd][Ee][Bb][Uu][Gg]/) skip = 1;
+}
+/"draft":/ { if ($0 ~ /true/) skip = 1 }
+/"prerelease":/ { if ($0 ~ /true/) skip = 1 }
+/"browser_download_url":/ {
+  if (!skip) {
+    u = $4;
+    if (u ~ /\.zip$/ && u !~ /[Dd][Ee][Bb][Uu][Gg]/)
+      print mid "\t" tag "\t" u;
+  }
+}
+EOF
+        awk -v mid="$_ID" -f "$_AWK" "$_CACHE.tmp" > "$_CACHE" 2>/dev/null
+        rm -f "$_AWK" 2>/dev/null
+      fi
+      rm -f "$_CACHE.tmp" 2>/dev/null
+    fi
+    if [ -s "$_CACHE" ]; then _SRC="$_CACHE"; fi
+  fi
+  _F="$ROOT/.zamr-vlist.tmp"
+  awk -v id="$_ID" -F '\t' '$1==id { print }' "$_SRC" 2>/dev/null > "$_F"
+  _N=$(wc -l < "$_F" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  _B=$(base64 -w0 "$_F" 2>/dev/null) || _B=""
+  rm -f "$_F" 2>/dev/null
+  say "COUNT=$_N LIST=$_B"
+}
+
+zamr_install() {
+  N="${1:-}"
+  V="${2:-1}"
+  case "$V" in ''|*[!0-9]*) V=1 ;; esac
+  if case "$N" in ''|*[!0-9]*) true ;; *) false ;; esac; then
+    # ID-based lookup, then exact-name fallback.
+    _LINE=$(awk -v id="$N" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || _LINE=$(awk -v nm="$N" -F '\t' '$2==nm { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
+  else
+    [ -f "$ZAMR_LINES" ] || zamr_fail ZAMR_NO_INDEX
+    _LINE=$(sed -n "${N}p" "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
+  fi
+  _ID=$(printf '%s' "$_LINE" | cut -f1)
+  _URL=$(printf '%s' "$_LINE" | cut -f7)
+  _REPO=$(printf '%s' "$_URL" | sed -n 's#https://github.com/\([^/]*/[^/]*\)/.*#\1#p')
+  _VS="$ZAMR_VERSIONS"
+  if [ -n "$_REPO" ]; then
+    _VCACHE="$ROOT/.zamr-gh-$(printf '%s' "$_REPO" | sha256sum 2>/dev/null | cut -c1-8)"
+    if [ -s "$_VCACHE" ]; then _VS="$_VCACHE"; fi
+  fi
+  _VL=$(awk -v id="$_ID" -F '\t' '$1==id { print }' "$_VS" 2>/dev/null | sed -n "${V}p")
+  [ -n "$_VL" ] || zamr_fail "ZAMR_BAD_VERSION:$V"
+  _URL=$(printf '%s' "$_VL" | cut -f3)
+  [ -n "$_URL" ] || zamr_fail ZAMR_BAD_VERSION
+  _LINE=$(printf '%s' "$_LINE" | awk -F'\t' -v u="$_URL" 'BEGIN{OFS="\t"} {$7=u; print}')
+  if [ -f "$ZAMR_STATE" ] && grep -q '^STATE=running' "$ZAMR_STATE" 2>/dev/null; then
+    _PID=$(sed -n 's/.*PID=\([0-9]*\).*/\1/p' "$ZAMR_STATE" 2>/dev/null)
+    if [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null; then zamr_fail ZAMR_BUSY; fi
+  fi
+  setsid sh "$0" zamr-worker "$_LINE" </dev/null >/dev/null 2>&1 &
+  say "STARTED=1"
+}
+
+zamr_info() {
+  N="${1:-}"
+  if case "$N" in ''|*[!0-9]*) true ;; *) false ;; esac; then
+    _LINE=$(awk -v id="$N" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || _LINE=$(grep -m1 -F "$N" "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
+  else
+    [ -f "$ZAMR_LINES" ] || zamr_fail ZAMR_NO_INDEX
+    _LINE=$(sed -n "${N}p" "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
+  fi
+  _OLDIFS=$IFS
+  IFS="$(printf '\t')"
+  case $- in *f*) _NOGLOB=on ;; *) _NOGLOB=off; set -f ;; esac
+  set -- $_LINE
+  [ "$_NOGLOB" = on ] || set +f
+  IFS=$_OLDIFS
+  ID="$1"; NM="$2"; VR="$3"; AU="$5"
+  INST=none
+  UPD=no
+  for _m in /data/adb/modules/*; do
+    [ -d "$_m" ] || continue
+    [ "${_m##*/}" = "$ID" ] || continue
+    INST=$(sed -n 's/^version=//p' "$_m/module.prop" 2>/dev/null | head -1)
+    [ -n "$INST" ] || INST=unknown
+    break
+  done
+  if [ "$INST" != none ] && [ -n "$VR" ]; then
+    _AVN=$(printf '%s' "$VR" | sed 's/^[Vv]//')
+    _INN=$(printf '%s' "$INST" | sed 's/^[Vv]//')
+    [ "$_AVN" != "$_INN" ] && UPD=yes
+  fi
+  say "NAME=$NM VERSION=$VR AUTHOR=$AU INSTALLED=$INST UPDATE=$UPD"
+}
+
+zamr_updates() {
+  [ -f "$ZAMR_LINES" ] || { say "COUNT=0 LIST="; return; }
+  _F="$ROOT/.mods-upd.tmp"
+  : > "$_F" 2>/dev/null
+  for _m in /data/adb/modules/*; do
+    [ -d "$_m" ] || continue
+    [ -f "$_m/module.prop" ] || continue
+    _ID=${_m##*/}
+    _VR=$(sed -n 's/^version=//p' "$_m/module.prop" 2>/dev/null | head -1)
+    _NM=$(sed -n 's/^name=//p' "$_m/module.prop" 2>/dev/null | head -1)
+    # Match by module id first, then by the exact module name (ids can differ
+    # from the index; substring matches would falsely attach similar modules).
+    _ZL=$(awk -v id="$_ID" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    if [ -z "$_ZL" ] && [ -n "$_NM" ]; then
+      _ZL=$(awk -v nm="$_NM" -F '\t' '$2==nm { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    fi
+    [ -n "$_ZL" ] || continue
+    _AV=$(printf '%s' "$_ZL" | cut -f3)
+    _NM=$(printf '%s' "$_ZL" | cut -f2)
+    [ -n "$_AV" ] || continue
+    _AVN=$(printf '%s' "$_AV" | sed 's/^[Vv]//')
+    _VRN=$(printf '%s' "$_VR" | sed 's/^[Vv]//')
+    [ "$_AVN" = "$_VRN" ] && continue
+    # Do not report an update when the available main version is clearly older
+    # (e.g. installed v51 vs. available v4.9: different variant, not an update).
+    _AVI=$(printf '%s' "$_AVN" | sed 's/[^0-9].*//')
+    _VRI=$(printf '%s' "$_VRN" | sed 's/[^0-9].*//')
+    case "$_AVI" in ''|*[!0-9]*) _AVI=0 ;; esac
+    case "$_VRI" in ''|*[!0-9]*) _VRI=0 ;; esac
+    [ "$_AVI" -lt "$_VRI" ] && continue
+    _KID=$(printf '%s' "$_ZL" | cut -f1)
+    [ -n "$_KID" ] || _KID=$_ID
+    printf '%s|%s|%s|%s\n' "$_KID" "$_NM" "$_VR" "$_AV" >> "$_F" 2>/dev/null
+  done
+  _N=$(wc -l < "$_F" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  _B=$(base64 -w0 "$_F" 2>/dev/null) || _B=""
+  rm -f "$_F" 2>/dev/null
+  say "COUNT=$_N LIST=$_B"
+}
+
+modules_list() {
+  _F="$ROOT/.mods.tmp"
+  : > "$_F" 2>/dev/null
+  for _m in /data/adb/modules/*; do
+    [ -d "$_m" ] || continue
+    [ -f "$_m/module.prop" ] || continue
+    _ID=${_m##*/}
+    _NM=$(sed -n 's/^name=//p' "$_m/module.prop" 2>/dev/null | head -1)
+    _VR=$(sed -n 's/^version=//p' "$_m/module.prop" 2>/dev/null | head -1)
+    [ -n "$_NM" ] || _NM=$_ID
+    [ -n "$_VR" ] || _VR=""
+    _EN=yes
+    [ -f "$_m/disable" ] && _EN=no
+    printf '%s|%s|%s|%s\n' "$_ID" "$_NM" "$_VR" "$_EN" >> "$_F" 2>/dev/null
+  done
+  _N=$(wc -l < "$_F" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  _B=$(base64 -w0 "$_F" 2>/dev/null) || _B=""
+  rm -f "$_F" 2>/dev/null
+  say "COUNT=$_N LIST=$_B"
+}
+
 # --- rdes Updater: download module release ZIPs from GitHub --------------------
 # The GitHub releases API has no SHA-256, so downloads are verified against the
 # announced size; a .sha256 sidecar is written by the range worker for later
@@ -4284,6 +4628,46 @@ EOF
     OTA_STATE="$RDES_UPD_STATE" OTA_PARTS="$RDES_UPD_PARTS" ota_status cancelled 0 0 0 none cancelled
     rm -rf "$RDES_UPD_PARTS" 2>/dev/null
     say "CANCELLED=1"
+    ;;
+
+  zamr-fetch)
+    zamr_fetch
+    ;;
+
+  zamr-list)
+    zamr_list
+    ;;
+
+  zamr-install)
+    zamr_install "$2" "$3"
+    ;;
+
+  zamr-versions)
+    zamr_vlist "$2"
+    ;;
+
+  zamr-status)
+    zamr_state_out
+    ;;
+
+  zamr-log)
+    zamr_log
+    ;;
+
+  zamr-worker)
+    zamr_worker "${2:-}"
+    ;;
+
+  modules-list)
+    modules_list
+    ;;
+
+  zamr-updates)
+    zamr_updates
+    ;;
+
+  zamr-info)
+    zamr_info "$2"
     ;;
 
   mirrors)

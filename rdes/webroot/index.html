@@ -375,6 +375,7 @@
 
 <details>
   <summary class="secbtn sec-check" data-icon="✓︎" data-i18n="checkPrepare">Check And Prepare</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row top-actions">
     <button data-icon="↻︎" class="sec" id="btnRefresh" data-i18n="refresh">Refresh Status</button>
     <button data-icon="✓︎" class="sec" id="btnGlobalPreflash" type="button" data-i18n="preflash">Pre-Flash Check</button>
@@ -392,6 +393,7 @@
 <div id="status">Loading status…</div>
 <details>
   <summary class="secbtn sec-raw" data-icon="≡︎" data-i18n="raw">Raw Helper Output</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <pre id="raw">-</pre>
   <div class="row">
     <select id="logSelect" aria-label="Log file">
@@ -408,6 +410,7 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="✚︎" data-i18n="doctorTitle">Safety Check - Is A Disable Safe?</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div id="doctorRows"></div>
   <div id="doctorVerdict" data-i18n="dHint">The check is read-only. Nothing is flashed or changed.</div>
   <div class="row center">
@@ -421,6 +424,7 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="☰︎" data-i18n="timelineTitle">Event Timeline</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <select id="tlFilter" aria-label="Type"><option value="">All</option></select>
     <button data-icon="✕︎" class="sec" id="btnTimelineClear" type="button">Clear</button>
@@ -432,6 +436,7 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="⇄︎" data-i18n="sysdiffTitle">System Diff</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="☰︎" class="sec" id="btnSnap" type="button" data-i18n="snapBtn">Capture Snapshot</button>
     <button data-icon="⇄︎" class="sec" id="btnDiff" type="button" data-i18n="diffBtn">Compare With Latest</button>
@@ -442,6 +447,7 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="▤︎" data-i18n="backupsTitle">Backup Manager</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="⟳︎" class="sec" id="btnInv" type="button" data-i18n="invBtn">Refresh List</button>
     <button data-icon="✕︎" class="sec" id="btnInvClear" type="button" data-i18n="backupClear">Clear Backups</button>
@@ -451,8 +457,41 @@
 </details>
 
 <h2 data-i18n="actions">Actions</h2>
+<details class="payload-tools" id="zamrSection">
+  <summary class="secbtn sec-rdesupd" data-icon="▦︎" data-i18n="zamrTitle">zelect0r's Android Module Repositorys</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
+  <div class="row">
+    <button data-icon="⌕︎" class="sec" id="btnZamrFetch" type="button" data-i18n="zamrFetch">Load Modules</button>
+    <select id="zamrModule" aria-label="Module"></select>
+  </div>
+  <div class="row">
+    <select id="zamrVersion" aria-label="Version"></select>
+  </div>
+  <div id="zamrInfo" class="row-label"></div>
+  <div id="zamrVersionCount" class="row-label" hidden></div>
+  <div class="row">
+    <button data-icon="⇩︎" id="btnZamrInstall" type="button" data-i18n="zamrInstall">Download &amp; Install</button>
+  </div>
+  <pre id="zamrLog" hidden style="max-height:320px;overflow:auto;white-space:pre-wrap"></pre>
+  <button data-icon="↻︎" class="sec" id="btnZamrReboot" type="button" data-i18n="reboot" hidden>Reboot</button>
+  <div class="row">
+    <button data-icon="▤︎" class="sec" id="btnModsInstalled" type="button" data-i18n="modsInstalled">Installed Modules</button>
+    <select id="modsInstalled" aria-label="Installed modules"></select>
+  </div>
+  <div class="row">
+    <button data-icon="⭫︎" class="sec" id="btnModsUpdates" type="button" data-i18n="modsUpdates">Updates</button>
+    <select id="modsUpdates" aria-label="Updates"></select>
+  </div>
+  <div class="row" id="modsUpdatesInstallRow" hidden>
+    <button data-icon="⇩︎" id="btnModsUpdatesInstall" type="button" data-i18n="modsUpdateInstall">Install Update</button>
+  </div>
+  <div id="zamrProgress" data-i18n="zamrIdle">No modules loaded.</div>
+  <div id="zamrNote" class="msg ok" hidden></div>
+  <div data-i18n="zamrHint"></div>
+</details>
 <details class="payload-tools">
   <summary class="secbtn sec-root" data-icon="◉︎" data-i18n="rootActionsTitle">Disable/Enable Root</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="⇩︎" id="btnDisable" data-i18n="disable">Disable Root</button>
     <button data-icon="↶︎" id="btnEnable" data-i18n="enable">Undo Disable Root</button>
@@ -471,6 +510,7 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-integrity" data-icon="◆︎" data-i18n="integrityTitle">Integrity - Keybox And Play Store</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="◆︎" class="sec" id="btnKeybox" data-i18n="keybox">Keybox → crDroid</button>
     <button data-icon="↺︎" class="sec" id="btnPlayReset" data-i18n="playReset">Reset Play Store</button>
@@ -478,6 +518,7 @@
 </details>
 <details class="payload-tools">
   <summary class="secbtn sec-crdroid" data-icon="⇩︎" data-i18n="otaTitle">Download Rom - crDroid Android</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="otaDeviceLabel">Device</div>
   <div class="row">
     <select id="otaDevice" aria-label="Device"></select>
@@ -519,6 +560,7 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-lineage" data-icon="⇩︎" data-i18n="losTitle">Download Rom - LineageOS</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="otaDeviceLabel">Device</div>
   <div class="row">
     <select id="losDevice" aria-label="Device"></select>
@@ -560,6 +602,7 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-gapps" data-icon="▣︎" data-i18n="gappsTitle">Download GApps</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="gappsVendorLabel">GApps provider</div>
   <div class="row">
     <select id="gappsVendor" aria-label="GApps provider">
@@ -606,6 +649,7 @@
   <div id="gappsInfo"></div>
   <details id="gappsPackagesWrap" class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="▦︎" data-i18n="gappsPackages">Included packages</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
     <div id="gappsPackages" class="payload-checks"></div>
   </details>
   <div data-i18n="gappsHint"></div>
@@ -613,6 +657,7 @@
 
 <details class="payload-tools" id="sysupdSection" style="display:none">
   <summary class="secbtn sec-crdroid" data-icon="⇪︎" data-i18n="sysupdTitle">System Updater - crDroid</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="sysupdZipLabel">crDroid OTA ZIP</div>
   <div class="row">
     <select id="sysupdSource" aria-label="crDroid OTA ZIP"></select>
@@ -651,6 +696,7 @@
 
 <details class="payload-tools" id="losupdSection" style="display:none">
   <summary class="secbtn sec-lineage" data-icon="⇪︎" data-i18n="losupdTitle">System Updater - LineageOS</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="losupdZipLabel">LineageOS OTA ZIP</div>
   <div class="row">
     <select id="losupdSource" aria-label="LineageOS OTA ZIP"></select>
@@ -687,9 +733,11 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-recovery" data-icon="⟳︎" data-i18n="recoveryTitle">Recovery</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
 
   <details class="payload-tools">
     <summary class="secbtn" data-icon="⟳︎" data-i18n="recoveryActiveTitle">Recovery - Flash On Active Slot</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
     <div class="row">
       <select id="recoverySource" aria-label="Recovery image"></select>
       <button data-icon="⌕︎" class="sec" id="btnRecoveryScan" type="button" data-i18n="recoveryScan">Scan Recovery Images</button>
@@ -705,6 +753,7 @@
 
   <details class="payload-tools">
     <summary class="secbtn" data-icon="⟳︎" data-i18n="recoveryBothTitle">Recovery - Flash On Both Slots</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
     <div class="row">
       <select id="recoveryBothSource" aria-label="Recovery image"></select>
       <button data-icon="⌕︎" class="sec" id="btnRecoveryBothScan" type="button" data-i18n="recoveryScan">Scan Recovery Images</button>
@@ -721,6 +770,7 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-payload" data-icon="▦︎" data-i18n="payloadTitle">Payload Dumper - Extract Images</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <select id="payloadSource" aria-label="Source"></select>
     <button data-icon="⌕︎" class="sec" id="btnPayloadScan" type="button" data-i18n="payloadScan">Scan Downloads</button>
@@ -743,6 +793,7 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-rdesupd" data-icon="⭫︎" data-i18n="rdesUpdTitle">rdes Updater</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <select id="rdesUpdRel" aria-label="Release"></select>
     <button data-icon="⌕︎" class="sec" id="btnRdesUpdFetch" type="button" data-i18n="rdesUpdFetch">Load Releases</button>
@@ -806,6 +857,11 @@
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="gappsTitle">Download GApps</summary>
     <div data-i18n="gappsHint"></div>
+  </details>
+
+  <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
+    <summary class="secbtn" data-icon="ⓘ︎" data-i18n="zamrTitle">zelect0r's Android Module Repositorys</summary>
+    <div data-i18n="insZamrText"></div>
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
@@ -875,6 +931,7 @@
 
 <details class="payload-tools" id="aboutSection">
   <summary class="secbtn" data-icon="ⓘ︎" data-i18n="aboutTitle">About rdes</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="about-banner">
     <img class="about-banner-img" src="banner.webp" alt="">
   </div>
@@ -955,6 +1012,20 @@ const I18N = {
     preflashLabelStock:`Stock image`,
     preflashLabelRootOn:`Root-on image`,
     preflashLabelBoot:`Boot image`,
+    zamrTitle:`zelect0r's Android Module Repositorys`,
+    zamrVersions:`versions available`,
+    modsUpdateInstall:`Install Update`,
+    zamrFetch:`Load Modules`,
+    zamrInstall:`Download & Install`,
+    zamrIdle:`No modules loaded.`,
+    zamrHint:`Loads the module index from ZAMR and installs the selected module via the active root solution (APatch, Magisk or KernelSU). It never flashes partitions and never reboots.`,
+    zamrConfirm:`Download and install this module: %s?`,
+    zamrOk:`OK - Module installed.`,
+    zamrErr:`Module install failed: %s`,
+    modsInstalled:`Installed Modules`,
+    modsEmpty:`No modules installed.`,
+    modsDisabled:`disabled`,
+    modsUpdates:`Updates`,
     invBtn:`Refresh List`,
     invEmpty:`No backups found.`,
     timelineHint:`Important events (root toggles, restores, keybox handoffs, recovery reflashes, OTA applies, hook updates, diff snapshots) are recorded with a timestamp in /data/adb/rdes/timeline.log. The list shows the newest 50 events. Filter by event type and clear the log with the buttons at the top.`,
@@ -964,6 +1035,7 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Official`,
     mirrorHint:`The mirror dropdown lists only mirrors that currently serve the selected file. It refreshes automatically when a file is chosen, is cached for 5 minutes and can be refreshed manually. The download uses the chosen mirror but is still verified against the official size and SHA-256.`,
+    insZamrText:`Load the module index from the zelect0r ZAMR repository (Load Modules). Choose a module; the version dropdown lists all GitHub releases of that module (draft, prerelease and debug builds are hidden), including the release file name. The status line shows the module name, current version and author, and below it the number of available versions. Installed modules can be reviewed via “Installed Modules”; available updates appear in their own “Updates” dropdown with an Install Update button. Download & Install downloads the selected module ZIP, verifies that it contains module.prop and installs it with the active root solution (APatch/Magisk/KernelSU). It never touches partitions and never reboots on its own; after a successful install a Reboot button appears so the module becomes active. All steps are shown live in the log window.`,
     updateCheck:`Check Update`,
     checkUpdateHint:`Checks the GitHub release feed for a newer rdes module version. Shows 'OK' when up to date, the newest version when an update exists, or an error when the network is unavailable.`,
     rdesUpdTitle:`rdes Updater`,
@@ -1373,6 +1445,20 @@ const I18N = {
     preflashLabelStock:`Stock-Image`,
     preflashLabelRootOn:`Root-On-Image`,
     preflashLabelBoot:`Boot-Image`,
+    zamrTitle:`zelect0r's Android-Modul-Repos`,
+    zamrVersions:`Versionen verfügbar`,
+    modsUpdateInstall:`Update installieren`,
+    zamrFetch:`Module laden`,
+    zamrInstall:`Herunterladen & Installieren`,
+    zamrIdle:`Keine Module geladen.`,
+    zamrHint:`Lädt den Modul-Index von ZAMR und installiert das gewählte Modul über die aktive Root-Lösung (APatch, Magisk oder KernelSU). Es flasht nie Partitionen und startet nicht neu.`,
+    zamrConfirm:`Dieses Modul herunterladen und installieren: %s?`,
+    zamrOk:`OK - Modul installiert.`,
+    zamrErr:`Modul-Installation fehlgeschlagen: %s`,
+    modsInstalled:`Installierte Module`,
+    modsEmpty:`Keine Module installiert.`,
+    modsDisabled:`deaktiviert`,
+    modsUpdates:`Updates`,
     invBtn:`Liste aktualisieren`,
     invEmpty:`Keine Backups gefunden.`,
     timelineHint:`Wichtige Ereignisse (Root-Umschaltungen, Restores, Keybox-Übergaben, Recovery-Reflashes, OTA-Anwendungen, Hook-Updates, Diff-Snapshots) werden mit Zeitstempel in /data/adb/rdes/timeline.log aufgezeichnet. Die Liste zeigt die neuesten 50 Ereignisse. Oben lässt sich nach Ereignistyp filtern und das Log leeren.`,
@@ -1382,6 +1468,7 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Offiziell`,
     mirrorHint:`Die Mirror-Auswahl zeigt nur Spiegel, die die gewählte Datei gerade ausliefern. Sie aktualisiert sich automatisch bei der Dateiauswahl, wird 5 Minuten gecacht und kann manuell aktualisiert werden. Der Download nutzt den gewählten Spiegel, wird aber weiterhin gegen offizielle Größe und SHA-256 geprüft.`,
+    insZamrText:`Lädt den Modul-Index aus dem zelect0r-ZAMR-Repository (Load Modules). Wähle ein Modul; das Versions-Dropdown listet alle GitHub-Releases des Moduls (draft-, prerelease- und Debug-Builds sind ausgeblendet), inkl. Dateiname. Die Statuszeile zeigt Modulname, aktuelle Version und Autor, darunter die Anzahl verfügbarer Versionen. Installierte Module lassen sich über “Installed Modules” prüfen; verfügbare Updates erscheinen im eigenen “Updates”-Dropdown mit einem Install-Update-Button. Download & Install lädt die gewählte Modul-ZIP herunter, prüft, dass sie module.prop enthält, und installiert sie mit der aktiven Root-Lösung (APatch/Magisk/KernelSU). Es fasst nie Partitionen an und startet nicht von selbst neu; nach erfolgreicher Installation erscheint ein Reboot-Button, damit das Modul aktiv wird. Alle Schritte werden live im Logfenster angezeigt.`,
     updateCheck:`Nach Update suchen`,
     checkUpdateHint:`Prüft den GitHub-Release-Feed auf eine neuere rdes-Modulversion. Zeigt 'OK', wenn aktuell, die neueste Version bei verfügbarem Update oder einen Fehler, wenn das Netzwerk nicht erreichbar ist.`,
     rdesUpdTitle:`rdes Updater`,
@@ -1791,6 +1878,20 @@ const I18N = {
     preflashLabelStock:`Image stock`,
     preflashLabelRootOn:`Image root-on`,
     preflashLabelBoot:`Image boot`,
+    zamrTitle:`Dépôt de modules Android de zelect0r`,
+    zamrVersions:`versions disponibles`,
+    modsUpdateInstall:`Installer la mise à jour`,
+    zamrFetch:`Charger les modules`,
+    zamrInstall:`Télécharger et installer`,
+    zamrIdle:`Aucun module chargé.`,
+    zamrHint:`Charge l'index des modules depuis ZAMR et installe le module sélectionné via la solution root active (APatch, Magisk ou KernelSU). Il ne flashe jamais de partitions et ne redémarre jamais.`,
+    zamrConfirm:`Télécharger et installer ce module : %s ?`,
+    zamrOk:`OK - Module installé.`,
+    zamrErr:`Échec de l'installation du module : %s`,
+    modsInstalled:`Modules installés`,
+    modsEmpty:`Aucun module installé.`,
+    modsDisabled:`désactivé`,
+    modsUpdates:`Mises à jour`,
     invBtn:`Actualiser la liste`,
     invEmpty:`Aucune sauvegarde trouvée.`,
     timelineHint:`Les événements importants (basculements du root, restaurations, transferts de keybox, reflashes de recovery, applications OTA, mises à jour du hook, instantanés diff) sont enregistrés avec un horodatage dans /data/adb/rdes/timeline.log. La liste montre les 50 derniers événements. Filtrez par type d'événement et videz le journal avec les boutons en haut.`,
@@ -1800,6 +1901,7 @@ const I18N = {
     otaMirrorLabel:`Miroir`,
     mirrorOfficial:`Officiel`,
     mirrorHint:`La liste miroir ne montre que les miroirs qui servent actuellement le fichier choisi. Elle se met à jour automatiquement au choix du fichier, est mise en cache 5 minutes et peut être actualisée manuellement. Le téléchargement utilise le miroir choisi mais reste vérifié contre la taille et le SHA-256 officiels.`,
+    insZamrText:`Charge l'index des modules depuis le dépôt ZAMR de zelect0r (Load Modules). Choisissez un module; la liste de versions affiche toutes les releases GitHub (draft, prerelease et builds debug masqués), avec le nom du fichier. La ligne de statut montre le nom, la version et l'auteur, et dessous le nombre de versions disponibles. Les modules installés se consultent via « Installed Modules »; les mises à jour apparaissent dans leur propre liste « Updates » avec un bouton Install Update. Download & Install télécharge le ZIP, vérifie la présence de module.prop et l'installe via la solution root active (APatch/Magisk/KernelSU). Il ne touche jamais aux partitions et ne redémarre pas seul; après succès, un bouton Reboot apparaît. Toutes les étapes sont visibles en direct dans le journal.`,
     updateCheck:`Vérifier les mises à jour`,
     checkUpdateHint:`Vérifie le flux de versions GitHub pour une version plus récente du module rdes. Affiche « OK » si à jour, la version la plus récente si une mise à jour existe, ou une erreur si le réseau est indisponible.`,
     rdesUpdTitle:`rdes Updater`,
@@ -2209,6 +2311,20 @@ const I18N = {
     preflashLabelStock:`Imagen stock`,
     preflashLabelRootOn:`Imagen root-on`,
     preflashLabelBoot:`Imagen boot`,
+    zamrTitle:`Repositorio de módulos Android de zelect0r`,
+    zamrVersions:`versiones disponibles`,
+    modsUpdateInstall:`Instalar actualización`,
+    zamrFetch:`Cargar módulos`,
+    zamrInstall:`Descargar e instalar`,
+    zamrIdle:`Ningún módulo cargado.`,
+    zamrHint:`Carga el índice de módulos de ZAMR e instala el módulo seleccionado mediante la solución root activa (APatch, Magisk o KernelSU). Nunca flashea particiones ni se reinicia.`,
+    zamrConfirm:`¿Descargar e instalar este módulo: %s?`,
+    zamrOk:`OK - Módulo instalado.`,
+    zamrErr:`Error al instalar el módulo: %s`,
+    modsInstalled:`Módulos instalados`,
+    modsEmpty:`Ningún módulo instalado.`,
+    modsDisabled:`desactivado`,
+    modsUpdates:`Actualizaciones`,
     invBtn:`Actualizar lista`,
     invEmpty:`No se encontraron copias de seguridad.`,
     timelineHint:`Los eventos importantes (cambios de root, restauraciones, traspasos de keybox, reflasheos de recovery, aplicaciones OTA, actualizaciones de hook, instantáneas diff) se registran con marca de tiempo en /data/adb/rdes/timeline.log. La lista muestra los 50 eventos más recientes. Filtre por tipo de evento y vacía el registro con los botones de arriba.`,
@@ -2218,6 +2334,7 @@ const I18N = {
     otaMirrorLabel:`Espejo`,
     mirrorOfficial:`Oficial`,
     mirrorHint:`La lista de espejos muestra solo los espejos que sirven actualmente el archivo elegido. Se actualiza automáticamente al elegir un archivo, se almacena en caché 5 minutos y puede actualizarse manualmente. La descarga usa el espejo elegido pero se sigue verificando contra el tamaño y SHA-256 oficiales.`,
+    insZamrText:`Carga el índice de módulos del repositorio ZAMR de zelect0r (Load Modules). Elige un módulo; el desplegable de versiones lista todos los releases de GitHub (se ocultan draft, prerelease y builds debug), incluido el nombre del archivo. La línea de estado muestra nombre, versión y autor, y debajo el número de versiones disponibles. Los módulos instalados se revisan con « Installed Modules »; las actualizaciones aparecen en su propio desplegable « Updates » con un botón Install Update. Download & Install descarga el ZIP, verifica que contenga module.prop y lo instala con la solución root activa (APatch/Magisk/KernelSU). Nunca toca particiones ni reinicia solo; tras el éxito aparece un botón Reboot. Todos los pasos se ven en vivo en el registro.`,
     updateCheck:`Buscar actualización`,
     checkUpdateHint:`Comprueba el feed de versiones de GitHub para una versión más reciente del módulo rdes. Muestra 'OK' si está actualizado, la versión más reciente si hay una actualización, o un error si la red no está disponible.`,
     rdesUpdTitle:`rdes Updater`,
@@ -2627,6 +2744,20 @@ const I18N = {
     preflashLabelStock:`Стоковое изображение`,
     preflashLabelRootOn:`Изображение с root`,
     preflashLabelBoot:`Загрузочное изображение`,
+    zamrTitle:`Репозиторий Android-модулей zelect0r`,
+    zamrVersions:`версий доступно`,
+    modsUpdateInstall:`Установить обновление`,
+    zamrFetch:`Загрузить модули`,
+    zamrInstall:`Скачать и установить`,
+    zamrIdle:`Модули не загружены.`,
+    zamrHint:`Загружает индекс модулей из ZAMR и устанавливает выбранный модуль через активное root-решение (APatch, Magisk или KernelSU). Никогда не прошивает разделы и не перезагружается.`,
+    zamrConfirm:`Скачать и установить этот модуль: %s?`,
+    zamrOk:`ОК - Модуль установлен.`,
+    zamrErr:`Сбой установки модуля: %s`,
+    modsInstalled:`Установленные модули`,
+    modsEmpty:`Модули не установлены.`,
+    modsDisabled:`отключен`,
+    modsUpdates:`Обновления`,
     invBtn:`Обновить список`,
     invEmpty:`Резервные копии не найдены.`,
     timelineHint:`Важные события (переключение root, восстановления, передача keybox, перепрошивка recovery, применение OTA, обновление хука, снимки diff) записываются с меткой времени в /data/adb/rdes/timeline.log. Список показывает последние 50 событий. Фильтруйте по типу события и очищайте журнал кнопками сверху.`,
@@ -2636,6 +2767,7 @@ const I18N = {
     otaMirrorLabel:`Зеркало`,
     mirrorOfficial:`Официальный`,
     mirrorHint:`Список зеркал показывает только зеркала, которые сейчас раздают выбранный файл. Он обновляется автоматически при выборе файла, кэшируется на 5 минут и может обновляться вручную. Загрузка использует выбранное зеркало, но по-прежнему проверяется по официальным размеру и SHA-256.`,
+    insZamrText:`Загружает индекс модулей из репозитория ZAMR zelect0r (Load Modules). Выберите модуль: выпадающий список версий показывает все релизы GitHub (черновики, пререлизы и debug-сборки скрыты), включая имя файла. Строка статуса показывает имя, версию и автора, ниже - количество доступных версий. Установленные модули просматриваются через « Installed Modules »; обновления появляются в собственном списке « Updates » с кнопкой Install Update. Download & Install скачивает ZIP, проверяет наличие module.prop и устанавливает его активным root-решением (APatch/Magisk/KernelSU). Никогда не касается разделов и не перезагружается сам; после успеха появляется кнопка Reboot. Все шаги видны в логе в реальном времени.`,
     updateCheck:`Проверить обновление`,
     checkUpdateHint:`Проверяет ленту релизов GitHub на наличие более новой версии модуля rdes. Показывает «OK», если актуально, последнюю версию при наличии обновления или ошибку, если сеть недоступна.`,
     rdesUpdTitle:`rdes Updater`,
@@ -3045,6 +3177,20 @@ const I18N = {
     preflashLabelStock:`Obraz stock`,
     preflashLabelRootOn:`Obraz root-on`,
     preflashLabelBoot:`Obraz boot`,
+    zamrTitle:`Repozytorium modułów Androida zelect0r`,
+    zamrVersions:`dostępne wersje`,
+    modsUpdateInstall:`Zainstaluj aktualizację`,
+    zamrFetch:`Wczytaj moduły`,
+    zamrInstall:`Pobierz i zainstaluj`,
+    zamrIdle:`Nie wczytano modułów.`,
+    zamrHint:`Wczytuje indeks modułów z ZAMR i instaluje wybrany moduł przez aktywne rozwiązanie root (APatch, Magisk lub KernelSU). Nigdy nie wgrywa partycji i nie restartuje.`,
+    zamrConfirm:`Pobrać i zainstalować ten moduł: %s?`,
+    zamrOk:`OK - Moduł zainstalowany.`,
+    zamrErr:`Nie udało się zainstalować modułu: %s`,
+    modsInstalled:`Zainstalowane moduły`,
+    modsEmpty:`Nie zainstalowano modułów.`,
+    modsDisabled:`wyłączony`,
+    modsUpdates:`Aktualizacje`,
     invBtn:`Odśwież listę`,
     invEmpty:`Nie znaleziono kopii zapasowych.`,
     timelineHint:`Ważne zdarzenia (przełączanie root, przywracanie, przekazanie keybox, ponowne wgranie recovery, zastosowanie OTA, aktualizacja hooka, migawki diff) są zapisywane ze znacznikiem czasu w /data/adb/rdes/timeline.log. Lista pokazuje 50 najnowszych zdarzeń. Filtruj według typu zdarzenia i wyczyść log przyciskami u góry.`,
@@ -3054,6 +3200,7 @@ const I18N = {
     otaMirrorLabel:`Lustro`,
     mirrorOfficial:`Oficjalny`,
     mirrorHint:`Lista luster pokazuje tylko lustra, które aktualnie udostępniają wybrany plik. Odświeża się automatycznie przy wyborze pliku, jest buforowana przez 5 minut i można ją odświeżyć ręcznie. Pobieranie używa wybranego lustra, ale nadal jest weryfikowane względem oficjalnego rozmiaru i SHA-256.`,
+    insZamrText:`Ładuje indeks modułów z repozytorium ZAMR zelect0r (Load Modules). Wybierz moduł; rozwijana lista wersji pokazuje wszystkie wydania GitHub (ukryte są draft, prerelease i buildy debug), łącznie z nazwą pliku. Linia statusu pokazuje nazwę, wersję i autora, a poniżej liczbę dostępnych wersji. Zainstalowane moduły można sprawdzić przez « Installed Modules »; aktualizacje pojawiają się we własnej liście « Updates » z przyciskiem Install Update. Download & Install pobiera ZIP, sprawdza obecność module.prop i instaluje go aktywnym rozwiązaniem root (APatch/Magisk/KernelSU). Nigdy nie dotyka partycji i nie restartuje sam; po sukcesie pojawia się przycisk Reboot. Wszystkie kroki są widoczne na żywo w logu.`,
     updateCheck:`Sprawdź aktualizację`,
     checkUpdateHint:`Sprawdza kanał wydań GitHub pod kątem nowszej wersji modułu rdes. Pokazuje 'OK', gdy jest aktualna, najnowszą wersję, gdy dostępna jest aktualizacja, lub błąd, gdy sieć jest niedostępna.`,
     rdesUpdTitle:`rdes Updater`,
@@ -3463,6 +3610,20 @@ const I18N = {
     preflashLabelStock:`Stock 镜像`,
     preflashLabelRootOn:`Root-on 镜像`,
     preflashLabelBoot:`引导镜像`,
+    zamrTitle:`zelect0r 的 Android 模块仓库`,
+    zamrVersions:`可用版本`,
+    modsUpdateInstall:`安装更新`,
+    zamrFetch:`加载模块`,
+    zamrInstall:`下载并安装`,
+    zamrIdle:`未加载模块。`,
+    zamrHint:`从 ZAMR 加载模块索引，并通过活动 root 解决方案（APatch、Magisk 或 KernelSU）安装所选模块。它绝不刷写分区，也绝不重启。`,
+    zamrConfirm:`下载并安装此模块：%s？`,
+    zamrOk:`OK - 模块已安装。`,
+    zamrErr:`模块安装失败：%s`,
+    modsInstalled:`已安装模块`,
+    modsEmpty:`未安装模块。`,
+    modsDisabled:`已禁用`,
+    modsUpdates:`更新`,
     invBtn:`刷新列表`,
     invEmpty:`未找到备份。`,
     timelineHint:`重要事件（Root 切换、恢复、Keybox 交接、Recovery 重刷、OTA 应用、Hook 更新、Diff 快照）会带时间戳记录在 /data/adb/rdes/timeline.log。列表显示最新的 50 个事件。 按事件类型筛选，并使用顶部按钮清空日志。`,
@@ -3472,6 +3633,7 @@ const I18N = {
     otaMirrorLabel:`镜像`,
     mirrorOfficial:`官方`,
     mirrorHint:`镜像下拉列表仅显示当前提供所选文件的镜像。选择文件时自动刷新，缓存 5 分钟，也可手动刷新。下载使用所选镜像，但仍会对照官方大小和 SHA-256 进行验证。`,
+    insZamrText:`从 zelect0r 的 ZAMR 仓库加载模块索引（Load Modules）。选择模块；版本下拉列表列出该模块的所有 GitHub 发布（草稿、预发布和 debug 构建已隐藏），含文件名。状态行显示名称、版本和作者，下方为可用版本数。已安装模块可通过“Installed Modules”查看；更新出现在独立的“Updates”下拉列表中，并带 Install Update 按钮。Download & Install 下载所选 ZIP，验证其包含 module.prop，并通过活动的 root 方案（APatch/Magisk/KernelSU）安装。它绝不触碰分区，也不会自行重启；成功后出现 Reboot 按钮。所有步骤在日志窗口中实时显示。`,
     updateCheck:`检查更新`,
     checkUpdateHint:`检查 GitHub 发布源是否有更新的 rdes 模块版本。显示“OK”表示已是最新，有更新时显示最新版本，网络不可用时显示错误。`,
     rdesUpdTitle:`rdes Updater`,
@@ -3881,6 +4043,20 @@ const I18N = {
     preflashLabelStock:`Stock-billede`,
     preflashLabelRootOn:`Root-on-billede`,
     preflashLabelBoot:`Boot-billede`,
+    zamrTitle:`zelect0r's Android-modul-repositorium`,
+    zamrVersions:`versioner tilgængelige`,
+    modsUpdateInstall:`Installer opdatering`,
+    zamrFetch:`Indlæs moduler`,
+    zamrInstall:`Download og installér`,
+    zamrIdle:`Ingen moduler indlæst.`,
+    zamrHint:`Indlæser modulindekset fra ZAMR og installerer den valgte modul via den aktive root-løsning (APatch, Magisk eller KernelSU). Den flasher aldrig partitioner og genstarter aldrig.`,
+    zamrConfirm:`Download og installer denne modul: %s?`,
+    zamrOk:`OK - Modul installeret.`,
+    zamrErr:`Modulinstallation mislykkedes: %s`,
+    modsInstalled:`Installerede moduler`,
+    modsEmpty:`Ingen moduler installeret.`,
+    modsDisabled:`deaktiveret`,
+    modsUpdates:`Opdateringer`,
     invBtn:`Opdater liste`,
     invEmpty:`Ingen sikkerhedskopier fundet.`,
     timelineHint:`Vigtige hændelser (root-skift, gendannelser, keybox-overdragelser, recovery-reflashes, OTA-applikationer, hook-opdateringer, diff-snapshots) registreres med tidsstempel i /data/adb/rdes/timeline.log. Listen viser de nyeste 50 hændelser. Filtrér efter hændelsestype, og tøm loggen med knapperne øverst.`,
@@ -3890,6 +4066,7 @@ const I18N = {
     otaMirrorLabel:`Spejl`,
     mirrorOfficial:`Officiel`,
     mirrorHint:`Spejlmenuen viser kun spejle, der lige nu serverer den valgte fil. Den opdateres automatisk ved filvalg, caches i 5 minutter og kan opdateres manuelt. Download bruger det valgte spejl, men verificeres stadig mod officiel størrelse og SHA-256.`,
+    insZamrText:`Indlæser modulindekset fra zelect0r's ZAMR-repository (Load Modules). Vælg et modul; versionsdropdownen viser alle GitHub-releases (draft, prerelease og debug-builds er skjult), inkl. filnavnet. Statuslinjen viser navn, version og forfatter, og derunder antallet af tilgængelige versioner. Installerede moduler kan ses via « Installed Modules »; opdateringer vises i deres egen « Updates »-liste med en Install Update-knap. Download & Install henter ZIP'en, kontrollerer at den indeholder module.prop, og installerer den med den aktive root-løsning (APatch/Magisk/KernelSU). Den rører aldrig partitioner og genstarter ikke selv; efter succes vises en Reboot-knap. Alle trin ses live i logvinduet.`,
     updateCheck:`Søg efter opdatering`,
     checkUpdateHint:`Tjekker GitHub-releasefeedet for en nyere rdes-modulversion. Viser 'OK', når den er opdateret, den nyeste version, når der er en opdatering, eller en fejl, når netværket ikke er tilgængeligt.`,
     rdesUpdTitle:`rdes Updater`,
@@ -4299,6 +4476,20 @@ const I18N = {
     preflashLabelStock:`Stock-kuva`,
     preflashLabelRootOn:`Root-on-kuva`,
     preflashLabelBoot:`Käynnistyskuva`,
+    zamrTitle:`zelect0r:n Android-moduulivarasto`,
+    zamrVersions:`versioita saatavilla`,
+    modsUpdateInstall:`Asenna päivitys`,
+    zamrFetch:`Lataa moduulit`,
+    zamrInstall:`Lataa ja asenna`,
+    zamrIdle:`Ei moduuleja ladattu.`,
+    zamrHint:`Lataa moduuli-indeksin ZAMR:stä ja asentaa valitun moduulin aktiivisen root-ratkaisun kautta (APatch, Magisk tai KernelSU). Se ei koskaan flashaa osioita eikä käynnistä uudelleen.`,
+    zamrConfirm:`Ladataanko ja asennetaanko tämä moduuli: %s?`,
+    zamrOk:`OK - Moduuli asennettu.`,
+    zamrErr:`Moduulin asennus epäonnistui: %s`,
+    modsInstalled:`Asennetut moduulit`,
+    modsEmpty:`Ei moduuleja asennettu.`,
+    modsDisabled:`poistettu käytöstä`,
+    modsUpdates:`Päivitykset`,
     invBtn:`Päivitä luettelo`,
     invEmpty:`Varmuuskopioita ei löytynyt.`,
     timelineHint:`Tärkeät tapahtumat (root-kytkennät, palautukset, keybox-siirrot, recovery-uudelleenflashaukset, OTA-sovellukset, hook-päivitykset, diff-kuvat) tallennetaan aikaleimalla tiedostoon /data/adb/rdes/timeline.log. Luettelo näyttää 50 uusinta tapahtumaa. Suodata tapahtumatyypin mukaan ja tyhjennä loki yläpainikkeilla.`,
@@ -4308,6 +4499,7 @@ const I18N = {
     otaMirrorLabel:`Peili`,
     mirrorOfficial:`Virallinen`,
     mirrorHint:`Peilivalikko näyttää vain peilit, jotka palvelevat valittua tiedostoa parhaillaan. Se päivittyy automaattisesti tiedoston valinnassa, tallennetaan välimuistiin 5 minuutiksi ja voidaan päivittää manuaalisesti. Lataus käyttää valittua peiliä, mutta se varmistetaan silti virallista kokoa ja SHA-256:ta vasten.`,
+    insZamrText:`Lataa moduuli-indeksin zelect0r'n ZAMR-säilöstä (Load Modules). Valitse moduuli; versioiden avattava luettelo näyttää kaikki GitHub-julkaisut (luonnokset, esijulkaisut ja debug-versiot piilotettu), mukaan lukien tiedostonimen. Tilarivi näyttää nimen, version ja tekijän, ja sen alla saatavilla olevien versioiden määrän. Asennetut moduulit voi tarkistaa kohdasta « Installed Modules »; päivitykset näkyvät omassa « Updates »-luettelossaan Install Update -painikkeella. Download & Install lataa ZIP:n, varmistaa että se sisältää module.prop:n, ja asentaa sen aktiivisella root-ratkaisulla (APatch/Magisk/KernelSU). Se ei koskaan kosketa osioita eikä käynnistä uudelleen itse; onnistumisen jälkeen ilmestyy Reboot-painike. Kaikki vaiheet näkyvät reaaliajassa loki-ikkunassa.`,
     updateCheck:`Tarkista päivitys`,
     checkUpdateHint:`Tarkistaa GitHub-julkaisusyötteen uudemman rdes-moduuliversion varalta. Näyttää 'OK', kun se on ajan tasalla, uusimman version, kun päivitys on olemassa, tai virheen, kun verkko ei ole käytettävissä.`,
     rdesUpdTitle:`rdes Updater`,
@@ -4717,6 +4909,20 @@ const I18N = {
     preflashLabelStock:`Εικόνα stock`,
     preflashLabelRootOn:`Εικόνα root-on`,
     preflashLabelBoot:`Εικόνα εκκίνησης`,
+    zamrTitle:`Αποθετήριο Android μονάδων του zelect0r`,
+    zamrVersions:`διαθέσιμες εκδόσεις`,
+    modsUpdateInstall:`Εγκατάσταση ενημέρωσης`,
+    zamrFetch:`Φόρτωση μονάδων`,
+    zamrInstall:`Λήψη και εγκατάσταση`,
+    zamrIdle:`Δεν φορτώθηκαν μονάδες.`,
+    zamrHint:`Φορτώνει τον δείκτη μονάδων από το ZAMR και εγκαθιστά την επιλεγμένη μονάδα μέσω της ενεργής λύσης root (APatch, Magisk ή KernelSU). Δεν κάνει ποτέ flash σε διαμερίσματα και δεν επανεκκινεί ποτέ.`,
+    zamrConfirm:`Λήψη και εγκατάσταση αυτής της μονάδας: %s;`,
+    zamrOk:`ΟΚ - Η μονάδα εγκαταστάθηκε.`,
+    zamrErr:`Απέτυχε η εγκατάσταση της μονάδας: %s`,
+    modsInstalled:`Εγκατεστημένες μονάδες`,
+    modsEmpty:`Δεν εγκαταστάθηκαν μονάδες.`,
+    modsDisabled:`απενεργοποιημένη`,
+    modsUpdates:`Ενημερώσεις`,
     invBtn:`Ενημέρωση λίστας`,
     invEmpty:`Δεν βρέθηκαν αντίγραφα ασφαλείας.`,
     timelineHint:`Τα σημαντικά συμβάντα (εναλλαγές root, επαναφορές, μεταφορές keybox, επαναφλασαρίσματα recovery, εφαρμογές OTA, ενημερώσεις hook, στιγμιότυπα diff) καταγράφονται με χρονική σήμανση στο /data/adb/rdes/timeline.log. Η λίστα δείχνει τα 50 πιο πρόσφατα συμβάντα. Φιλτράρετε κατά τύπο συμβάντος και καθαρίστε το αρχείο καταγραφής με τα κουμπιά πάνω.`,
@@ -4726,6 +4932,7 @@ const I18N = {
     otaMirrorLabel:`Καθρέφτης`,
     mirrorOfficial:`Επίσημο`,
     mirrorHint:`Το μενού καθρεφτών δείχνει μόνο καθρέφτες που εξυπηρετούν τώρα το επιλεγμένο αρχείο. Ανανεώνεται αυτόματα κατά την επιλογή αρχείου, αποθηκεύεται στην κρυφή μνήμη για 5 λεπτά και μπορεί να ανανεωθεί χειροκίνητα. Η λήψη χρησιμοποιεί τον επιλεγμένο καθρέφτη αλλά εξακολουθεί να επαληθεύεται ως προς το επίσημο μέγεθος και το SHA-256.`,
+    insZamrText:`Φορτώνει το ευρετήριο μονάδων από το αποθετήριο ZAMR του zelect0r (Load Modules). Επιλέξτε μια μονάδα· η αναπτυσσόμενη λίστα εκδόσεων εμφανίζει όλες τις εκδόσεις GitHub (τα draft, prerelease και τα debug builds είναι κρυμμένα), συμπεριλημβανομένου του ονόματος αρχείου. Η γραμμή κατάστασης δείχνει όνομα, έκδοση και συγγραφέα, και από κάτω τον αριθμό των διαθέσιμων εκδόσεων. Οι εγκατεστημένες μονάδες ελέγχονται μέσω « Installed Modules »· οι ενημερώσεις εμφανίζονται στη δική τους λίστα « Updates » με κουμπί Install Update. Το Download & Install κατεβάζει το ZIP, επαληθεύει ότι περιέχει module.prop και το εγκατιστά ει με την ενεργή λύση root (APatch/Magisk/KernelSU). Ποτέ δεν αγγίζει διαμερίσματα και δεν επανεκκινεί μόνο του από την επιτυχία εμφανίζεται κουμπί Reboot. Όλα τα βήματα φαίνονται ζωντανά στο παράθυρο καταγραφής.`,
     updateCheck:`Έλεγχος ενημερώσεων`,
     checkUpdateHint:`Ελέγχει τη ροή εκδόσεων GitHub για νεότερη έκδοση της ενότητας rdes. Εμφανίζει «OK» όταν είναι ενημερωμένη, την τελευταία έκδοση όταν υπάρχει ενημέρωση ή σφάλμα όταν το δίκτυο δεν είναι διαθέσιμο.`,
     rdesUpdTitle:`rdes Updater`,
@@ -5135,6 +5342,20 @@ const I18N = {
     preflashLabelStock:`Immagine stock`,
     preflashLabelRootOn:`Immagine root-on`,
     preflashLabelBoot:`Immagine boot`,
+    zamrTitle:`Repository di moduli Android di zelect0r`,
+    zamrVersions:`versioni disponibili`,
+    modsUpdateInstall:`Installa aggiornamento`,
+    zamrFetch:`Carica moduli`,
+    zamrInstall:`Scarica e installa`,
+    zamrIdle:`Nessun modulo caricato.`,
+    zamrHint:`Carica l'indice dei moduli da ZAMR e installa il modulo selezionato tramite la soluzione root attiva (APatch, Magisk o KernelSU). Non flashe mai partizioni e non riavvia mai.`,
+    zamrConfirm:`Scaricare e installare questo modulo: %s?`,
+    zamrOk:`OK - Modulo installato.`,
+    zamrErr:`Installazione del modulo non riuscita: %s`,
+    modsInstalled:`Moduli installati`,
+    modsEmpty:`Nessun modulo installato.`,
+    modsDisabled:`disattivato`,
+    modsUpdates:`Aggiornamenti`,
     invBtn:`Aggiorna elenco`,
     invEmpty:`Nessun backup trovato.`,
     timelineHint:`Gli eventi importanti (commutazioni root, ripristini, trasferimenti keybox, reflash recovery, applicazioni OTA, aggiornamenti hook, istantanee diff) vengono registrati con timestamp in /data/adb/rdes/timeline.log. L'elenco mostra gli ultimi 50 eventi. Filtra per tipo di evento e svuota il registro con i pulsanti in alto.`,
@@ -5144,6 +5365,7 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Ufficiale`,
     mirrorHint:`Il menu mirror mostra solo i mirror che servono attualmente il file selezionato. Si aggiorna automaticamente alla selezione del file, è memorizzato nella cache per 5 minuti e può essere aggiornato manualmente. Il download usa il mirror scelto ma viene comunque verificato contro dimensione e SHA-256 ufficiali.`,
+    insZamrText:`Carica l'indice dei moduli dal repository ZAMR di zelect0r (Load Modules). Scegli un modulo; l'elenco a discesa delle versioni mostra tutte le release GitHub (bozze, prerelease e build debug nascoste), incluso il nome del file. La riga di stato mostra nome, versione e autore, e sotto il numero di versioni disponibili. I moduli installati si controllano tramite « Installed Modules »; gli aggiornamenti appaiono nel proprio elenco « Updates » con un pulsante Install Update. Download & Install scarica lo ZIP, verifica che contenga module.prop e lo installa con la soluzione root attiva (APatch/Magisk/KernelSU). Non tocca mai le partizioni e non riavvia da solo; dopo il successo appare un pulsante Reboot. Tutti i passaggi sono visibili in tempo reale nella finestra di log.`,
     updateCheck:`Controlla aggiornamenti`,
     checkUpdateHint:`Controlla il feed delle release di GitHub per una versione più recente del modulo rdes. Mostra 'OK' se aggiornato, la versione più recente se esiste un aggiornamento, o un errore se la rete non è disponibile.`,
     rdesUpdTitle:`rdes Updater`,
@@ -5553,6 +5775,20 @@ const I18N = {
     preflashLabelStock:`Stockイメージ`,
     preflashLabelRootOn:`Root-onイメージ`,
     preflashLabelBoot:`ブートイメージ`,
+    zamrTitle:`zelect0r の Android モジュールリポジトリ`,
+    zamrVersions:`利用可能なバージョン`,
+    modsUpdateInstall:`アップデートをインストール`,
+    zamrFetch:`モジュールを読み込む`,
+    zamrInstall:`ダウンロードしてインストール`,
+    zamrIdle:`モジュールが読み込まれていません。`,
+    zamrHint:`ZAMR からモジュールインデックスを読み込み、アクティブな root ソリューション（APatch、Magisk、KernelSU）経由で選択したモジュールをインストールします。パーティションをフラッシュすることも、再起動することもありません。`,
+    zamrConfirm:`このモジュールをダウンロードしてインストールしますか？%s`,
+    zamrOk:`OK - モジュールをインストールしました。`,
+    zamrErr:`モジュールのインストールに失敗しました: %s`,
+    modsInstalled:`インストール済みモジュール`,
+    modsEmpty:`モジュールがインストールされていません。`,
+    modsDisabled:`無効`,
+    modsUpdates:`アップデート`,
     invBtn:`リストを更新`,
     invEmpty:`バックアップが見つかりません。`,
     timelineHint:`重要なイベント（Root 切り替え、復元、Keybox 譲渡、Recovery の再フラッシュ、OTA 適用、Hook 更新、Diff スナップショット）は /data/adb/rdes/timeline.log にタイムスタンプ付きで記録されます。リストは最新 50 件を表示します。 イベントタイプで絞り込み、上部のボタンでログをクリアできます。`,
@@ -5562,6 +5798,7 @@ const I18N = {
     otaMirrorLabel:`ミラー`,
     mirrorOfficial:`公式`,
     mirrorHint:`ミラードロップダウンには、選択したファイルを現在配信しているミラーのみが表示されます。ファイル選択時に自動更新され、5分間キャッシュされ、手動でも更新できます。ダウンロードは選択したミラーを使用しますが、公式のサイズとSHA-256に対して引き続き検証されます。`,
+    insZamrText:`zelect0r の ZAMR リポジトリからモジュールインデックスを読み込みます（Load Modules）。モジュールを選択すると、バージョン ドロップダウンにそのモジュールのすべての GitHub リリースが表示されます（draft・prerelease・debug ビルドは非表示）。ファイル名も併記されます。ステータス行には名前・バージョン・作者、その下に利用可能なバージョン数が表示されます。インストール済みモジュールは「Installed Modules」で確認でき、アップデートは専用の「Updates」ドロップダウンと Install Update ボタンで表示されます。Download & Install は選択した ZIP をダウンロードし、module.prop を含むことを検証して、アクティブな root ソリューション（APatch/Magisk/KernelSU）でインストールします。パーティションには触れず、自動再起動もしません。成功後は Reboot ボタンが表示されます。すべての手順はログウィンドウにリアルタイム表示されます。`,
     updateCheck:`更新を確認`,
     checkUpdateHint:`GitHubのリリースフィードで新しいrdesモジュールバージョンを確認します。最新なら「OK」、更新がある場合は最新バージョン、ネットワークが利用できない場合はエラーを表示します。`,
     rdesUpdTitle:`rdes Updater`,
@@ -5971,6 +6208,20 @@ const I18N = {
     preflashLabelStock:`Stock-image`,
     preflashLabelRootOn:`Root-on-image`,
     preflashLabelBoot:`Boot-image`,
+    zamrTitle:`zelect0r's Android-modulrepository`,
+    zamrVersions:`versies beschikbaar`,
+    modsUpdateInstall:`Update installeren`,
+    zamrFetch:`Modules laden`,
+    zamrInstall:`Downloaden en installeren`,
+    zamrIdle:`Geen modules geladen.`,
+    zamrHint:`Laadt de module-index van ZAMR en installeert de geselecteerde module via de actieve root-oplossing (APatch, Magisk of KernelSU). Het flasht nooit partities en herstart nooit.`,
+    zamrConfirm:`Deze module downloaden en installeren: %s?`,
+    zamrOk:`OK - Module geïnstalleerd.`,
+    zamrErr:`Module-installatie mislukt: %s`,
+    modsInstalled:`Geïnstalleerde modules`,
+    modsEmpty:`Geen modules geïnstalleerd.`,
+    modsDisabled:`uitgeschakeld`,
+    modsUpdates:`Updates`,
     invBtn:`Lijst vernieuwen`,
     invEmpty:`Geen back-ups gevonden.`,
     timelineHint:`Belangrijke gebeurtenissen (root-wisselingen, herstellingen, keybox-overdrachten, recovery-reflashes, OTA-toepassingen, hook-updates, diff-snapshots) worden met tijdstempel opgeslagen in /data/adb/rdes/timeline.log. De lijst toont de 50 nieuwste gebeurtenissen. Filter op gebeurtenistype en leeg het logboek met de knoppen bovenaan.`,
@@ -5980,6 +6231,7 @@ const I18N = {
     otaMirrorLabel:`Mirror`,
     mirrorOfficial:`Officieel`,
     mirrorHint:`De mirrorlijst toont alleen mirrors die het geselecteerde bestand nu bedienen. Hij vernieuwt automatisch bij bestandsselectie, wordt 5 minuten gecachet en kan handmatig worden vernieuwd. De download gebruikt de gekozen mirror maar wordt nog steeds geverifieerd tegen de officiële grootte en SHA-256.`,
+    insZamrText:`Laadt de module-index uit de ZAMR-repository van zelect0r (Load Modules). Kies een module; de versie-dropdown toont alle GitHub-releases (concepten, prereleases en debug-builds zijn verborgen), inclusief de bestandsnaam. De statusregel toont naam, versie en auteur, en daaronder het aantal beschikbare versies. Geïnstalleerde modules zijn te controleren via « Installed Modules »; updates verschijnen in hun eigen « Updates »-lijst met een Install Update-knop. Download & Install downloadt de ZIP, controleert dat deze module.prop bevat en installeert hem met de actieve root-oplossing (APatch/Magisk/KernelSU). Het raakt nooit partities aan en herstart niet zelf; na succes verschijnt een Reboot-knop. Alle stappen zijn live zichtbaar in het logvenster.`,
     updateCheck:`Controleer op updates`,
     checkUpdateHint:`Controleert de GitHub-releasefeed op een nieuwere rdes-moduleversie. Toont 'OK' als deze actueel is, de nieuwste versie als er een update is, of een fout als het netwerk niet beschikbaar is.`,
     rdesUpdTitle:`rdes Updater`,
@@ -6389,6 +6641,20 @@ const I18N = {
     preflashLabelStock:`Obraz stock`,
     preflashLabelRootOn:`Obraz root-on`,
     preflashLabelBoot:`Obraz boot`,
+    zamrTitle:`Repozitář Android modulů zelect0r`,
+    zamrVersions:`dostupné verze`,
+    modsUpdateInstall:`Nainstalovat aktualizaci`,
+    zamrFetch:`Načíst moduly`,
+    zamrInstall:`Stáhnout a nainstalovat`,
+    zamrIdle:`Nejsou načteny žádné moduly.`,
+    zamrHint:`Načte index modulů ze ZAMR a nainstaluje vybraný modul prostřednictvím aktivního root řešení (APatch, Magisk nebo KernelSU). Nikdy neflasheuje oddíly a nikdy nerestartuje.`,
+    zamrConfirm:`Stáhnout a nainstalovat tento modul: %s?`,
+    zamrOk:`OK - Modul nainstalován.`,
+    zamrErr:`Selhání instalace modulu: %s`,
+    modsInstalled:`Nainstalované moduly`,
+    modsEmpty:`Nejsou nainstalovány žádné moduly.`,
+    modsDisabled:`zakázán`,
+    modsUpdates:`Aktualizace`,
     invBtn:`Obnovit seznam`,
     invEmpty:`Nebyly nalezeny žádné zálohy.`,
     timelineHint:`Důležité události (přepínání root, obnovy, předání keybox, přeflashnutí recovery, aplikace OTA, aktualizace hooku, snímky diff) se zaznamenávají s časovým razítkem do /data/adb/rdes/timeline.log. Seznam zobrazuje 50 nejnovějších událostí. Filtrujte podle typu události a vyprázdněte protokol tlačítky nahoře.`,
@@ -6398,6 +6664,7 @@ const I18N = {
     otaMirrorLabel:`Zrcadlo`,
     mirrorOfficial:`Oficiální`,
     mirrorHint:`Rozbalovací nabídka zrcadel zobrazuje pouze zrcadla, která právě obsluhují vybraný soubor. Při výběru souboru se automaticky obnoví, je 5 minut ukládána do mezipaměti a lze ji obnovit ručně. Stahování používá vybrané zrcadlo, ale stále je ověřováno proti oficiální velikosti a SHA-256.`,
+    insZamrText:`Načte index modulů z úložiště ZAMR zelect0r (Load Modules). Vyberte modul; rozevírací seznam verzí zobrazí všechna vydání GitHub (koncepty, předběžná vydání a debug sestavení jsou skryta), včetně názvu souboru. Řádek stavu ukazuje název, verzi a autora a pod ním počet dostupných verzí. Nainstalované moduly lze zkontrolovat přes « Installed Modules »; aktualizace se objeví ve vlastním seznamu « Updates » s tlačítkem Install Update. Download & Install stáhne ZIP, ověří, že obsahuje module.prop, a nainstaluje jej aktivním root řešením (APatch/Magisk/KernelSU). Nikdy se nedotýká oddílů a nerestartuje sám; po úspěchu se objeví tlačítko Reboot. Všechny kroky jsou vidět živě v okně logu.`,
     updateCheck:`Zkontrolovat aktualizace`,
     checkUpdateHint:`Kontroluje kanál vydání GitHub na novější verzi modulu rdes. Zobrazí 'OK', pokud je aktuální, nejnovější verzi, pokud existuje aktualizace, nebo chybu, pokud není síť dostupná.`,
     rdesUpdTitle:`rdes Updater`,
@@ -6807,6 +7074,20 @@ const I18N = {
     preflashLabelStock:`स्टॉक इमेज`,
     preflashLabelRootOn:`रूट-ऑन इमेज`,
     preflashLabelBoot:`बूट इमेज`,
+    zamrTitle:`zelect0r का Android मॉड्यूल रिपॉज़िटरी`,
+    zamrVersions:`उपलब्ध संस्करण`,
+    modsUpdateInstall:`अपडेट इंस्टॉल करें`,
+    zamrFetch:`मॉड्यूल लोड करें`,
+    zamrInstall:`डाउनलोड करें और इंस्टॉल करें`,
+    zamrIdle:`कोई मॉड्यूल लोड नहीं हुआ।`,
+    zamrHint:`ZAMR से मॉड्यूल इंडेक्स लोड करता है और चयनित मॉड्यूल को सक्रिय root समाधान (APatch, Magisk या KernelSU) के माध्यम से इंस्टॉल करता है। यह कभी पार्टीशन फ्लैश नहीं करता और कभी रीबूट नहीं करता।`,
+    zamrConfirm:`क्या यह मॉड्यूल डाउनलोड करके इंस्टॉल करें: %s?`,
+    zamrOk:`ठीक है - मॉड्यूल इंस्टॉल हो गया।`,
+    zamrErr:`मॉड्यूल इंस्टॉल विफल: %s`,
+    modsInstalled:`इंस्टॉल किए गए मॉड्यूल`,
+    modsEmpty:`कोई मॉड्यूल इंस्टॉल नहीं हुआ।`,
+    modsDisabled:`अक्षम`,
+    modsUpdates:`अपडेट`,
     invBtn:`सूची ताज़ा करें`,
     invEmpty:`कोई बैकअप नहीं मिला।`,
     timelineHint:`महत्वपूर्ण घटनाएँ (root टॉगल, पुनर्स्थापन, keybox हस्तांतरण, recovery री-फ्लैश, OTA अनुप्रयोग, hook अद्यतन, diff स्नैपशॉट) टाइमस्टैम्प के साथ /data/adb/rdes/timeline.log में दर्ज की जाती हैं। सूची नवीनतम 50 घटनाएँ दिखाती है। घटना प्रकार से फ़िल्टर करें और ऊपर के बटन से लॉग साफ़ करें।`,
@@ -6816,6 +7097,7 @@ const I18N = {
     otaMirrorLabel:`मिरर`,
     mirrorOfficial:`आधिकारिक`,
     mirrorHint:`मिरर ड्रॉपडाउन केवल उन मिररों को दिखाता है जो चयनित फ़ाइल को अभी परोस रहे हैं। यह फ़ाइल चयन पर स्वतः ताज़ा होता है, 5 मिनट के लिए कैश होता है और मैन्युअल रूप से भी ताज़ा किया जा सकता है। डाउनलोड चयनित मिरर का उपयोग करता है लेकिन आधिकारिक आकार और SHA-256 के विरुद्ध सत्यापित होता है।`,
+    insZamrText:`zelect0r के ZAMR रिपॉज़िटरी से मॉड्यूल इंडेक्स लोड करता है (Load Modules)। कोई मॉड्यूल चुनें; वर्जन ड्रॉपडाउन उस मॉड्यूल के सभी GitHub रिलीज़ दिखाता है (draft, prerelease और debug बिल्ड छिपे हैं), फ़ाइल नाम सहित। स्टेटस लाइन नाम, वर्जन और लेखक दिखाती है, और उसके नीचे उपलब्ध वर्जनों की संख्या। इंस्टॉल किए गए मॉड्यूल « Installed Modules » से देखे जा सकते हैं; अपडेट अपनी « Updates » सूची में Install Update बटन के साथ दिखते हैं। Download & Install चुनी हुई ZIP डाउनलोड करता है, जाँचता है कि उसमें module.prop है, और उसे सक्रिय root समाधान (APatch/Magisk/KernelSU) से इंस्टॉल करता है। यह कभी पार्टीशन नहीं छूता और खुद रीबूट नहीं करता; सफलता के बाद Reboot बटन दिखता है। सभी चरण लॉग विंडो में लाइव दिखते हैं।`,
     updateCheck:`अपडेट जांचें`,
     checkUpdateHint:`नई rdes मॉड्यूल संस्करण के लिए GitHub रिलीज़ फ़ीड की जाँच करता है। अप-टू-डेट होने पर 'OK' दिखाता है, अपडेट होने पर नवीनतम संस्करण, या नेटवर्क अनुपलब्ध होने पर त्रुटि।`,
     rdesUpdTitle:`rdes Updater`,
@@ -7225,6 +7507,20 @@ const I18N = {
     preflashLabelStock:`صورة ستوك`,
     preflashLabelRootOn:`صورة روت-أون`,
     preflashLabelBoot:`صورة الإقلاع`,
+    zamrTitle:`مستودع وحدات Android لـ zelect0r`,
+    zamrVersions:`إصدارات متاحة`,
+    modsUpdateInstall:`تثبيت التحديث`,
+    zamrFetch:`تحميل الوحدات`,
+    zamrInstall:`تنزيل وتثبيت`,
+    zamrIdle:`لم يتم تحميل أي وحدات.`,
+    zamrHint:`يحملّ فهرس الوحدات من ZAMR ويثبّت الوحدة المحددة عبر حل root النشط (APatch أو Magisk أو KernelSU). لا يقوم أبداً بفلاش الأقسام ولا يعيد التشغيل.`,
+    zamrConfirm:`تنزيل وتثبيت هذه الوحدة: %s؟`,
+    zamrOk:`OK - تم تثبيت الوحدة.`,
+    zamrErr:`فشل تثبيت الوحدة: %s`,
+    modsInstalled:`الوحدات المثبتة`,
+    modsEmpty:`لم يتم تثبيت أي وحدات.`,
+    modsDisabled:`معطل`,
+    modsUpdates:`التحديثات`,
     invBtn:`تحديث القائمة`,
     invEmpty:`لم يتم العثور على نسخ احتياطية.`,
     timelineHint:`يتم تسجيل الأحداث المهمة (تبديل الجذر، الاستعادة، نقل keybox، إعادة الفلاش للـ recovery، تطبيق OTA، تحديثات الـ hook، لقطات diff) مع طابع زمني في /data/adb/rdes/timeline.log. تعرض القائمة آخر 50 حدثاً. قم بالتصفية حسب نوع الحدث وامسح السجل باستخدام الأزرار في الأعلى.`,
@@ -7234,6 +7530,7 @@ const I18N = {
     otaMirrorLabel:`المرآة`,
     mirrorOfficial:`رسمي`,
     mirrorHint:`تعرض قائمة المرايا المنسدلة فقط المرايا التي تخدم الملف المحدد الآن. يتم تحديثها تلقائياً عند اختيار ملف، ويتم تخزينها مؤقتاً لمدة 5 دقائق ويمكن تحديثها يدوياً. يستخدم التنزيل المرآة المختارة لكنه يظل متحققاً منه مقابل الحجم الرسمي و SHA-256.`,
+    insZamrText:`يحمل فهرس الوحدات من مستودع ZAMR الخاص بـ zelect0r (Load Modules). اختر وحدة؛ تعرض القائمة المنسدلة للإصدارات جميع إصدارات GitHub (تُخفى المسودات والإصدارات التجريبية وإصدارات debug)، بما في ذلك اسم الملف. يعرض سطر الحالة الاسم والإصدار والمؤلف، وتحته عدد الإصدارات المتاحة. يمكن مراجعة الوحدات المثبتة عبر « Installed Modules »؛ تظهر التحديثات في قائمة « Updates » الخاصة بها مع زر Install Update. يقوم Download & Install بتنزيل ZIP المحدد والتحقق من احتوائه على module.prop ويثبّته عبر حل root النشط (APatch/Magisk/KernelSU). لا يلمس الأقسام أبداً ولا يعيد التشغيل بنفسه؛ بعد النجاح يظهر زر Reboot. تظهر جميع الخطوات مباشرة في نافذة السجل.`,
     updateCheck:`تحقق من التحديثات`,
     checkUpdateHint:`يتحقق من خلاصة إصدارات GitHub للحصول على إصدار أحدث لوحدة rdes. يعرض «OK» عند التحديث ، وأحدث إصدار عند وجود تحديث ، أو خطأ عند تعذر الوصول إلى الشبكة.`,
     rdesUpdTitle:`rdes Updater`,
@@ -7643,6 +7940,20 @@ const I18N = {
     preflashLabelStock:`Imagem stock`,
     preflashLabelRootOn:`Imagem root-on`,
     preflashLabelBoot:`Imagem boot`,
+    zamrTitle:`Repositório de módulos Android do zelect0r`,
+    zamrVersions:`versões disponíveis`,
+    modsUpdateInstall:`Instalar atualização`,
+    zamrFetch:`Carregar módulos`,
+    zamrInstall:`Baixar e instalar`,
+    zamrIdle:`Nenhum módulo carregado.`,
+    zamrHint:`Carrega o índice de módulos do ZAMR e instala o módulo selecionado via solução root ativa (APatch, Magisk ou KernelSU). Nunca flasheia partições e nunca reinicia.`,
+    zamrConfirm:`Baixar e instalar este módulo: %s?`,
+    zamrOk:`OK - Módulo instalado.`,
+    zamrErr:`Falha ao instalar o módulo: %s`,
+    modsInstalled:`Módulos instalados`,
+    modsEmpty:`Nenhum módulo instalado.`,
+    modsDisabled:`desativado`,
+    modsUpdates:`Atualizações`,
     invBtn:`Atualizar lista`,
     invEmpty:`Nenhum backup encontrado.`,
     timelineHint:`Eventos importantes (alternâncias de root, restaurações, transferências de keybox, reflashes de recovery, aplicações OTA, atualizações de hook, instantâneos diff) são registrados com carimbo de data/hora em /data/adb/rdes/timeline.log. A lista mostra os 50 eventos mais recentes. Filtre por tipo de evento e limpe o registro com os botões no topo.`,
@@ -7652,6 +7963,7 @@ const I18N = {
     otaMirrorLabel:`Espelho`,
     mirrorOfficial:`Oficial`,
     mirrorHint:`O menu de espelhos mostra apenas espelhos que estão servindo o arquivo selecionado agora. Ele atualiza automaticamente na seleção do arquivo, fica em cache por 5 minutos e pode ser atualizado manualmente. O download usa o espelho escolhido, mas ainda é verificado contra o tamanho oficial e o SHA-256.`,
+    insZamrText:`Carrega o índice de módulos do repositório ZAMR do zelect0r (Load Modules). Escolha um módulo; o menu suspenso de versões lista todas as releases do GitHub (rascunhos, prereleases e builds debug ficam ocultos), incluindo o nome do arquivo. A linha de status mostra nome, versão e autor, e abaixo o número de versões disponíveis. Módulos instalados podem ser revisados via « Installed Modules »; atualizações aparecem na própria lista « Updates » com um botão Install Update. Download & Install baixa o ZIP, verifica que ele contém module.prop e o instala com a solução root ativa (APatch/Magisk/KernelSU). Nunca toca em partições e não reinicia sozinho; após o sucesso, aparece um botão Reboot. Todas as etapas são visíveis ao vivo na janela de log.`,
     updateCheck:`Verificar atualizações`,
     checkUpdateHint:`Verifica o feed de releases do GitHub para uma versão mais recente do módulo rdes. Mostra 'OK' se estiver atualizado, a versão mais recente se houver uma atualização, ou um erro se a rede não estiver disponível.`,
     rdesUpdTitle:`rdes Updater`,
@@ -8061,6 +8373,20 @@ const I18N = {
     preflashLabelStock:`Gambar stock`,
     preflashLabelRootOn:`Gambar root-on`,
     preflashLabelBoot:`Gambar boot`,
+    zamrTitle:`Repositori modul Android zelect0r`,
+    zamrVersions:`versi tersedia`,
+    modsUpdateInstall:`Pasang pembaruan`,
+    zamrFetch:`Muat modul`,
+    zamrInstall:`Unduh dan pasang`,
+    zamrIdle:`Tidak ada modul dimuat.`,
+    zamrHint:`Memuat indeks modul dari ZAMR dan memasang modul yang dipilih melalui solusi root aktif (APatch, Magisk, atau KernelSU). Tidak pernah memflashe partisi dan tidak pernah me-restart.`,
+    zamrConfirm:`Unduh dan pasang modul ini: %s?`,
+    zamrOk:`OK - Modul dipasang.`,
+    zamrErr:`Gagal memasang modul: %s`,
+    modsInstalled:`Modul terpasang`,
+    modsEmpty:`Tidak ada modul terpasang.`,
+    modsDisabled:`dinonaktifkan`,
+    modsUpdates:`Pembaruan`,
     invBtn:`Segarkan daftar`,
     invEmpty:`Tidak ada cadangan ditemukan.`,
     timelineHint:`Peristiwa penting (toggle root, pemulihan, serah terima keybox, reflash recovery, penerapan OTA, pembaruan hook, snapshot diff) dicatat dengan stempel waktu di /data/adb/rdes/timeline.log. Daftar menampilkan 50 peristiwa terbaru. Saring menurut jenis peristiwa dan kosongkan log dengan tombol di atas.`,
@@ -8070,6 +8396,7 @@ const I18N = {
     otaMirrorLabel:`Cermin`,
     mirrorOfficial:`Resmi`,
     mirrorHint:`Dropdown cermin hanya menampilkan cermin yang sedang melayani berkas terpilih. Diperbarui otomatis saat berkas dipilih, di-cache selama 5 menit dan dapat diperbarui manual. Unduhan menggunakan cermin yang dipilih tetapi tetap diverifikasi terhadap ukuran resmi dan SHA-256.`,
+    insZamrText:`Memuat indeks modul dari repositori ZAMR milik zelect0r (Load Modules). Pilih modul; dropdown versi menampilkan semua rilis GitHub (draft, prerelease, dan build debug disembunyikan), termasuk nama berkasnya. Baris status menampilkan nama, versi, dan penulis, serta di bawahnya jumlah versi yang tersedia. Modul terpasang dapat diperiksa melalui « Installed Modules »; pembaruan muncul di daftar « Updates » sendiri dengan tombol Install Update. Download & Install mengunduh ZIP terpilih, memverifikasi bahwa berisi module.prop, dan memasangnya dengan solusi root aktif (APatch/Magisk/KernelSU). Tidak pernah menyentuh partisi dan tidak me-restart sendiri; setelah berhasil muncul tombol Reboot. Semua langkah terlihat langsung di jendela log.`,
     updateCheck:`Periksa pembaruan`,
     checkUpdateHint:`Memeriksa feed rilis GitHub untuk versi modul rdes yang lebih baru. Menampilkan 'OK' jika sudah terbaru, versi terbaru jika ada pembaruan, atau kesalahan jika jaringan tidak tersedia.`,
     rdesUpdTitle:`rdes Updater`,
@@ -8479,6 +8806,20 @@ const I18N = {
     preflashLabelStock:`스톡 이미지`,
     preflashLabelRootOn:`루트-온 이미지`,
     preflashLabelBoot:`부트 이미지`,
+    zamrTitle:`zelect0r의 Android 모듈 저장소`,
+    zamrVersions:`사용 가능한 버전`,
+    modsUpdateInstall:`업데이트 설치`,
+    zamrFetch:`모듈 로드`,
+    zamrInstall:`다운로드 및 설치`,
+    zamrIdle:`로드된 모듈이 없습니다.`,
+    zamrHint:`ZAMR에서 모듈 인덱스를 로드하고 활성 root 솔루션(APatch, Magisk, KernelSU)을 통해 선택한 모듈을 설치합니다. 파티션을 플래시하거나 재부팅하지 않습니다.`,
+    zamrConfirm:`이 모듈을 다운로드하여 설치하시겠습니까? %s`,
+    zamrOk:`OK - 모듈이 설치되었습니다.`,
+    zamrErr:`모듈 설치 실패: %s`,
+    modsInstalled:`설치된 모듈`,
+    modsEmpty:`설치된 모듈이 없습니다.`,
+    modsDisabled:`비활성화됨`,
+    modsUpdates:`업데이트`,
     invBtn:`목록 새로고침`,
     invEmpty:`백업을 찾을 수 없습니다.`,
     timelineHint:`중요 이벤트(Root 토글, 복원, Keybox 인계, Recovery 재플래시, OTA 적용, Hook 업데이트, Diff 스냅샷)는 /data/adb/rdes/timeline.log에 타임스탬프와 함께 기록됩니다. 목록은 최신 50개 이벤트를 표시합니다. 이벤트 유형으로 필터링하고 상단 버튼으로 로그를 지웁니다.`,
@@ -8488,6 +8829,7 @@ const I18N = {
     otaMirrorLabel:`미러`,
     mirrorOfficial:`공식`,
     mirrorHint:`미러 드롭다운에는 현재 선택한 파일을 제공하는 미러만 표시됩니다. 파일 선택 시 자동으로 새로고침되며 5분 동안 캐시되고 수동 새로고침도 가능합니다. 다운로드는 선택한 미러를 사용하지만 공식 크기와 SHA-256에 대해 계속 검증됩니다.`,
+    insZamrText:`저5장소에서 모듈을 불러올맕니다(Load Modules). 모듈 선택 시 버전 목록에 GitHub 릴리스가 표시됩니다(초안·프리리릴리스·debug 제외). 상태 줄에 이름/버전/저자가, 아래에 사용 가능한 버전 수가 표시됩니다. 설치된 모듈은 Installed Modules, 업데이트는 Updates 목록과 Install Update 버튼으로 확인합니다. Download & Install은 ZIP을 내려받아 module.prop를 확인 후 활성 root 솔루션(APatch/Magisk/KernelSU)으로 설치합니다. 파티션을 건드리지 않으며 자동 재부팅 없음. 성공 후 Reboot 버튼.`,
     updateCheck:`업데이트 확인`,
     checkUpdateHint:`GitHub 릴리스 피드에서 최신 rdes 모뒈 버전을 확인합니다. 최신이면 'OK'를 표시하고, 업데이트가 있으면 최신 버전을 표시하며, 네트워크를 사용할 수 없으면 오류를 표시합니다.`,
     rdesUpdTitle:`rdes Updater`,
@@ -8897,6 +9239,20 @@ const I18N = {
     preflashLabelStock:`Stock görüntüsü`,
     preflashLabelRootOn:`Root-on görüntüsü`,
     preflashLabelBoot:`Boot görüntüsü`,
+    zamrTitle:`zelect0r'ın Android modül deposu`,
+    zamrVersions:`mevcut sürümler`,
+    modsUpdateInstall:`Güncellemeyi kur`,
+    zamrFetch:`Modülleri yükle`,
+    zamrInstall:`İndir ve kur`,
+    zamrIdle:`Modül yüklenmedi.`,
+    zamrHint:`Modül dizinini ZAMR'dan yükler ve seçilen modülü aktif root çözümü (APatch, Magisk veya KernelSU) üzerinden kurar. Asla bölüm flashlamaz ve asla yeniden başlatmaz.`,
+    zamrConfirm:`Bu modül indirilip kurulsun mu: %s?`,
+    zamrOk:`OK - Modül kuruldu.`,
+    zamrErr:`Modül kurulumu başarısız: %s`,
+    modsInstalled:`Kurulu modüller`,
+    modsEmpty:`Kurulu modül yok.`,
+    modsDisabled:`devre dışı`,
+    modsUpdates:`Güncellemeler`,
     invBtn:`Listeyi yenile`,
     invEmpty:`Yedek bulunamadı.`,
     timelineHint:`Önemli olaylar (root geçişleri, geri yüklemeler, keybox devirleri, recovery yeniden flashları, OTA uygulamaları, hook güncellemeleri, diff anlık görüntüleri) /data/adb/rdes/timeline.log içine zaman damgasıyla kaydedilir. Liste en yeni 50 olayı gösterir. Olay türüne göre filtreleyin ve üstteki düğmelerle günlüğü temizleyin.`,
@@ -8906,6 +9262,7 @@ const I18N = {
     otaMirrorLabel:`Yansıtıcı`,
     mirrorOfficial:`Resmî`,
     mirrorHint:`Yansıtıcı açılır menüsü yalnızca seçilen dosyayı şu anda sunan yansıtıcıları gösterir. Dosya seçiminde otomatik yenilenir, 5 dakika önbelleğe alınır ve elle yenilenebilir. İndirme seçilen yansıtıcıyı kullanır ancak resmî boyut ve SHA-256'ya karşı doğrulanmaya devam eder.`,
+    insZamrText:`zelect0r'ın ZAMR deposundan modül dizinini yükler (Load Modules). Bir modül seçin; sürüm açılır listesi o modülün tüm GitHub sürümlerini gösterir (taslaklar, ön sürümler ve debug yapıları gizlenir), dosya adı dâhil. Durum satırı ad, sürüm ve yazarı, altında ise mevcut sürüm sayısını gösterir. Yüklü modüller « Installed Modules » ile incelenebilir; güncellemeler kendi « Updates » listesinde Install Update düğmesiyle görünür. Download & Install seçilen ZIP'i indirir, module.prop içerdiğini doğrular ve etkin root çözümüyle (APatch/Magisk/KernelSU) kurar. Asla bölümlere dokunmaz ve kendiliğinden yeniden başlatmaz; başarıdan sonra Reboot düğmesi görünür. Tüm adımlar günlük penceresinde canlı olarak görünür.`,
     updateCheck:`Güncelleme kontrolü`,
     checkUpdateHint:`GitHub sürüm akışını daha yeni bir rdes modül sürümü için kontrol eder. Güncelse 'OK' gösterir, güncelleme varsa en yeni sürümü, ağ kullanılamıyorsa bir hata gösterir.`,
     rdesUpdTitle:`rdes Updater`,
@@ -9315,6 +9672,20 @@ const I18N = {
     preflashLabelStock:`Stock-bild`,
     preflashLabelRootOn:`Root-on-bild`,
     preflashLabelBoot:`Startbild`,
+    zamrTitle:`zelect0r:s Android-modulrepo`,
+    zamrVersions:`tillgängliga versioner`,
+    modsUpdateInstall:`Installera uppdatering`,
+    zamrFetch:`Ladda moduler`,
+    zamrInstall:`Ladda ner och installera`,
+    zamrIdle:`Inga moduler inlästa.`,
+    zamrHint:`Laddar modulindexen från ZAMR och installerar den valda modulen via den aktiva root-lösningen (APatch, Magisk eller KernelSU). Den flasher aldrig partitioner och startar aldrig om.`,
+    zamrConfirm:`Ladda ner och installera denna modul: %s?`,
+    zamrOk:`OK - Modul installerad.`,
+    zamrErr:`Modulinstallationen misslyckades: %s`,
+    modsInstalled:`Installerade moduler`,
+    modsEmpty:`Inga moduler installerade.`,
+    modsDisabled:`inaktiverad`,
+    modsUpdates:`Uppdateringar`,
     invBtn:`Uppdatera lista`,
     invEmpty:`Inga säkerhetskopior hittades.`,
     timelineHint:`Viktiga händelser (root-växlingar, återställningar, keybox-överlämningar, recovery-reflashar, OTA-tillämpningar, hook-uppdateringar, diff-ögonblicksbilder) registreras med tidsstämpel i /data/adb/rdes/timeline.log. Listan visar de 50 senaste händelserna. Filtrera efter händelsetyp och töm loggen med knapparna överst.`,
@@ -9324,6 +9695,7 @@ const I18N = {
     otaMirrorLabel:`Spegel`,
     mirrorOfficial:`Officiell`,
     mirrorHint:`Spegelmenyn visar bara speglar som just nu serverar den valda filen. Den uppdateras automatiskt vid filval, cachelagras i 5 minuter och kan uppdateras manuellt. Nedladdningen använder den valda spegeln men verifieras fortfarande mot officiell storlek och SHA-256.`,
+    insZamrText:`Laddar modulindexet från zelect0r:s ZAMR-repositorium (Load Modules). Välj en modul; versionslistan visar alla GitHub-utgåvor (utkast, förhandsversioner och debug-byggen är dolda), inklusive filnamnet. Statusraden visar namn, version och författare, och därunder antalet tillgängliga versioner. Installerade moduler kan granskas via « Installed Modules »; uppdateringar visas i sin egen « Updates »-lista med en Install Update-knapp. Download & Install hämtar ZIP-filen, verifierar att den innehåller module.prop och installerar den med den aktiva root-lösningen (APatch/Magisk/KernelSU). Den rör aldrig partitioner och startar inte om själv; efter framgång visas en Reboot-knapp. Alla steg syns live i loggfönstret.`,
     updateCheck:`Sök uppdatering`,
     checkUpdateHint:`Kontrollerar GitHub-släppflödet för en nyare rdes-modulversion. Visar 'OK' när den är aktuell, den senaste versionen när en uppdatering finns, eller ett fel när nätverket inte är tillgängligt.`,
     rdesUpdTitle:`rdes Updater`,
@@ -9733,6 +10105,20 @@ const I18N = {
     preflashLabelStock:`Stock-bilde`,
     preflashLabelRootOn:`Root-on-bilde`,
     preflashLabelBoot:`Oppstartsbilde`,
+    zamrTitle:`zelect0r sitt Android-modulrepositorium`,
+    zamrVersions:`tilgjengelige versjoner`,
+    modsUpdateInstall:`Installer oppdatering`,
+    zamrFetch:`Last inn moduler`,
+    zamrInstall:`Last ned og installer`,
+    zamrIdle:`Ingen moduler lastet inn.`,
+    zamrHint:`Laster modulindeksen fra ZAMR og installerer den valgte modulen via den aktive root-løsningen (APatch, Magisk eller KernelSU). Den flasher aldri partisjoner og starter aldri på nytt.`,
+    zamrConfirm:`Last ned og installer denne modulen: %s?`,
+    zamrOk:`OK - Modul installert.`,
+    zamrErr:`Modulinstallasjonen mislyktes: %s`,
+    modsInstalled:`Installerte moduler`,
+    modsEmpty:`Ingen moduler installert.`,
+    modsDisabled:`deaktivert`,
+    modsUpdates:`Oppdateringer`,
     invBtn:`Oppdater liste`,
     invEmpty:`Ingen sikkerhetskopier funnet.`,
     timelineHint:`Viktige hendelser (root-vekslinger, gjenopprettinger, keybox-overføringer, recovery-reflash, OTA-anvendelser, hook-oppdateringer, diff-øyeblikksbilder) registreres med tidsstempel i /data/adb/rdes/timeline.log. Listen viser de 50 nyeste hendelsene. Filtrer på hendelsestype og tøm loggen med knappene øverst.`,
@@ -9742,6 +10128,7 @@ const I18N = {
     otaMirrorLabel:`Speil`,
     mirrorOfficial:`Offisiell`,
     mirrorHint:`Speilmenyen viser bare speil som serverer den valgte filen akkurat nå. Den oppdateres automatisk ved filvalg, mellomlagres i 5 minutter og kan oppdateres manuelt. Nedlastingen bruker det valgte speilet, men verifiseres fortsatt mot offisiell størrelse og SHA-256.`,
+    insZamrText:`Laster modulindeksen fra zelect0r sitt ZAMR-repositorium (Load Modules). Velg en modul; versjonslisten viser alle GitHub-utgivelser (utkast, forhåndsversjoner og debug-bygg er skjult), inkludert filnavnet. Statuslinjen viser navn, versjon og forfatter, og under antallet tilgjengelige versjoner. Installerte moduler kan gjennomgås via « Installed Modules »; oppdateringer vises i sin egen « Updates »-liste med en Install Update-knapp. Download & Install laster ned ZIP-en, verifiserer at den inneholder module.prop, og installerer den med den aktive root-løsningen (APatch/Magisk/KernelSU). Den berører aldri partisjoner og starter ikke om selv; etter suksess vises en Reboot-knapp. Alle steg vises live i loggvinduet.`,
     updateCheck:`Søk etter oppdatering`,
     checkUpdateHint:`Sjekker GitHub-utgivelsesstrømmen for en nyere rdes-modulversjon. Viser 'OK' når den er oppdatert, den nyeste versjonen når det finnes en oppdatering, eller en feil når nettverket ikke er tilgjengelig.`,
     rdesUpdTitle:`rdes Updater`,
@@ -10151,6 +10538,20 @@ const I18N = {
     preflashLabelStock:`Стокове зображення`,
     preflashLabelRootOn:`Зображення з root`,
     preflashLabelBoot:`Завантажувальне зображення`,
+    zamrTitle:`Репозиторій Android-модулів zelect0r`,
+    zamrVersions:`доступні версії`,
+    modsUpdateInstall:`Встановити оновлення`,
+    zamrFetch:`Завантажити модулі`,
+    zamrInstall:`Завантажити й встановити`,
+    zamrIdle:`Модулі не завантажено.`,
+    zamrHint:`Завантажує індекс модулів із ZAMR і встановлює вибраний модуль через активне root-рішення (APatch, Magisk або KernelSU). Ніколи не прошиває розділи й не перезавантажується.`,
+    zamrConfirm:`Завантажити й встановити цей модуль: %s?`,
+    zamrOk:`ОК - Модуль встановлено.`,
+    zamrErr:`Помилка встановлення модуля: %s`,
+    modsInstalled:`Встановлені модулі`,
+    modsEmpty:`Модулі не встановлено.`,
+    modsDisabled:`вимкнено`,
+    modsUpdates:`Оновлення`,
     invBtn:`Оновити список`,
     invEmpty:`Резервні копії не знайдено.`,
     timelineHint:`Важливі події (перемикання root, відновлення, передача keybox, перепрошивка recovery, застосування OTA, оновлення хука, знімки diff) записуються з позначкою часу в /data/adb/rdes/timeline.log. Список показує останні 50 подій. Фільтруйте за типом події та очищайте журнал кнопками вгорі.`,
@@ -10160,6 +10561,7 @@ const I18N = {
     otaMirrorLabel:`Дзеркало`,
     mirrorOfficial:`Офіційний`,
     mirrorHint:`Спадний список дзеркал показує лише дзеркала, які зараз роздають вибраний файл. Він оновлюється автоматично під час вибору файла, кешується на 5 хвилин і може оновлюватися вручну. Завантаження використовує вибране дзеркало, але все одно перевіряється за офіційними розміром та SHA-256.`,
+    insZamrText:`Завантажує індекс модулів із репозиторію ZAMR від zelect0r (Load Modules). Виберіть модуль: випадний список версій показує всі релізи GitHub (чернетки, пререлізи та debug-збірки приховано), включно з назвою файлу. Рядок статусу показує назву, версію та автора, а нижче - кількість доступних версій. Встановлені модулі можна переглянути через « Installed Modules »; оновлення з'являються у власному списку « Updates » з кнопкою Install Update. Download & Install завантажує обраний ZIP, перевіряє, що він містить module.prop, і встановлює його активним root-рішенням (APatch/Magisk/KernelSU). Ніколи не торкається розділів і не перезавантажується сам; після успіху з'являється кнопка Reboot. Усі кроки видно в реальному часі у вікні журналу.`,
     updateCheck:`Перевірити оновлення`,
     checkUpdateHint:`Перевіряє стрічку релізів GitHub на наявність новішої версії модуля rdes. Показує «OK», якщо актуально, останню версію за наявності оновлення або помилку, якщо мережа недоступна.`,
     rdesUpdTitle:`rdes Updater`,
@@ -10555,6 +10957,24 @@ document.addEventListener('click', function (e) {
   }
 }, true);
 const msg = document.getElementById('msg');
+
+// Compact view (default on): opening a top-level section closes all others.
+// Delegated and written for maximum WebView compatibility (no closest()).
+document.addEventListener('click', function (e) {
+  var el = e.target;
+  while (el && el.tagName !== 'SUMMARY') el = el.parentNode;
+  if (!el) return;
+  var d = el.parentNode;
+  if (!d || d.tagName !== 'DETAILS') return;
+  if (d.parentNode && d.parentNode.tagName === 'DETAILS') return; // nested
+  var all = document.getElementsByTagName('details');
+  for (var i = 0; i < all.length; i++) {
+    var o = all[i];
+    if (o === d) continue;
+    if (o.parentNode && o.parentNode.tagName === 'DETAILS') continue; // nested
+    o.open = false;
+  }
+});
 let msgTimer = null;
 const statusBox = document.getElementById('status');
 const rawBox = document.getElementById('raw');
@@ -11128,6 +11548,8 @@ function localizeOut(raw) {
   if (s === 'SYSUPD_NO_APATCH') return t('sysupdNoApatch');
   if (s === 'SYSUPD_NO_BOOT' || s === 'SYSUPD_BOOT_INVALID') return t('sysupdBootInvalid');
   if (s === 'SYSUPD_BOOT_VERIFY') return t('sysupdVerifyFailed');
+  if (s === 'OK_ZAMR_INSTALLED') return t('zamrOk');
+  if (/^ZAMR_/.test(s)) return t('zamrErr', s.replace(/^ZAMR_/, ''));
   if (s === 'LOG_UNKNOWN' || s === 'LOG_MISSING') return t('logMissing');
   if (/^SYSUPD_[A-Z_]+$/.test(s)) return t('otaErr', s);
   if (s === 'BAD_MIRROR') return t('otaErr', s);
@@ -11394,9 +11816,10 @@ document.getElementById('btnRefresh').onclick = () => refresh(false);
 document.getElementById('btnDoctor').onclick = () => doctor();
 
 // Compact view: when enabled, opening a top-level section closes all others.
-let compactMode = false;
+let compactMode = true;
 const btnCompact = document.getElementById('btnCompact');
 const topDetails = [...document.querySelectorAll('details')].filter(d => !d.closest('details'));
+btnCompact.classList.toggle('active', compactMode);
 btnCompact.onclick = () => {
   compactMode = !compactMode;
   btnCompact.classList.toggle('active', compactMode);
@@ -13752,6 +14175,198 @@ async function autoCheckRdesUpdate() {
   } catch (e) { /* network failures stay silent */ }
 }
 
+// --- ZAMR repository: load module index and install via the active root ------
+const zamrModule = document.getElementById('zamrModule');
+async function loadZamr() {
+  busy(true);
+  try {
+    payloadMsg(await execRoot(HELPER + ' zamr-fetch'));
+    const raw = payloadMsg(await execRoot(HELPER + ' zamr-list'));
+    const m = raw.match(/COUNT=(\d+) LIST=([A-Za-z0-9+/=]+)/);
+    zamrModule.innerHTML = '';
+    const n = m ? Number(m[1]) : 0;
+    if (!n) { zamrModule.appendChild(new Option(t('none'), '')); return; }
+    decodeB64(m[2]).split('\n').filter(Boolean).forEach((line, i) => {
+      const p = line.split('\t');
+      if (p.length < 7) return;
+      const o = new Option(p[1] + ' ' + p[2] + ' · ' + p[4], String(i + 1));
+      o.title = p[3];
+      zamrModule.appendChild(o);
+    });
+    showZamrInfo();
+    loadZamrVersions();
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+document.getElementById('btnZamrFetch').onclick = () => loadZamr();
+zamrModule.onchange = () => { showZamrInfo(); loadZamrVersions(); };
+const zamrLog = document.getElementById('zamrLog');
+const btnZamrReboot = document.getElementById('btnZamrReboot');
+let zamrTimer = null;
+let zamrPoll = 0;
+async function showZamrProgress() {
+  let s = {};
+  try {
+    const rawS = payloadMsg(await execRoot(HELPER + ' zamr-status'));
+    const rawL = payloadMsg(await execRoot(HELPER + ' zamr-log'));
+    const lm = rawL.match(/LOG_B64=([A-Za-z0-9+/=]+)/);
+    if (lm) {
+      zamrLog.textContent = decodeB64(lm[1]);
+      zamrLog.scrollTop = zamrLog.scrollHeight;
+    }
+    s = parseKv(rawS);
+    try { renderRaw(rawS.trim()); } catch (e) {}
+  } catch (e) { /* keep polling */ }
+  if (s.STATE === 'running') {
+    zamrTimer = setTimeout(showZamrProgress, 1000);
+    return;
+  }
+  if (s.STATE === 'done') {
+    btnZamrReboot.hidden = false;
+    showNoteTemp(document.getElementById('zamrNote'), t('zamrOk'), 'ok');
+    sayT('zamrOk', 'ok');
+    return;
+  }
+  if (s.STATE === 'failed') {
+    const txt = localizeOut('ZAMR_INSTALL_FAILED');
+    showNoteTemp(document.getElementById('zamrNote'), txt, 'err');
+    sayRaw(txt, 'err');
+    return;
+  }
+  if (++zamrPoll < 120) {
+    zamrTimer = setTimeout(showZamrProgress, 1000);
+  }
+}
+async function showZamrInfo() {
+  const n = zamrModule.value;
+  const info = document.getElementById('zamrInfo');
+  if (!n) { info.textContent = ''; return; }
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' zamr-info ' + n));
+    const r = parseKv(raw);
+    let txt = (r.NAME || '') + ' ' + (r.VERSION || '') + ' · ' + (r.AUTHOR || '');
+    if (r.INSTALLED && r.INSTALLED !== 'none') {
+      txt += ' · ' + t('modsInstalled') + ': ' + r.INSTALLED;
+      if (r.UPDATE === 'yes') txt += ' (' + t('modsUpdates') + ')';
+    }
+    info.textContent = txt;
+  } catch (e) { info.textContent = ''; }
+}
+let zamrVersSeq = 0;
+async function loadZamrVersions() {
+  const seq = ++zamrVersSeq;
+  const n = zamrModule.value;
+  const sv = document.getElementById('zamrVersion');
+  const cnt = document.getElementById('zamrVersionCount');
+  sv.innerHTML = '';
+  if (cnt) cnt.hidden = true;
+  if (!n) { sv.appendChild(new Option(t('none'), '')); return; }
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' zamr-versions ' + n));
+    const m = raw.match(/COUNT=(\d+) LIST=([A-Za-z0-9+/=]+)/);
+    const c = m ? Number(m[1]) : 0;
+    if (seq !== zamrVersSeq) return;
+    if (!c) { sv.appendChild(new Option(t('none'), '')); return; }
+    const lines = decodeB64(m[2]).split('\n').filter(Boolean);
+    let html = '';
+    let shown = 0;
+    lines.forEach((line, i) => {
+      const p = line.split('\t');
+      if (p.length < 3) return;
+      if (/debug/i.test(p[1]) || /debug/i.test(p[2])) return;
+      const v = String(p[1]).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const file = String((p[2] || '').split('/').pop() || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      html += '<option value="' + (i + 1) + '">' + v +
+        (file ? ' · ' + file : '') + '</option>';
+      shown++;
+    });
+    sv.innerHTML = html;
+    if (cnt) { cnt.hidden = false; cnt.textContent = shown + ' · ' + t('zamrVersions'); }
+  } catch (e) {
+    if (seq !== zamrVersSeq) return;
+    sv.appendChild(new Option(t('none'), ''));
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  }
+}
+async function doZamrInstall(n, v, label) {
+  if (!n) { sayT('zamrIdle', 'err'); return; }
+  if (!await ask(t('zamrInstall'), t('zamrConfirm', label), t('confirm'))) return;
+  busy(true);
+  try {
+    payloadMsg(await execRoot(HELPER + ' zamr-install ' + n + ' ' + v));
+    zamrLog.hidden = false;
+    zamrLog.textContent = t('loading');
+    btnZamrReboot.hidden = true;
+    zamrPoll = 0;
+    if (zamrTimer) { clearTimeout(zamrTimer); zamrTimer = null; }
+    showZamrProgress();
+  } catch (e) {
+    const txt = localizeOut(String(e.message || e));
+    zamrLog.hidden = false;
+    zamrLog.textContent = txt;
+    showNoteTemp(document.getElementById('zamrNote'), txt, 'err');
+    sayRaw(txt, 'err');
+  } finally { busy(false); }
+}
+document.getElementById('btnZamrInstall').onclick = () => {
+  const n = zamrModule.value;
+  const v = document.getElementById('zamrVersion').value || '1';
+  const opt = zamrModule.selectedOptions && zamrModule.selectedOptions[0];
+  doZamrInstall(n, v, opt ? opt.textContent : n);
+};
+document.getElementById('btnModsUpdatesInstall').onclick = () => {
+  const sel = document.getElementById('modsUpdates');
+  const opt = sel.selectedOptions && sel.selectedOptions[0];
+  doZamrInstall(sel.value, '1', opt ? opt.textContent : sel.value);
+};
+btnZamrReboot.onclick = async () => {
+  if (!await ask(t('cRebootTitle'), t('cRebootText'), t('cRebootOk'))) return;
+  busy(true);
+  try {
+    await execRoot('/system/bin/reboot');
+    sayT('msgReboot', 'ok');
+  } catch (e) { sayRaw(String(e.message || e), 'err'); }
+  finally { busy(false); }
+};
+const modsInstalled = document.getElementById('modsInstalled');
+async function loadInstalledModules() {
+  try {
+    const raw = payloadMsg(await execRoot(HELPER + ' modules-list'));
+    const m = raw.match(/COUNT=(\d+) LIST=([A-Za-z0-9+/=]+)/);
+    modsInstalled.innerHTML = '';
+    const n = m ? Number(m[1]) : 0;
+    if (!n) { modsInstalled.appendChild(new Option(t('modsEmpty'), '')); return; }
+    decodeB64(m[2]).split('\n').filter(Boolean).forEach(line => {
+      const p = line.split('|');
+      if (p.length < 4) return;
+      const label = p[1] + ' ' + p[2] + (p[3] === 'no' ? ' (' + t('modsDisabled') + ')' : '');
+      modsInstalled.appendChild(new Option(label, p[0]));
+    });
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+}
+const modsUpdatesSel = document.getElementById('modsUpdates');
+async function loadModuleUpdates() {
+  try {
+    const rawU = payloadMsg(await execRoot(HELPER + ' zamr-updates'));
+    const mu = rawU.match(/COUNT=(\d+) LIST=([A-Za-z0-9+/=]+)/);
+    const un = mu ? Number(mu[1]) : 0;
+    modsUpdatesSel.innerHTML = '';
+    if (!un) {
+      modsUpdatesSel.appendChild(new Option(t('modsEmpty'), ''));
+      document.getElementById('modsUpdatesInstallRow').hidden = true;
+      return;
+    }
+    decodeB64(mu[2]).split('\n').filter(Boolean).forEach(line => {
+      const p = line.split('|');
+      if (p.length < 4) return;
+      modsUpdatesSel.appendChild(new Option(p[1] + ': ' + p[2] + ' → ' + p[3], p[0]));
+    });
+    document.getElementById('modsUpdatesInstallRow').hidden = false;
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+}
+document.getElementById('btnModsInstalled').onclick = () => loadInstalledModules();
+document.getElementById('btnModsUpdates').onclick = () => loadModuleUpdates();
 
 
 applyLang();
@@ -13766,6 +14381,16 @@ loadFlashStats();
 Promise.all([fetchOtaBranches(), fetchOtaDevices(true), fetchLosVersions()]);
 autoCheckRdesUpdate();
 rdesAutoUpdTimer = setInterval(autoCheckRdesUpdate, 14400000);
+// Scroll any opened section to the top edge when the user opens it.
+document.querySelectorAll('details').forEach(d => {
+  d.addEventListener('toggle', () => {
+    if (d.open) {
+      setTimeout(() => {
+        try { d.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (e) {}
+      }, 60);
+    }
+  });
+});
 </script>
 </body>
 </html>
