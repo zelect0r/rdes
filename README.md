@@ -36,6 +36,8 @@ assets.
   buttons and the correct losupd-meta binding.
 - All progress bars share one component; end states are green on success and
   red on failure across every section.
+- The global busy pill was removed again: actions still disable the controls
+  while running, but no persistent overlay stays visible.
 - Additional speedups: single-awk JSON generation for backend lists, cached
   status keys, a sed fast path for LineageOS device lists, and micro-caches
   for source lists.
