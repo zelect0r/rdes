@@ -9,6 +9,24 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### v2.4.2: UI polish, filters and fetch progress
+
+- Section cards: rounded panels with layered shadows and a primary accent left
+  border while open; the About banner is softened with a subtle gloss.
+- Status values render as colored pills (green pass with ✓, red fail with ✕,
+  orange warn with !); messages and toasts use the same pill language, driven
+  by theme variables instead of hard-coded colors.
+- Progress bars animate smoothly (soft width easing plus a gentle light sweep);
+  end states stay green on success and red on failure.
+- The crDroid and LineageOS OTA catalog fetch now shows a live progress bar in
+  the upper fetch line until the list is loaded - no duplicate bars.
+- Open/closed sections and selections survive a WebUI reload (localStorage).
+- Live filters: type in the ZAMR section to filter the repository, installed
+  modules and updates; the Backup Manager inventory filter matches paths,
+  kinds and kernel/root info.
+- The Restore hook status row is neutral ("no") unless a restore is staged,
+  so it no longer shows a misleading red error in normal use.
+
 ### v2.4.1: refactor, performance, live payload progress and unified UI
 
 - WebUI split into 13 modular scripts (i18n dictionary, core, status, shell,

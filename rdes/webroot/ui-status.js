@@ -52,6 +52,7 @@ function renderStatus() {
   const slotRaw = String(s.SLOT || '').replace(/^_/, '');
   const slotOk = slotRaw === 'a' || slotRaw === 'b';
   const targetSlot = slotOk ? (slotRaw === 'a' ? 'b' : 'a') : '';
+  const hookPending = yes(s.PENDING) || yes(s.ORS);
   statusBox.replaceChildren();
   const rows = [
     [t('sSlot'), s.SLOT || '?', slotOk ? 'pass' : ''],
@@ -63,7 +64,10 @@ function renderStatus() {
     [t('sZip'), yes(s.ZIP) ? t('present') : t('missing'), yes(s.ZIP) ? 'pass' : 'skip'],
     [t('sOrs'), yes(s.ORS) ? t('set') : t('none'), yes(s.ORS) ? 'warn' : 'skip'],
     [t('sEnc'), yes(s.ENCRYPTED) ? t('yesFbe') : t('no'), ''],
-    [t('sHook'), yes(s.HOOK) ? t('hookOk') : t('hookNo'), yes(s.HOOK) ? 'pass' : 'fail'],
+    [t('sHook'), hookPending ?
+       (yes(s.HOOK) ? t('hookOk') : t('hookNo')) : t('no'),
+       hookPending ?
+       (yes(s.HOOK) ? 'pass' : 'fail') : 'skip'],
     [t('sPending'), yes(s.PENDING) ? t('pendYes') : t('no'), yes(s.PENDING) ? 'warn' : 'skip'],
     [t('sDefaults'), 'on=' + (s.DEFAULT_ON || '?') + ' off=' + (s.DEFAULT_OFF || '?'), ''],
     [t('sKeybox'), (yes(s.KB_IMPORTED) ? t('kbOn') : t('kbOff')) +

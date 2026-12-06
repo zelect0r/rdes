@@ -22,13 +22,23 @@ let _lazyOta = false, _lazyLos = false, _lazyGapps = false;
 const _otaSec = document.getElementById('otaDevice');
 const _losSec = document.getElementById('losDevice');
 const _gappsSec = document.getElementById('gappsVendor');
+const _openKey = 'rdes.openSections';
+let _openSet = new Set();
+try { _openSet = new Set((localStorage.getItem(_openKey) || '').split(',').filter(Boolean)); }
+catch (e) {}
+function _persistOpen() {
+  try { localStorage.setItem(_openKey, [..._openSet].join(',')); } catch (e) {}
+}
 document.querySelectorAll('details').forEach(d => {
+  if (d.id && _openSet.has(d.id)) d.open = true;
   let kind = null;
   if (_otaSec && d.contains(_otaSec)) kind = 'ota';
   else if (_losSec && d.contains(_losSec)) kind = 'los';
   else if (_gappsSec && d.contains(_gappsSec)) kind = 'gapps';
   const init = _lazyInit[d.id];
   d.addEventListener('toggle', () => {
+    if (d.open) _openSet.add(d.id); else _openSet.delete(d.id);
+    _persistOpen();
     if (!d.open) return;
     // Scroll any opened section to the top edge.
     setTimeout(() => {

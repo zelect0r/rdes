@@ -138,7 +138,21 @@ async function loadInventory(silent) {
         row.appendChild(kv);
       }
       row.append(path, meta);
+      row.dataset.search = (it.kind + ' ' + (it.type || '') + ' ' + kernel + ' ' +
+        (it.path || '')).toLowerCase();
       box.appendChild(row);
+    }
+    if (!window._invFilterBound) {
+      const fi = document.getElementById('invFilter');
+      if (fi) {
+        fi.addEventListener('input', () => {
+          const q = fi.value.trim().toLowerCase();
+          [...box.children].forEach(r => {
+            r.hidden = !!(q && (!r.dataset.search || r.dataset.search.indexOf(q) < 0));
+          });
+        });
+      }
+      window._invFilterBound = true;
     }
   } catch (e) {
     if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');

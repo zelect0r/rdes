@@ -252,13 +252,14 @@ async function fetchOtaBranches() {
   }
 }
 
-async function waitOtaFetch() {
+async function waitOtaFetch(show) {
   // Poll before sleeping so a fast fetch does not sit through an extra 500 ms.
   for (let i = 0; i < 120; i++) {
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' ota-fetch-status')));
+    if (show) show(st);
     if (st.STATE === 'done') return;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
-    if (st.DETAIL && st.DETAIL !== 'idle') {
+    if (!show && st.DETAIL && st.DETAIL !== 'idle') {
       const fl = document.getElementById('otaFetchLine');
       if (fl) setPct(fl, st.PCT, fetchLine(st.PCT, st.DETAIL));
     }
@@ -267,15 +268,23 @@ async function waitOtaFetch() {
   throw new Error(t('otaFetchFail'));
 }
 
+function showOtaFetchBar(st) {
+  if (!st || st.STATE !== 'running') return;
+  const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
+  const fl = document.getElementById('otaFetchLine');
+  if (fl) setPct(fl, st.PCT || 0, txt);
+}
+
 async function fetchOta(silent) {
   busy(true);
   try {
     const dev = otaDevice.value || '';
     const br = otaBranch.value || '';
-    otaProgress.textContent = t('otaFetching');
+    const fl0 = document.getElementById('otaFetchLine');
+    if (fl0) fl0.textContent = t('otaFetching');
     payloadMsg(await execRoot(
       HELPER + ' ota-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
-    await waitOtaFetch();
+    await waitOtaFetch(showOtaFetchBar);
     const ffl = document.getElementById('otaFetchLine');
     if (ffl) ffl.textContent = '';
     const cmd = HELPER + ' ota-list ' + shQuote(dev) + ' ' + shQuote(br);
@@ -439,12 +448,13 @@ async function fetchLosDevices() {
   }
 }
 
-async function waitLosFetch() {
+async function waitLosFetch(show) {
   for (let i = 0; i < 120; i++) {
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' los-fetch-status')));
+    if (show) show(st);
     if (st.STATE === 'done') return;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
-    if (st.DETAIL && st.DETAIL !== 'idle') {
+    if (!show && st.DETAIL && st.DETAIL !== 'idle') {
       const fl = document.getElementById('losFetchLine');
       if (fl) setPct(fl, st.PCT, fetchLine(st.PCT, st.DETAIL));
     }
@@ -453,15 +463,23 @@ async function waitLosFetch() {
   throw new Error(t('otaFetchFail'));
 }
 
+function showLosFetchBar(st) {
+  if (!st || st.STATE !== 'running') return;
+  const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
+  const fl = document.getElementById('losFetchLine');
+  if (fl) setPct(fl, st.PCT || 0, txt);
+}
+
 async function fetchLos(silent) {
   busy(true);
   try {
     const dev = losDevice.value || '';
     const br = losBranch.value || '';
-    losProgress.textContent = t('otaFetching');
+    const fl0 = document.getElementById('losFetchLine');
+    if (fl0) fl0.textContent = t('otaFetching');
     payloadMsg(await execRoot(
       HELPER + ' los-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
-    await waitLosFetch();
+    await waitLosFetch(showLosFetchBar);
     const ffl = document.getElementById('losFetchLine');
     if (ffl) ffl.textContent = '';
     const data = await execJson(HELPER + ' los-list ' + shQuote(dev) + ' ' + shQuote(br));

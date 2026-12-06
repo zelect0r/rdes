@@ -1,23 +1,32 @@
 // rdes WebUI ZAMR module repository panel and installed-modules lists.
 // --- ZAMR repository: load module index and install via the active root ------
 const zamrModule = document.getElementById('zamrModule');
+let _zamrAll = [];
+function fillZamrModule() {
+  const q = (document.getElementById('zamrFilter') || {}).value
+    ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
+  const f = q ? _zamrAll.filter(p =>
+    (p.name + ' ' + (p.version || '') + ' ' + (p.author || '') + ' ' +
+      (p.desc || '')).toLowerCase().includes(q)) : _zamrAll;
+  zamrModule.innerHTML = '';
+  if (!f.length) { zamrModule.appendChild(new Option(t('none'), '')); return; }
+  f.forEach((p, i) => {
+    const o = new Option(p.name + ' ' + p.version + ' · ' + p.author, String(i + 1));
+    o.title = p.desc;
+    o.dataset.name = p.name;
+    o.dataset.author = p.author;
+    zamrModule.appendChild(o);
+  });
+  showZamrInfo();
+  loadZamrVersions();
+}
 async function loadZamr(skipFetch) {
   busy(true);
   try {
     if (!skipFetch) payloadMsg(await execRoot(HELPER + ' zamr-fetch'));
     const data = await execJson(HELPER + ' zamr-list');
-    zamrModule.innerHTML = '';
-    const list = data.list || [];
-    if (!list.length) { zamrModule.appendChild(new Option(t('none'), '')); return; }
-    list.forEach((p, i) => {
-      const o = new Option(p.name + ' ' + p.version + ' · ' + p.author, String(i + 1));
-      o.title = p.desc;
-      o.dataset.name = p.name;
-      o.dataset.author = p.author;
-      zamrModule.appendChild(o);
-    });
-    showZamrInfo();
-    loadZamrVersions();
+    _zamrAll = data.list || [];
+    fillZamrModule();
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
 }
@@ -200,37 +209,57 @@ btnZamrReboot.onclick = async () => {
   finally { busy(false); }
 };
 const modsInstalled = document.getElementById('modsInstalled');
+let _modsAll = [];
+function fillMods() {
+  const q = (document.getElementById('zamrFilter') || {}).value
+    ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
+  const f = q ? _modsAll.filter(m => m.label.toLowerCase().includes(q)) : _modsAll;
+  modsInstalled.innerHTML = '';
+  if (!f.length) { modsInstalled.appendChild(new Option(t('modsEmpty'), '')); return; }
+  f.forEach(m => modsInstalled.appendChild(new Option(m.label, m.id)));
+}
 async function loadInstalledModules() {
   try {
     const data = await execJson(HELPER + ' modules-list');
-    modsInstalled.innerHTML = '';
-    const list = data.list || [];
-    if (!list.length) { modsInstalled.appendChild(new Option(t('modsEmpty'), '')); return; }
-    list.forEach(p => {
-      const label = p.name + ' ' + p.version +
-        (p.enabled === 'no' ? ' (' + t('modsDisabled') + ')' : '');
-      modsInstalled.appendChild(new Option(label, p.id));
-    });
+    _modsAll = (data.list || []).map(p => ({
+      id: p.id,
+      label: p.name + ' ' + p.version +
+        (p.enabled === 'no' ? ' (' + t('modsDisabled') + ')' : ''),
+    }));
+    fillMods();
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
 }
 const modsUpdatesSel = document.getElementById('modsUpdates');
 const zamrBusy = document.getElementById('zamrBusy');
+let _updAll = [];
+function fillUpd() {
+  const q = (document.getElementById('zamrFilter') || {}).value
+    ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
+  const f = q ? _updAll.filter(u => u.label.toLowerCase().includes(q)) : _updAll;
+  modsUpdatesSel.innerHTML = '';
+  if (!_updAll.length) {
+    modsUpdatesSel.appendChild(new Option(t('modsUpToDate', String(0)), ''));
+    document.getElementById('modsUpdatesInstallRow').hidden = true;
+    return;
+  }
+  if (!f.length) { modsUpdatesSel.appendChild(new Option(t('none'), '')); return; }
+  f.forEach(u => modsUpdatesSel.appendChild(new Option(u.label, u.id)));
+  document.getElementById('modsUpdatesInstallRow').hidden = false;
+}
 async function loadModuleUpdates() {
   zamrBusy.hidden = false;
   try {
     const data = await execJson(HELPER + ' zamr-updates');
     const un = (data.list || []).length;
     const checked = data.checked || 0;
-    modsUpdatesSel.innerHTML = '';
+    _updAll = (data.list || []).map(u => ({
+      id: u.id,
+      label: u.name + ': ' + u.installed + ' → ' + u.available,
+    }));
+    fillUpd();
     if (!un) {
-      modsUpdatesSel.appendChild(new Option(t('modsUpToDate', String(checked)), ''));
       document.getElementById('modsUpdatesInstallRow').hidden = true;
-      return;
     }
-    data.list.forEach(u => {
-      modsUpdatesSel.appendChild(new Option(u.name + ': ' + u.installed + ' → ' + u.available, u.id));
-    });
-    document.getElementById('modsUpdatesInstallRow').hidden = false;
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { zamrBusy.hidden = true; }
 }
@@ -253,3 +282,11 @@ function startZamrLive() {
   }, 20000);
 }
 startZamrLive();
+const _zamrFilter = document.getElementById('zamrFilter');
+if (_zamrFilter) {
+  _zamrFilter.addEventListener('input', () => {
+    fillZamrModule();
+    fillMods();
+    fillUpd();
+  });
+}
