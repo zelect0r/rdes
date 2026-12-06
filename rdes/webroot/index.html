@@ -213,6 +213,7 @@
   select:focus,input:focus{outline:2px solid var(--md-primary);outline-offset:1px}
   #raw{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--md-on-surface-variant)}
   #msg{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--md-on-surface-variant)}
+  #msg.ok{color:var(--md-ok)}#msg.err{color:var(--md-error)}
   .ok{color:var(--md-ok)}.err{color:var(--md-error)}
   .toast{position:fixed;left:50%;bottom:18px;z-index:30;
          transform:translate(-50%,12px);opacity:0;pointer-events:none;
@@ -221,6 +222,7 @@
          color:var(--md-on-surface);box-shadow:0 8px 24px var(--md-shadow);
          overflow-wrap:anywhere;transition:opacity .18s ease,transform .18s ease}
   .toast.show{opacity:1;transform:translate(-50%,0)}
+  #toast.ok{color:var(--md-ok)}#toast.err{color:var(--md-error)}
 
   details{margin-top:10px;padding:0;border:1px solid var(--md-outline-variant);
           border-radius:16px;background:var(--md-surface-container);overflow:hidden;

@@ -39,10 +39,10 @@ document.getElementById('btnLogClear').onclick = async () => {
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
 };
-function showToast(key, arg, ms) {
-  toastState = { key, arg };
+function showToast(key, arg, ms, cls) {
+  toastState = { key, arg, cls: cls || '' };
   toastBox.textContent = t(key, arg);
-  toastBox.className = 'toast show';
+  toastBox.className = 'toast show' + (cls ? ' ' + cls : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastBox.className = 'toast';
@@ -50,7 +50,10 @@ function showToast(key, arg, ms) {
   }, ms || 2600);
 }
 function renderToast() {
-  if (toastState) toastBox.textContent = t(toastState.key, toastState.arg);
+  if (toastState) {
+    toastBox.textContent = t(toastState.key, toastState.arg);
+    toastBox.className = 'toast show' + (toastState.cls ? ' ' + toastState.cls : '');
+  }
 }
 
 function localizeOut(raw) {

@@ -222,7 +222,7 @@ async function autoCheckRdesUpdate() {
       note.textContent = t('rdesAutoUpdNew', r.LATEST);
       note.className = 'msg ok';
     }
-    showToast('rdesAutoUpdNew', r.LATEST, 9000);
+    showToast('rdesAutoUpdNew', r.LATEST, 9000, 'ok');
   } catch (e) { /* network failures stay silent */ }
 }
 

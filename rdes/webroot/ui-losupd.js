@@ -44,7 +44,7 @@ async function scanLosupdTargets(kind) {
     const raw = payloadMsg(await execRoot(HELPER + ' losupd-src'));
     applyLosupdTargets(raw);
     const sel = kind === 'boot' ? losupdBoot : losupdRecovery;
-    showToast('sysupdScanDone', String(sel.options.length));
+    showToast('sysupdScanDone', String(sel.options.length), 0, 'ok');
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
   } finally { busy(false); }

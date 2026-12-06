@@ -50,11 +50,11 @@ document.getElementById('btnKeybox').onclick = async () => {
   const s = await refresh(true);
   if (!s) { sayT('errStatus', 'err'); return; }
   if (s.KB_SOURCE !== 'yes') {
-    showToast('toastKbMissing');
+    showToast('toastKbMissing', null, 0, 'err');
     sayT('errKb', 'err');
     return;
   }
-  showToast('toastKbFound', s.KB_PATH || '');
+  showToast('toastKbFound', s.KB_PATH || '', 0, 'ok');
   let d = {};
   try { d = parseKv(await execRoot(HELPER + ' crdroid')); } catch (e) { /* no signature info */ }
   // The keybox handoff is crDroid-only. Refuse the import on other ROMs
@@ -110,7 +110,7 @@ async function updateOrangeFoxHook() {
     }
     updated = true;
     sayT('msgHookUpdate', 'ok');
-    showToast('msgHookUpdate', null, 5000);
+    showToast('msgHookUpdate', null, 5000, 'ok');
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
   } finally {

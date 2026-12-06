@@ -54,7 +54,7 @@ async function scanSysupdTargets(kind) {
     const raw = payloadMsg(await execRoot(HELPER + ' sysupd-src'));
     applySysupdTargets(raw);
     const sel = kind === 'boot' ? sysupdBoot : sysupdRecovery;
-    showToast('sysupdScanDone', String(sel.options.length));
+    showToast('sysupdScanDone', String(sel.options.length), 0, 'ok');
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
   } finally { busy(false); }
