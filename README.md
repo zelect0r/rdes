@@ -9,6 +9,23 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### v2.3.1: fixes and UI polish
+
+- Fixed GApps downloads always failing with `BAD_MIRROR`: the mirror index was
+  read after the variant row parsing, so the packages list was used instead of
+  the selected mirror.
+- The Pre-Flash Check buttons in Disable/Enable Root are now labelled Stock and
+  Root-On; successful checks show "OK - ..." with what passed.
+- Download progress bars moved directly under their Download/Verify/Cancel
+  buttons; verify results appear right at the action row.
+- Status results (messages, notes, finished bars) auto-hide after 10 seconds;
+  valid results show green, failures red.
+- Raw Helper log viewer: new Clear button; empty logs show "No Logs Found"
+  instead of an OTA error.
+- Backup Manager: new Clear Backups button, sizes shown as MB/KB, recovery
+  backups identify their type (orangefox/twrp/stock) and boot backups show the
+  kernel name/version plus root kind (apatch/magisk/kernelsu/stock).
+
 ### v2.3.0: About rdes section
 
 - New **About rdes** section at the end of the Instructions with a graffiti

@@ -400,6 +400,7 @@
       <option value="losupd" data-i18n="losupdTitle">System Updater - LineageOS</option>
     </select>
     <button data-icon="⟳︎" class="sec" id="btnLogRefresh" type="button" data-i18n="refresh">Refresh</button>
+    <button data-icon="✕︎" class="sec" id="btnLogClear" type="button" data-i18n="logClear">Clear</button>
   </div>
   <pre id="logBox" style="max-height:240px;overflow:auto;white-space:pre-wrap"></pre>
   <div id="flashStats" class="row-label"></div>
@@ -443,6 +444,7 @@
   <summary class="secbtn sec-doctor" data-icon="▤︎" data-i18n="backupsTitle">Backup Manager</summary>
   <div class="row">
     <button data-icon="⟳︎" class="sec" id="btnInv" type="button" data-i18n="invBtn">Refresh List</button>
+    <button data-icon="✕︎" class="sec" id="btnInvClear" type="button" data-i18n="backupClear">Clear Backups</button>
   </div>
   <div id="invBox" data-i18n="invEmpty">No backups found.</div>
   <div data-i18n="backupsHint"></div>
@@ -495,6 +497,8 @@
     <button data-icon="✓︎" class="sec" id="btnOtaVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnOtaCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
+  <div id="otaProgress" data-i18n="otaIdle">No OTA list loaded.</div>
+  <div id="otaVerifyNote" class="msg ok" hidden></div>
   <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
   <div class="row">
     <select id="otaMirror" aria-label="Mirror"><option value="0">Official</option></select>
@@ -510,7 +514,6 @@
     <button data-icon="▤︎" class="sec" id="btnOtaSchedule" type="button" data-i18n="scheduleBtn">Geplant starten</button>
   </div>
   <div data-i18n="scheduleNote"></div>
-  <div id="otaProgress" data-i18n="otaIdle">No OTA list loaded.</div>
   <div data-i18n="otaHint"></div>
 </details>
 
@@ -535,6 +538,8 @@
     <button data-icon="✓︎" class="sec" id="btnLosVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnLosCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
+  <div id="losProgress" data-i18n="otaIdle">No OTA list loaded.</div>
+  <div id="losVerifyNote" class="msg ok" hidden></div>
   <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
   <div class="row">
     <select id="losMirror" aria-label="Mirror"><option value="0">Official</option></select>
@@ -550,7 +555,6 @@
     <button data-icon="▤︎" class="sec" id="btnLosSchedule" type="button" data-i18n="scheduleBtn">Schedule start</button>
   </div>
   <div data-i18n="scheduleNote"></div>
-  <div id="losProgress" data-i18n="otaIdle">No OTA list loaded.</div>
   <div data-i18n="losHint"></div>
 </details>
 
@@ -582,6 +586,8 @@
     <button data-icon="✓︎" class="sec" id="btnGappsVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnGappsCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
+  <div id="gappsProgress" data-i18n="gappsIdle">No GApps list loaded.</div>
+  <div id="gappsVerifyNote" class="msg ok" hidden></div>
   <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
   <div class="row">
     <select id="gappsMirror" aria-label="Mirror"><option value="0">Official</option></select>
@@ -597,7 +603,6 @@
     <button data-icon="▤︎" class="sec" id="btnGappsSchedule" type="button" data-i18n="scheduleBtn">Schedule start</button>
   </div>
   <div data-i18n="scheduleNote"></div>
-  <div id="gappsProgress" data-i18n="gappsIdle">No GApps list loaded.</div>
   <div id="gappsInfo"></div>
   <details id="gappsPackagesWrap" class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="▦︎" data-i18n="gappsPackages">Included packages</summary>
@@ -750,11 +755,12 @@
     <button data-icon="✓︎" class="sec" id="btnRdesUpdVerify" type="button" data-i18n="otaVerify">Verify ZIP</button>
     <button data-icon="✕︎" class="sec" id="btnRdesUpdCancel" type="button" data-i18n="otaCancel">Cancel</button>
   </div>
+  <div id="rdesUpdProgress" data-i18n="rdesUpdIdle">No releases loaded.</div>
+  <div id="rdesUpdVerifyNote" class="msg ok" hidden></div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
     <input id="rdesUpdTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
   </div>
-  <div id="rdesUpdProgress" data-i18n="rdesUpdIdle">No releases loaded.</div>
   <div data-i18n="rdesUpdHint"></div>
 </details>
 
@@ -940,6 +946,15 @@ const I18N = {
     diffSame:`No changes since the latest snapshot.`,
     diffChanged:`Changed: %s`,
     backupsTitle:`Backup Manager`,
+    backupClear:`Clear Backups`,
+    backupClearConfirm:`Delete all backup artifacts listed above?`,
+    okLogCleared:`OK - Log cleared.`,
+    okTimelineCleared:`OK - Timeline cleared.`,
+    okBackupCleared:`OK - Backups cleared.`,
+    preflashOk:`OK - %s ready.`,
+    preflashLabelStock:`Stock image`,
+    preflashLabelRootOn:`Root-on image`,
+    preflashLabelBoot:`Boot image`,
     invBtn:`Refresh List`,
     invEmpty:`No backups found.`,
     timelineHint:`Important events (root toggles, restores, keybox handoffs, recovery reflashes, OTA applies, hook updates, diff snapshots) are recorded with a timestamp in /data/adb/rdes/timeline.log. The list shows the newest 50 events. Filter by event type and clear the log with the buttons at the top.`,
@@ -1225,6 +1240,8 @@ const I18N = {
     recoveryBothDone:`Recovery flashed to %s slots.`,
     recoveryWrongSlot:`The selected backup does not match the active recovery slot. Use recovery_a.img for slot A and recovery_b.img for slot B.`,
     refresh:`Refresh Status`,
+    logClear:`Clear`,
+    logMissing:`No Logs Found`,
     refreshed:`Status refreshed.`,
     rootActionsTitle:`Disable/Enable Root`,
     rootOff:`ROOT OFF`,
@@ -1347,6 +1364,15 @@ const I18N = {
     diffSame:`Keine Änderungen seit der letzten Momentaufnahme.`,
     diffChanged:`Geändert: %s`,
     backupsTitle:`Backup-Manager`,
+    backupClear:`Backups leeren`,
+    backupClearConfirm:`Alle oben gelisteten Backup-Artefakte löschen?`,
+    okLogCleared:`OK - Log gelöscht.`,
+    okTimelineCleared:`OK - Timeline geleert.`,
+    okBackupCleared:`OK - Backups gelöscht.`,
+    preflashOk:`OK - %s bereit.`,
+    preflashLabelStock:`Stock-Image`,
+    preflashLabelRootOn:`Root-On-Image`,
+    preflashLabelBoot:`Boot-Image`,
     invBtn:`Liste aktualisieren`,
     invEmpty:`Keine Backups gefunden.`,
     timelineHint:`Wichtige Ereignisse (Root-Umschaltungen, Restores, Keybox-Übergaben, Recovery-Reflashes, OTA-Anwendungen, Hook-Updates, Diff-Snapshots) werden mit Zeitstempel in /data/adb/rdes/timeline.log aufgezeichnet. Die Liste zeigt die neuesten 50 Ereignisse. Oben lässt sich nach Ereignistyp filtern und das Log leeren.`,
@@ -1632,6 +1658,8 @@ const I18N = {
     recoveryBothDone:`Recovery auf %s Slots geflasht.`,
     recoveryWrongSlot:`Die gewählte Sicherung passt nicht zum aktiven Recovery-Slot. Nutze recovery_a.img für Slot A und recovery_b.img für Slot B.`,
     refresh:`Status Aktualisieren`,
+    logClear:`Leeren`,
+    logMissing:`No Logs Found`,
     refreshed:`Status aktualisiert.`,
     rootActionsTitle:`Root Deaktivieren/Aktivieren`,
     rootOff:`ROOT AUS`,
@@ -1754,6 +1782,15 @@ const I18N = {
     diffSame:`Aucun changement depuis le dernier instantané.`,
     diffChanged:`Modifié : %s`,
     backupsTitle:`Gestionnaire de sauvegardes`,
+    backupClear:`Vider les sauvegardes`,
+    backupClearConfirm:`Supprimer toutes les sauvegardes listées ci-dessus ?`,
+    okLogCleared:`OK - Journal effacé.`,
+    okTimelineCleared:`OK - Chronologie effacée.`,
+    okBackupCleared:`OK - Sauvegardes effacées.`,
+    preflashOk:`OK - %s prêt.`,
+    preflashLabelStock:`Image stock`,
+    preflashLabelRootOn:`Image root-on`,
+    preflashLabelBoot:`Image boot`,
     invBtn:`Actualiser la liste`,
     invEmpty:`Aucune sauvegarde trouvée.`,
     timelineHint:`Les événements importants (basculements du root, restaurations, transferts de keybox, reflashes de recovery, applications OTA, mises à jour du hook, instantanés diff) sont enregistrés avec un horodatage dans /data/adb/rdes/timeline.log. La liste montre les 50 derniers événements. Filtrez par type d'événement et videz le journal avec les boutons en haut.`,
@@ -2039,6 +2076,8 @@ const I18N = {
     recoveryBothDone:`Récupération flashée sur %s slots.`,
     recoveryWrongSlot:`La sauvegarde sélectionnée ne correspond pas au slot de récupération actif. Utilisez recovery_a.img pour le slot A et recovery_b.img pour le slot B.`,
     refresh:`Actualiser Le Statut`,
+    logClear:`Vider`,
+    logMissing:`No Logs Found`,
     refreshed:`Statut actualisé.`,
     rootActionsTitle:`Désactiver/Activer Le Root`,
     rootOff:`ROOT INACTIF`,
@@ -2161,6 +2200,15 @@ const I18N = {
     diffSame:`Sin cambios desde la última instantánea.`,
     diffChanged:`Cambiado: %s`,
     backupsTitle:`Gestor de copias de seguridad`,
+    backupClear:`Borrar copias de seguridad`,
+    backupClearConfirm:`¿Eliminar todas las copias de seguridad listadas arriba?`,
+    okLogCleared:`OK - Registro borrado.`,
+    okTimelineCleared:`OK - Cronología borrada.`,
+    okBackupCleared:`OK - Copias de seguridad borradas.`,
+    preflashOk:`OK - %s listo.`,
+    preflashLabelStock:`Imagen stock`,
+    preflashLabelRootOn:`Imagen root-on`,
+    preflashLabelBoot:`Imagen boot`,
     invBtn:`Actualizar lista`,
     invEmpty:`No se encontraron copias de seguridad.`,
     timelineHint:`Los eventos importantes (cambios de root, restauraciones, traspasos de keybox, reflasheos de recovery, aplicaciones OTA, actualizaciones de hook, instantáneas diff) se registran con marca de tiempo en /data/adb/rdes/timeline.log. La lista muestra los 50 eventos más recientes. Filtre por tipo de evento y vacía el registro con los botones de arriba.`,
@@ -2446,6 +2494,8 @@ const I18N = {
     recoveryBothDone:`Recuperación flasheada en %s slots.`,
     recoveryWrongSlot:`La copia de seguridad seleccionada no coincide con el slot de recuperación activo. Usa recovery_a.img para el slot A y recovery_b.img para el slot B.`,
     refresh:`Actualizar Estado`,
+    logClear:`Borrar`,
+    logMissing:`No Logs Found`,
     refreshed:`Estado actualizado.`,
     rootActionsTitle:`Desactivar/Activar Root`,
     rootOff:`ROOT DESACTIVADO`,
@@ -2568,6 +2618,15 @@ const I18N = {
     diffSame:`Изменений с последнего снимка нет.`,
     diffChanged:`Изменено: %s`,
     backupsTitle:`Менеджер резервных копий`,
+    backupClear:`Очистить резервные копии`,
+    backupClearConfirm:`Удалить все перечисленные выше резервные копии?`,
+    okLogCleared:`ОК - Журнал очищен.`,
+    okTimelineCleared:`ОК - Хронология очищена.`,
+    okBackupCleared:`ОК - Резервные копии удалены.`,
+    preflashOk:`ОК - %s готов.`,
+    preflashLabelStock:`Стоковое изображение`,
+    preflashLabelRootOn:`Изображение с root`,
+    preflashLabelBoot:`Загрузочное изображение`,
     invBtn:`Обновить список`,
     invEmpty:`Резервные копии не найдены.`,
     timelineHint:`Важные события (переключение root, восстановления, передача keybox, перепрошивка recovery, применение OTA, обновление хука, снимки diff) записываются с меткой времени в /data/adb/rdes/timeline.log. Список показывает последние 50 событий. Фильтруйте по типу события и очищайте журнал кнопками сверху.`,
@@ -2853,6 +2912,8 @@ const I18N = {
     recoveryBothDone:`Recovery прошит в %s слотов.`,
     recoveryWrongSlot:`Выбранная копия не соответствует активному слоту восстановления. Используйте recovery_a.img для слота A и recovery_b.img для слота B.`,
     refresh:`Обновить Статус`,
+    logClear:`Очистить`,
+    logMissing:`No Logs Found`,
     refreshed:`Статус обновлён.`,
     rootActionsTitle:`Отключить/Включить Root`,
     rootOff:`ROOT ВЫКЛ`,
@@ -2975,6 +3036,15 @@ const I18N = {
     diffSame:`Brak zmian od ostatniej migawki.`,
     diffChanged:`Zmieniono: %s`,
     backupsTitle:`Menedżer kopii zapasowych`,
+    backupClear:`Wyczyść kopie zapasowe`,
+    backupClearConfirm:`Usunąć wszystkie wymienione powyżej kopie zapasowe?`,
+    okLogCleared:`OK - Log wyczyszczony.`,
+    okTimelineCleared:`OK - Oś czasu wyczyszczona.`,
+    okBackupCleared:`OK - Kopie zapasowe usunięte.`,
+    preflashOk:`OK - %s gotowy.`,
+    preflashLabelStock:`Obraz stock`,
+    preflashLabelRootOn:`Obraz root-on`,
+    preflashLabelBoot:`Obraz boot`,
     invBtn:`Odśwież listę`,
     invEmpty:`Nie znaleziono kopii zapasowych.`,
     timelineHint:`Ważne zdarzenia (przełączanie root, przywracanie, przekazanie keybox, ponowne wgranie recovery, zastosowanie OTA, aktualizacja hooka, migawki diff) są zapisywane ze znacznikiem czasu w /data/adb/rdes/timeline.log. Lista pokazuje 50 najnowszych zdarzeń. Filtruj według typu zdarzenia i wyczyść log przyciskami u góry.`,
@@ -3260,6 +3330,8 @@ const I18N = {
     recoveryBothDone:`Recovery przeflashowane na %s slotach.`,
     recoveryWrongSlot:`Wybrana kopia zapasowa nie odpowiada aktywnemu slotowi recovery. Użyj recovery_a.img dla slotu A i recovery_b.img dla slotu B.`,
     refresh:`Odśwież Status`,
+    logClear:`Wyczyść`,
+    logMissing:`No Logs Found`,
     refreshed:`Status odświeżony.`,
     rootActionsTitle:`Wyłącz/Włącz Root`,
     rootOff:`ROOT WYŁĄCZONY`,
@@ -3382,6 +3454,15 @@ const I18N = {
     diffSame:`自最新快照以来无变化。`,
     diffChanged:`已更改：%s`,
     backupsTitle:`备份管理器`,
+    backupClear:`清空备份`,
+    backupClearConfirm:`删除上方列出的所有备份？`,
+    okLogCleared:`OK - 日志已清除。`,
+    okTimelineCleared:`OK - 时间线已清除。`,
+    okBackupCleared:`OK - 备份已清除。`,
+    preflashOk:`OK - %s 已就绪。`,
+    preflashLabelStock:`Stock 镜像`,
+    preflashLabelRootOn:`Root-on 镜像`,
+    preflashLabelBoot:`引导镜像`,
     invBtn:`刷新列表`,
     invEmpty:`未找到备份。`,
     timelineHint:`重要事件（Root 切换、恢复、Keybox 交接、Recovery 重刷、OTA 应用、Hook 更新、Diff 快照）会带时间戳记录在 /data/adb/rdes/timeline.log。列表显示最新的 50 个事件。 按事件类型筛选，并使用顶部按钮清空日志。`,
@@ -3667,6 +3748,8 @@ const I18N = {
     recoveryBothDone:`Recovery 已刷写到 %s 个槽位。`,
     recoveryWrongSlot:`所选备份与活动恢复槽位不匹配。槽位 A 使用 recovery_a.img，槽位 B 使用 recovery_b.img。`,
     refresh:`刷新状态`,
+    logClear:`清空`,
+    logMissing:`No Logs Found`,
     refreshed:`状态已刷新。`,
     rootActionsTitle:`关闭/开启 Root`,
     rootOff:`ROOT 关闭`,
@@ -3789,6 +3872,15 @@ const I18N = {
     diffSame:`Ingen ændringer siden seneste snapshot.`,
     diffChanged:`Ændret: %s`,
     backupsTitle:`Backup-administrator`,
+    backupClear:`Ryd op sikkerhedskopier`,
+    backupClearConfirm:`Slet alle ovenstående sikkerhedskopier?`,
+    okLogCleared:`OK - Log ryddet op.`,
+    okTimelineCleared:`OK - Tidslinjen ryddet op.`,
+    okBackupCleared:`OK - Sikkerhedskopier slettet.`,
+    preflashOk:`OK - %s klar.`,
+    preflashLabelStock:`Stock-billede`,
+    preflashLabelRootOn:`Root-on-billede`,
+    preflashLabelBoot:`Boot-billede`,
     invBtn:`Opdater liste`,
     invEmpty:`Ingen sikkerhedskopier fundet.`,
     timelineHint:`Vigtige hændelser (root-skift, gendannelser, keybox-overdragelser, recovery-reflashes, OTA-applikationer, hook-opdateringer, diff-snapshots) registreres med tidsstempel i /data/adb/rdes/timeline.log. Listen viser de nyeste 50 hændelser. Filtrér efter hændelsestype, og tøm loggen med knapperne øverst.`,
@@ -4074,6 +4166,8 @@ const I18N = {
     recoveryBothDone:`Recovery flash'et til %s slots.`,
     recoveryWrongSlot:`Den valgte backup matcher ikke den aktive gendannelsesslot. Brug recovery_a.img til slot A og recovery_b.img til slot B.`,
     refresh:`Opdater Status`,
+    logClear:`Ryd op`,
+    logMissing:`No Logs Found`,
     refreshed:`Status opdateret.`,
     rootActionsTitle:`Deaktiver/Aktiver Root`,
     rootOff:`ROOT FRA`,
@@ -4196,6 +4290,15 @@ const I18N = {
     diffSame:`Ei muutoksia uusimman tilannekuvan jälkeen.`,
     diffChanged:`Muuttunut: %s`,
     backupsTitle:`Varmuuskopioiden hallinta`,
+    backupClear:`Tyhjennä varmuuskopiot`,
+    backupClearConfirm:`Poistetaanko kaikki yllä olevat varmuuskopiot?`,
+    okLogCleared:`OK - Lokia tyhjennetty.`,
+    okTimelineCleared:`OK - Aikajana tyhjennetty.`,
+    okBackupCleared:`OK - Varmuuskopiot poistettu.`,
+    preflashOk:`OK - %s valmis.`,
+    preflashLabelStock:`Stock-kuva`,
+    preflashLabelRootOn:`Root-on-kuva`,
+    preflashLabelBoot:`Käynnistyskuva`,
     invBtn:`Päivitä luettelo`,
     invEmpty:`Varmuuskopioita ei löytynyt.`,
     timelineHint:`Tärkeät tapahtumat (root-kytkennät, palautukset, keybox-siirrot, recovery-uudelleenflashaukset, OTA-sovellukset, hook-päivitykset, diff-kuvat) tallennetaan aikaleimalla tiedostoon /data/adb/rdes/timeline.log. Luettelo näyttää 50 uusinta tapahtumaa. Suodata tapahtumatyypin mukaan ja tyhjennä loki yläpainikkeilla.`,
@@ -4481,6 +4584,8 @@ const I18N = {
     recoveryBothDone:`Palautus flashattu %s slottiin.`,
     recoveryWrongSlot:`Valittu varmuuskopio ei vastaa aktiivista palautusslottia. Käytä recovery_a.img slottiin A ja recovery_b.img slottiin B.`,
     refresh:`Päivitä Tila`,
+    logClear:`Tyhjennä`,
+    logMissing:`No Logs Found`,
     refreshed:`Tila päivitetty.`,
     rootActionsTitle:`Poista/ota Root Käyttöön`,
     rootOff:`ROOT POIS`,
@@ -4603,6 +4708,15 @@ const I18N = {
     diffSame:`Καμία αλλαγή από το τελευταίο στιγμιότυπο.`,
     diffChanged:`Άλλαξε: %s`,
     backupsTitle:`Διαχείριση αντιγράφων ασφαλείας`,
+    backupClear:`Εκκαθάριση αντιγράφων ασφαλείας`,
+    backupClearConfirm:`Διαγραφή όλων των παραπάνω αντιγράφων ασφαλείας;`,
+    okLogCleared:`ΟΚ - Το αρχείο καταγραφής διαγράφηκε.`,
+    okTimelineCleared:`ΟΚ - Η χρονογραμμή διαγράφηκε.`,
+    okBackupCleared:`ΟΚ - Τα αντίγραφα ασφαλείας διαγράφηκαν.`,
+    preflashOk:`ΟΚ - %s έτοιμο.`,
+    preflashLabelStock:`Εικόνα stock`,
+    preflashLabelRootOn:`Εικόνα root-on`,
+    preflashLabelBoot:`Εικόνα εκκίνησης`,
     invBtn:`Ενημέρωση λίστας`,
     invEmpty:`Δεν βρέθηκαν αντίγραφα ασφαλείας.`,
     timelineHint:`Τα σημαντικά συμβάντα (εναλλαγές root, επαναφορές, μεταφορές keybox, επαναφλασαρίσματα recovery, εφαρμογές OTA, ενημερώσεις hook, στιγμιότυπα diff) καταγράφονται με χρονική σήμανση στο /data/adb/rdes/timeline.log. Η λίστα δείχνει τα 50 πιο πρόσφατα συμβάντα. Φιλτράρετε κατά τύπο συμβάντος και καθαρίστε το αρχείο καταγραφής με τα κουμπιά πάνω.`,
@@ -4888,6 +5002,8 @@ const I18N = {
     recoveryBothDone:`Ανάκτηση εγγραφή σε %s slots.`,
     recoveryWrongSlot:`Το επιλεγμένο backup δεν ταιριάζει με το ενεργό slot ανάκτησης. Χρησιμοποιήστε recovery_a.img για το slot A και recovery_b.img για το slot B.`,
     refresh:`Ανανέωση Κατάστασης`,
+    logClear:`Εκκαθάριση`,
+    logMissing:`No Logs Found`,
     refreshed:`Η κατάσταση ενημερώθηκε.`,
     rootActionsTitle:`Απενεργοποίηση/Ενεργοποίηση Root`,
     rootOff:`ROOT ΕΚΤΟΣ`,
@@ -5010,6 +5126,15 @@ const I18N = {
     diffSame:`Nessuna modifica dall'ultima istantanea.`,
     diffChanged:`Modificato: %s`,
     backupsTitle:`Gestione backup`,
+    backupClear:`Svuota i backup`,
+    backupClearConfirm:`Eliminare tutti i backup elencati sopra?`,
+    okLogCleared:`OK - Registro cancellato.`,
+    okTimelineCleared:`OK - Timeline cancellata.`,
+    okBackupCleared:`OK - Backup eliminati.`,
+    preflashOk:`OK - %s pronto.`,
+    preflashLabelStock:`Immagine stock`,
+    preflashLabelRootOn:`Immagine root-on`,
+    preflashLabelBoot:`Immagine boot`,
     invBtn:`Aggiorna elenco`,
     invEmpty:`Nessun backup trovato.`,
     timelineHint:`Gli eventi importanti (commutazioni root, ripristini, trasferimenti keybox, reflash recovery, applicazioni OTA, aggiornamenti hook, istantanee diff) vengono registrati con timestamp in /data/adb/rdes/timeline.log. L'elenco mostra gli ultimi 50 eventi. Filtra per tipo di evento e svuota il registro con i pulsanti in alto.`,
@@ -5295,6 +5420,8 @@ const I18N = {
     recoveryBothDone:`Recovery scritta su %s slot.`,
     recoveryWrongSlot:`Il backup selezionato non corrisponde allo slot di ripristino attivo. Usa recovery_a.img per lo slot A e recovery_b.img per lo slot B.`,
     refresh:`Aggiorna Stato`,
+    logClear:`Svuota`,
+    logMissing:`No Logs Found`,
     refreshed:`Stato aggiornato.`,
     rootActionsTitle:`Disattiva/Attiva Root`,
     rootOff:`ROOT DISATTIVATO`,
@@ -5417,6 +5544,15 @@ const I18N = {
     diffSame:`最新のスナップショットから変更はありません。`,
     diffChanged:`変更: %s`,
     backupsTitle:`バックアップマネージャー`,
+    backupClear:`バックアップをクリア`,
+    backupClearConfirm:`上に表示されたすべてのバックアップを削除しますか？`,
+    okLogCleared:`OK - ログをクリアしました。`,
+    okTimelineCleared:`OK - タイムラインをクリアしました。`,
+    okBackupCleared:`OK - バックアップを削除しました。`,
+    preflashOk:`OK - %s 準備完了。`,
+    preflashLabelStock:`Stockイメージ`,
+    preflashLabelRootOn:`Root-onイメージ`,
+    preflashLabelBoot:`ブートイメージ`,
     invBtn:`リストを更新`,
     invEmpty:`バックアップが見つかりません。`,
     timelineHint:`重要なイベント（Root 切り替え、復元、Keybox 譲渡、Recovery の再フラッシュ、OTA 適用、Hook 更新、Diff スナップショット）は /data/adb/rdes/timeline.log にタイムスタンプ付きで記録されます。リストは最新 50 件を表示します。 イベントタイプで絞り込み、上部のボタンでログをクリアできます。`,
@@ -5702,6 +5838,8 @@ const I18N = {
     recoveryBothDone:`リカバリを%sスロットにフラッシュしました。`,
     recoveryWrongSlot:`選択したバックアップはアクティブリカバリスロットと一致しません。スロット A には recovery_a.img、スロット B には recovery_b.img を使用してください。`,
     refresh:`ステータスを更新`,
+    logClear:`クリア`,
+    logMissing:`No Logs Found`,
     refreshed:`ステータスを更新しました。`,
     rootActionsTitle:`Root を無効/有効にする`,
     rootOff:`ROOT オフ`,
@@ -5824,6 +5962,15 @@ const I18N = {
     diffSame:`Geen wijzigingen sinds de laatste snapshot.`,
     diffChanged:`Gewijzigd: %s`,
     backupsTitle:`Back-upbeheer`,
+    backupClear:`Back-ups wissen`,
+    backupClearConfirm:`Alle bovenstaande back-ups verwijderen?`,
+    okLogCleared:`OK - Log gewist.`,
+    okTimelineCleared:`OK - Tijdlijn gewist.`,
+    okBackupCleared:`OK - Back-ups verwijderd.`,
+    preflashOk:`OK - %s klaar.`,
+    preflashLabelStock:`Stock-image`,
+    preflashLabelRootOn:`Root-on-image`,
+    preflashLabelBoot:`Boot-image`,
     invBtn:`Lijst vernieuwen`,
     invEmpty:`Geen back-ups gevonden.`,
     timelineHint:`Belangrijke gebeurtenissen (root-wisselingen, herstellingen, keybox-overdrachten, recovery-reflashes, OTA-toepassingen, hook-updates, diff-snapshots) worden met tijdstempel opgeslagen in /data/adb/rdes/timeline.log. De lijst toont de 50 nieuwste gebeurtenissen. Filter op gebeurtenistype en leeg het logboek met de knoppen bovenaan.`,
@@ -6109,6 +6256,8 @@ const I18N = {
     recoveryBothDone:`Recovery geflasht naar %s slots.`,
     recoveryWrongSlot:`De geselecteerde back-up komt niet overeen met het actieve recoveryslot. Gebruik recovery_a.img voor slot A en recovery_b.img voor slot B.`,
     refresh:`Status Vernieuwen`,
+    logClear:`Legen`,
+    logMissing:`No Logs Found`,
     refreshed:`Status vernieuwd.`,
     rootActionsTitle:`Root Uitschakelen/Inschakelen`,
     rootOff:`ROOT UIT`,
@@ -6231,6 +6380,15 @@ const I18N = {
     diffSame:`Žádné změny od posledního snímku.`,
     diffChanged:`Změněno: %s`,
     backupsTitle:`Správce záloh`,
+    backupClear:`Vymazat zálohy`,
+    backupClearConfirm:`Smazat všechny výše uvedené zálohy?`,
+    okLogCleared:`OK - Log vymazán.`,
+    okTimelineCleared:`OK - Časová osa vymazána.`,
+    okBackupCleared:`OK - Zálohy smazány.`,
+    preflashOk:`OK - %s připraven.`,
+    preflashLabelStock:`Obraz stock`,
+    preflashLabelRootOn:`Obraz root-on`,
+    preflashLabelBoot:`Obraz boot`,
     invBtn:`Obnovit seznam`,
     invEmpty:`Nebyly nalezeny žádné zálohy.`,
     timelineHint:`Důležité události (přepínání root, obnovy, předání keybox, přeflashnutí recovery, aplikace OTA, aktualizace hooku, snímky diff) se zaznamenávají s časovým razítkem do /data/adb/rdes/timeline.log. Seznam zobrazuje 50 nejnovějších událostí. Filtrujte podle typu události a vyprázdněte protokol tlačítky nahoře.`,
@@ -6516,6 +6674,8 @@ const I18N = {
     recoveryBothDone:`Obnovení nahráno do %s slotů.`,
     recoveryWrongSlot:`Vybraná záloha neodpovídá aktivnímu obnovovacímu slotu. Pro slot A použijte recovery_a.img a pro slot B recovery_b.img.`,
     refresh:`Obnovit Stav`,
+    logClear:`Vymazat`,
+    logMissing:`No Logs Found`,
     refreshed:`Stav obnoven.`,
     rootActionsTitle:`Vypnout/Zapnout Root`,
     rootOff:`ROOT VYPNUTÝ`,
@@ -6638,6 +6798,15 @@ const I18N = {
     diffSame:`नवीनतम स्नैपशॉट के बाद से कोई बदलाव नहीं।`,
     diffChanged:`बदला गया: %s`,
     backupsTitle:`बैकअप प्रबंधक`,
+    backupClear:`बैकअप साफ़ करें`,
+    backupClearConfirm:`ऊपर सूचीबद्ध सभी बैकअप हटाएं?`,
+    okLogCleared:`ठीक है - लॉग साफ़ किया गया।`,
+    okTimelineCleared:`ठीक है - टाइमलाइन साफ़ की गई।`,
+    okBackupCleared:`ठीक है - बैकअप हटा दिए गए।`,
+    preflashOk:`ठीक है - %s तैयार।`,
+    preflashLabelStock:`स्टॉक इमेज`,
+    preflashLabelRootOn:`रूट-ऑन इमेज`,
+    preflashLabelBoot:`बूट इमेज`,
     invBtn:`सूची ताज़ा करें`,
     invEmpty:`कोई बैकअप नहीं मिला।`,
     timelineHint:`महत्वपूर्ण घटनाएँ (root टॉगल, पुनर्स्थापन, keybox हस्तांतरण, recovery री-फ्लैश, OTA अनुप्रयोग, hook अद्यतन, diff स्नैपशॉट) टाइमस्टैम्प के साथ /data/adb/rdes/timeline.log में दर्ज की जाती हैं। सूची नवीनतम 50 घटनाएँ दिखाती है। घटना प्रकार से फ़िल्टर करें और ऊपर के बटन से लॉग साफ़ करें।`,
@@ -6923,6 +7092,8 @@ const I18N = {
     recoveryBothDone:`रिकवरी %s स्लॉट में फ्लैश हुई।`,
     recoveryWrongSlot:`चयनित बैकअप सक्रिय रिकवरी स्लॉट से मेल नहीं खाता। स्लॉट A के लिए recovery_a.img और स्लॉट B के लिए recovery_b.img का उपयोग करें।`,
     refresh:`स्थिति रीफ़्रेश करें`,
+    logClear:`साफ़ करें`,
+    logMissing:`No Logs Found`,
     refreshed:`स्थिति रीफ़्रेश हो गई।`,
     rootActionsTitle:`Root बंद/चालू करें`,
     rootOff:`ROOT बंद`,
@@ -7045,6 +7216,15 @@ const I18N = {
     diffSame:`لا تغييرات منذ آخر لقطة.`,
     diffChanged:`تغيّر: %s`,
     backupsTitle:`مدير النسخ الاحتياطية`,
+    backupClear:`مسح النسخ الاحتياطية`,
+    backupClearConfirm:`حذف كل النسخ الاحتياطية المدرجة أعلاه؟`,
+    okLogCleared:`OK - تم مسح السجل.`,
+    okTimelineCleared:`OK - تم مسح الخط الزمني.`,
+    okBackupCleared:`OK - تم حذف النسخ الاحتياطية.`,
+    preflashOk:`OK - %s جاهز.`,
+    preflashLabelStock:`صورة ستوك`,
+    preflashLabelRootOn:`صورة روت-أون`,
+    preflashLabelBoot:`صورة الإقلاع`,
     invBtn:`تحديث القائمة`,
     invEmpty:`لم يتم العثور على نسخ احتياطية.`,
     timelineHint:`يتم تسجيل الأحداث المهمة (تبديل الجذر، الاستعادة، نقل keybox، إعادة الفلاش للـ recovery، تطبيق OTA، تحديثات الـ hook، لقطات diff) مع طابع زمني في /data/adb/rdes/timeline.log. تعرض القائمة آخر 50 حدثاً. قم بالتصفية حسب نوع الحدث وامسح السجل باستخدام الأزرار في الأعلى.`,
@@ -7330,6 +7510,8 @@ const I18N = {
     recoveryBothDone:`تمت عملية فلاش الاسترداد إلى %s فتحات.`,
     recoveryWrongSlot:`النسخة الاحتياطية المحددة لا تطابق فتحة الاسترداد النشطة. استخدم recovery_a.img للفتحة A وrecovery_b.img للفتحة B.`,
     refresh:`تحديث الحالة`,
+    logClear:`مسح`,
+    logMissing:`No Logs Found`,
     refreshed:`تم تحديث الحالة.`,
     rootActionsTitle:`تعطيل/تفعيل الروت`,
     rootOff:`الروت متوقف`,
@@ -7452,6 +7634,15 @@ const I18N = {
     diffSame:`Sem alterações desde o último instantâneo.`,
     diffChanged:`Alterado: %s`,
     backupsTitle:`Gerenciador de backups`,
+    backupClear:`Limpar backups`,
+    backupClearConfirm:`Excluir todos os backups listados acima?`,
+    okLogCleared:`OK - Log limpo.`,
+    okTimelineCleared:`OK - Linha do tempo limpa.`,
+    okBackupCleared:`OK - Backups excluídos.`,
+    preflashOk:`OK - %s pronto.`,
+    preflashLabelStock:`Imagem stock`,
+    preflashLabelRootOn:`Imagem root-on`,
+    preflashLabelBoot:`Imagem boot`,
     invBtn:`Atualizar lista`,
     invEmpty:`Nenhum backup encontrado.`,
     timelineHint:`Eventos importantes (alternâncias de root, restaurações, transferências de keybox, reflashes de recovery, aplicações OTA, atualizações de hook, instantâneos diff) são registrados com carimbo de data/hora em /data/adb/rdes/timeline.log. A lista mostra os 50 eventos mais recentes. Filtre por tipo de evento e limpe o registro com os botões no topo.`,
@@ -7737,6 +7928,8 @@ const I18N = {
     recoveryBothDone:`Recuperação flasheada em %s slots.`,
     recoveryWrongSlot:`O backup selecionado não corresponde ao slot de recuperação ativo. Use recovery_a.img para o slot A e recovery_b.img para o slot B.`,
     refresh:`Atualizar Status`,
+    logClear:`Limpar`,
+    logMissing:`No Logs Found`,
     refreshed:`Status atualizado.`,
     rootActionsTitle:`Desativar/Ativar Root`,
     rootOff:`ROOT OFF`,
@@ -7859,6 +8052,15 @@ const I18N = {
     diffSame:`Tidak ada perubahan sejak snapshot terakhir.`,
     diffChanged:`Berubah: %s`,
     backupsTitle:`Manajer cadangan`,
+    backupClear:`Bersihkan cadangan`,
+    backupClearConfirm:`Hapus semua cadangan yang tercantum di atas?`,
+    okLogCleared:`OK - Log dibersihkan.`,
+    okTimelineCleared:`OK - Linimasa dibersihkan.`,
+    okBackupCleared:`OK - Cadangan dihapus.`,
+    preflashOk:`OK - %s siap.`,
+    preflashLabelStock:`Gambar stock`,
+    preflashLabelRootOn:`Gambar root-on`,
+    preflashLabelBoot:`Gambar boot`,
     invBtn:`Segarkan daftar`,
     invEmpty:`Tidak ada cadangan ditemukan.`,
     timelineHint:`Peristiwa penting (toggle root, pemulihan, serah terima keybox, reflash recovery, penerapan OTA, pembaruan hook, snapshot diff) dicatat dengan stempel waktu di /data/adb/rdes/timeline.log. Daftar menampilkan 50 peristiwa terbaru. Saring menurut jenis peristiwa dan kosongkan log dengan tombol di atas.`,
@@ -8144,6 +8346,8 @@ const I18N = {
     recoveryBothDone:`Pemulihan diflash ke %s slot.`,
     recoveryWrongSlot:`Cadangan yang dipilih tidak cocok dengan slot pemulihan aktif. Gunakan recovery_a.img untuk slot A dan recovery_b.img untuk slot B.`,
     refresh:`Perbarui Status`,
+    logClear:`Bersihkan`,
+    logMissing:`No Logs Found`,
     refreshed:`Status diperbarui.`,
     rootActionsTitle:`Nonaktifkan/Aktifkan Root`,
     rootOff:`ROOT MATI`,
@@ -8266,6 +8470,15 @@ const I18N = {
     diffSame:`최신 스냅샷 이후 변경 사항이 없습니다.`,
     diffChanged:`변경됨: %s`,
     backupsTitle:`백업 관리자`,
+    backupClear:`백업 지우기`,
+    backupClearConfirm:`위에 나열된 모든 백업을 삭제하시겠습니까?`,
+    okLogCleared:`OK - 로그가 지워졌습니다.`,
+    okTimelineCleared:`OK - 타임라인이 지워졌습니다.`,
+    okBackupCleared:`OK - 백업이 삭제되었습니다.`,
+    preflashOk:`OK - %s 준비됨.`,
+    preflashLabelStock:`스톡 이미지`,
+    preflashLabelRootOn:`루트-온 이미지`,
+    preflashLabelBoot:`부트 이미지`,
     invBtn:`목록 새로고침`,
     invEmpty:`백업을 찾을 수 없습니다.`,
     timelineHint:`중요 이벤트(Root 토글, 복원, Keybox 인계, Recovery 재플래시, OTA 적용, Hook 업데이트, Diff 스냅샷)는 /data/adb/rdes/timeline.log에 타임스탬프와 함께 기록됩니다. 목록은 최신 50개 이벤트를 표시합니다. 이벤트 유형으로 필터링하고 상단 버튼으로 로그를 지웁니다.`,
@@ -8551,6 +8764,8 @@ const I18N = {
     recoveryBothDone:`복구가 %s개 슬롯에 플래시되었습니다.`,
     recoveryWrongSlot:`이 복구 이미지는 다른 슬롯용입니다.`,
     refresh:`새로고침`,
+    logClear:`지우기`,
+    logMissing:`No Logs Found`,
     refreshed:`새로고침되었습니다.`,
     rootActionsTitle:`Root deaktivieren/aktivieren`,
     rootOff:`루트 꺼짐`,
@@ -8673,6 +8888,15 @@ const I18N = {
     diffSame:`Son anlık görüntüden bu yana değişiklik yok.`,
     diffChanged:`Değişti: %s`,
     backupsTitle:`Yedek Yöneticisi`,
+    backupClear:`Yedekleri temizle`,
+    backupClearConfirm:`Yukarıda listelenen tüm yedekler silinsin mi?`,
+    okLogCleared:`OK - Günlük temizlendi.`,
+    okTimelineCleared:`OK - Zaman çizelgesi temizlendi.`,
+    okBackupCleared:`OK - Yedekler silindi.`,
+    preflashOk:`OK - %s hazır.`,
+    preflashLabelStock:`Stock görüntüsü`,
+    preflashLabelRootOn:`Root-on görüntüsü`,
+    preflashLabelBoot:`Boot görüntüsü`,
     invBtn:`Listeyi yenile`,
     invEmpty:`Yedek bulunamadı.`,
     timelineHint:`Önemli olaylar (root geçişleri, geri yüklemeler, keybox devirleri, recovery yeniden flashları, OTA uygulamaları, hook güncellemeleri, diff anlık görüntüleri) /data/adb/rdes/timeline.log içine zaman damgasıyla kaydedilir. Liste en yeni 50 olayı gösterir. Olay türüne göre filtreleyin ve üstteki düğmelerle günlüğü temizleyin.`,
@@ -8958,6 +9182,8 @@ const I18N = {
     recoveryBothDone:`Kurtarma %s slota flashlandı.`,
     recoveryWrongSlot:`Bu kurtarma görüntüsü başka bir slot içindir.`,
     refresh:`Yenile`,
+    logClear:`Temizle`,
+    logMissing:`No Logs Found`,
     refreshed:`Yenilendi.`,
     rootActionsTitle:`Root'u Kapat/Aç`,
     rootOff:`Kök Kapalı`,
@@ -9080,6 +9306,15 @@ const I18N = {
     diffSame:`Inga ändringar sedan senaste ögonblicksbilden.`,
     diffChanged:`Ändrat: %s`,
     backupsTitle:`Säkerhetskopieringshanterare`,
+    backupClear:`Rensa säkerhetskopior`,
+    backupClearConfirm:`Ta bort alla säkerhetskopior som listas ovan?`,
+    okLogCleared:`OK - Loggen rensad.`,
+    okTimelineCleared:`OK - Tidslinjen rensad.`,
+    okBackupCleared:`OK - Säkerhetskopior raderade.`,
+    preflashOk:`OK - %s redo.`,
+    preflashLabelStock:`Stock-bild`,
+    preflashLabelRootOn:`Root-on-bild`,
+    preflashLabelBoot:`Startbild`,
     invBtn:`Uppdatera lista`,
     invEmpty:`Inga säkerhetskopior hittades.`,
     timelineHint:`Viktiga händelser (root-växlingar, återställningar, keybox-överlämningar, recovery-reflashar, OTA-tillämpningar, hook-uppdateringar, diff-ögonblicksbilder) registreras med tidsstämpel i /data/adb/rdes/timeline.log. Listan visar de 50 senaste händelserna. Filtrera efter händelsetyp och töm loggen med knapparna överst.`,
@@ -9365,6 +9600,8 @@ const I18N = {
     recoveryBothDone:`Återställning flashad till %s slots.`,
     recoveryWrongSlot:`Denna återställningsavbildning är för en annan slot.`,
     refresh:`Uppdatera`,
+    logClear:`Rensa`,
+    logMissing:`No Logs Found`,
     refreshed:`Uppdaterad.`,
     rootActionsTitle:`Inaktivera/Aktivera root`,
     rootOff:`Rot Av`,
@@ -9487,6 +9724,15 @@ const I18N = {
     diffSame:`Ingen endringer siden siste øyeblikksbilde.`,
     diffChanged:`Endret: %s`,
     backupsTitle:`Sikkerhetskopiadministrator`,
+    backupClear:`Tøm sikkerhetskopier`,
+    backupClearConfirm:`Slette alle sikkerhetskopiene som er oppført ovenfor?`,
+    okLogCleared:`OK - Loggen tømt.`,
+    okTimelineCleared:`OK - Tidslinjen tømt.`,
+    okBackupCleared:`OK - Sikkerhetskopier slettet.`,
+    preflashOk:`OK - %s klar.`,
+    preflashLabelStock:`Stock-bilde`,
+    preflashLabelRootOn:`Root-on-bilde`,
+    preflashLabelBoot:`Oppstartsbilde`,
     invBtn:`Oppdater liste`,
     invEmpty:`Ingen sikkerhetskopier funnet.`,
     timelineHint:`Viktige hendelser (root-vekslinger, gjenopprettinger, keybox-overføringer, recovery-reflash, OTA-anvendelser, hook-oppdateringer, diff-øyeblikksbilder) registreres med tidsstempel i /data/adb/rdes/timeline.log. Listen viser de 50 nyeste hendelsene. Filtrer på hendelsestype og tøm loggen med knappene øverst.`,
@@ -9772,6 +10018,8 @@ const I18N = {
     recoveryBothDone:`Gjenoppretting flashet til %s slots.`,
     recoveryWrongSlot:`Denne gjenopprettingsavbildningen er for en annen slot.`,
     refresh:`Oppdater`,
+    logClear:`Tøm`,
+    logMissing:`No Logs Found`,
     refreshed:`Oppdatert.`,
     rootActionsTitle:`Deaktiver/Aktiver root`,
     rootOff:`Rot Av`,
@@ -9894,6 +10142,15 @@ const I18N = {
     diffSame:`Змін з останнього знімка немає.`,
     diffChanged:`Змінено: %s`,
     backupsTitle:`Менеджер резервних копій`,
+    backupClear:`Очистити резервні копії`,
+    backupClearConfirm:`Видалити всі перелічені вище резервні копії?`,
+    okLogCleared:`ОК - Журнал очищено.`,
+    okTimelineCleared:`ОК - Хронологію очищено.`,
+    okBackupCleared:`ОК - Резервні копії видалено.`,
+    preflashOk:`ОК - %s готовий.`,
+    preflashLabelStock:`Стокове зображення`,
+    preflashLabelRootOn:`Зображення з root`,
+    preflashLabelBoot:`Завантажувальне зображення`,
     invBtn:`Оновити список`,
     invEmpty:`Резервні копії не знайдено.`,
     timelineHint:`Важливі події (перемикання root, відновлення, передача keybox, перепрошивка recovery, застосування OTA, оновлення хука, знімки diff) записуються з позначкою часу в /data/adb/rdes/timeline.log. Список показує останні 50 подій. Фільтруйте за типом події та очищайте журнал кнопками вгорі.`,
@@ -10179,6 +10436,8 @@ const I18N = {
     recoveryBothDone:`Відновлення прошито в %s слотів.`,
     recoveryWrongSlot:`Цей образ відновлення призначено для іншого слота.`,
     refresh:`Оновити`,
+    logClear:`Очистити`,
+    logMissing:`No Logs Found`,
     refreshed:`Оновлено.`,
     rootActionsTitle:`Вимкнути/Увімкнути root`,
     rootOff:`Root Вимкнено`,
@@ -10290,13 +10549,13 @@ document.addEventListener('click', function (e) {
           lines.push(label + ': ' + (note.textContent || t('preflashNo', '?')));
           okAll.push(ok);
         }
-        ctx.textContent = lines.join('\n');
-        ctx.className = 'msg ' + (okAll.every(Boolean) ? 'ok' : 'err');
+        showNoteTemp(ctx, lines.join('\n'), okAll.every(Boolean) ? 'ok' : 'err');
       } finally { busy(false); }
     })();
   }
 }, true);
 const msg = document.getElementById('msg');
+let msgTimer = null;
 const statusBox = document.getElementById('status');
 const rawBox = document.getElementById('raw');
 const statePill = document.getElementById('statePill');
@@ -10367,8 +10626,15 @@ function setDisableArmed(armed) {
   btn.textContent = disableArmed ? t('armBtn') : t('disable');
   btn.classList.toggle('armed', disableArmed);
 }
+function labelPreflashButtons() {
+  const off = document.getElementById('btnPreflashOff');
+  const on = document.getElementById('btnPreflashOn');
+  if (off) off.textContent = t('preflash') + ' (' + t('dStock') + ')';
+  if (on) on.textContent = t('preflash') + ' (' + t('dPatched') + ')';
+}
 function applyLang() {
   i18n.apply(btnLang, langMenu);
+  labelPreflashButtons();
   btnLang.textContent = '';
   const langIcon = document.createElement('span');
   langIcon.className = 'mini-icon';
@@ -10747,9 +11013,28 @@ function renderMsg() {
   msg.textContent = msgState.kind === 'key' ? t(msgState.value, msgState.arg)
                                             : localizeOut(msgState.value);
   msg.className = msgState.cls || '';
+  if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; }
+  msgTimer = setTimeout(() => { msg.textContent = ''; msg.className = ''; }, 10000);
 }
 function sayT(key, cls, arg) { msgState = { kind: 'key', value: key, arg, cls: cls || '' }; renderMsg(); }
 function sayRaw(text, cls) { msgState = { kind: 'raw', value: text, cls: cls || '' }; renderMsg(); }
+
+// Show a transient result note that auto-hides after 10 seconds.
+function showNoteTemp(el, text, cls, ms) {
+  if (!el) return;
+  el.hidden = false;
+  el.textContent = text;
+  el.className = 'msg ' + (cls || 'ok');
+  if (el._t) clearTimeout(el._t);
+  el._t = setTimeout(() => { el.hidden = true; el.textContent = ''; }, ms || 10000);
+}
+
+// Hide a status element after N seconds (default 10 s).
+function hideElSoon(el, ms) {
+  if (!el) return;
+  if (el._h) clearTimeout(el._h);
+  el._h = setTimeout(() => { el.textContent = ''; el.className = ''; }, ms || 10000);
+}
 
 const logSelect = document.getElementById('logSelect');
 const logBox = document.getElementById('logBox');
@@ -10769,7 +11054,11 @@ async function loadLog() {
   try {
     const raw = payloadMsg(await execRoot(HELPER + ' log ' + shQuote(logSelect.value)));
     const b64 = (raw.match(/LOG_B64=([A-Za-z0-9+/=]+)/) || [])[1];
-    if (!b64) { logBox.textContent = localizeOut(raw.trim() || t('none')); return; }
+    if (!b64) {
+      if (/^LOG_B64=$/.test(raw.trim())) { logBox.textContent = t('logMissing'); }
+      else { logBox.textContent = localizeOut(raw.trim() || t('none')); }
+      return;
+    }
     logBox.textContent = decodeB64(b64) || t('none');
   } catch (e) {
     logBox.textContent = localizeOut(String(e.message || e));
@@ -10777,6 +11066,15 @@ async function loadLog() {
 }
 btnLogRefresh.onclick = () => loadLog();
 logSelect.onchange = () => loadLog();
+document.getElementById('btnLogClear').onclick = async () => {
+  busy(true);
+  try {
+    payloadMsg(await execRoot(HELPER + ' log-clear ' + shQuote(logSelect.value)));
+    logBox.textContent = '';
+    sayT('okLogCleared', 'ok');
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+};
 function showToast(key, arg, ms) {
   toastState = { key, arg };
   toastBox.textContent = t(key, arg);
@@ -10830,7 +11128,7 @@ function localizeOut(raw) {
   if (s === 'SYSUPD_NO_APATCH') return t('sysupdNoApatch');
   if (s === 'SYSUPD_NO_BOOT' || s === 'SYSUPD_BOOT_INVALID') return t('sysupdBootInvalid');
   if (s === 'SYSUPD_BOOT_VERIFY') return t('sysupdVerifyFailed');
-  if (s === 'LOG_UNKNOWN' || s === 'LOG_MISSING') return t('otaErr', s);
+  if (s === 'LOG_UNKNOWN' || s === 'LOG_MISSING') return t('logMissing');
   if (/^SYSUPD_[A-Z_]+$/.test(s)) return t('otaErr', s);
   if (s === 'BAD_MIRROR') return t('otaErr', s);
   if (/^(SYSUPD_WORK_FAILED|SYSUPD_NO_SETSID|SYSUPD_BOOT_DEV_MISSING)$/.test(s)) return t('sysupdFailed', s);
@@ -11082,18 +11380,14 @@ document.getElementById('btnUpdateCheck').addEventListener('click', async () => 
     const raw = payloadMsg(await execRoot(HELPER + ' update-check'));
     const r = parseKv(raw);
     if (r.UPDATE === 'yes') {
-      note.textContent = t('updateNew', r.LATEST || '');
-      note.className = 'msg ok';
+      showNoteTemp(note, t('updateNew', r.LATEST || ''), 'ok');
     } else if (r.UPDATE === 'no') {
-      note.textContent = t('ok') + ' · rdes ' + (r.CURRENT || '');
-      note.className = 'msg ok';
+      showNoteTemp(note, t('ok') + ' · rdes ' + (r.CURRENT || ''), 'ok');
     } else {
-      note.textContent = t('otaFetchFail');
-      note.className = 'msg err';
+      showNoteTemp(note, t('otaFetchFail'), 'err');
     }
   } catch (e) {
-    note.textContent = localizeOut(String(e.message || e));
-    note.className = 'msg err';
+    showNoteTemp(note, localizeOut(String(e.message || e)), 'err');
   } finally { busy(false); }
 });
 document.getElementById('btnRefresh').onclick = () => refresh(false);
@@ -11405,6 +11699,8 @@ async function reflashRecovery() {
     const m = raw.match(/OK_RECOVERY:([^:]+):(.*)/);
     if (!m) throw new Error(t('recoveryInvalid'));
     recoveryProgress.textContent = t('recoveryDone', m[1]);
+    recoveryProgress.className = 'msg ok';
+    hideElSoon(recoveryProgress);
     sayT('recoveryDone', 'ok', m[1]);
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
@@ -11419,9 +11715,7 @@ async function reflashRecoveryBoth() {
   const src = sel ? sel.value : '';
   const note = document.getElementById('recoveryBothNote');
   if (!src) {
-    note.hidden = false;
-    note.textContent = t('recoveryNoSrc');
-    note.className = 'msg err';
+    showNoteTemp(note, t('recoveryNoSrc'), 'err');
     return;
   }
   if (!await ask(t('recoveryBothTitle'), t('recoveryBothConfirm'), t('confirm'))) return;
@@ -11430,14 +11724,10 @@ async function reflashRecoveryBoth() {
     const raw = payloadMsg(await execRoot(HELPER + ' recovery-flash-both ' + shQuote(src)));
     const m = raw.match(/OK_RECOVERY_BOTH:(\d+):(.*)/);
     if (!m) throw new Error(t('recoveryInvalid'));
-    note.hidden = false;
-    note.textContent = t('recoveryBothDone', m[1]);
-    note.className = 'msg ok';
+    showNoteTemp(note, t('recoveryBothDone', m[1]), 'ok');
     sayT('recoveryBothDone', 'ok', m[1]);
   } catch (e) {
-    note.hidden = false;
-    note.textContent = localizeOut(String(e.message || e));
-    note.className = 'msg err';
+    showNoteTemp(note, localizeOut(String(e.message || e)), 'err');
   } finally { busy(false); }
 }
 document.getElementById('btnRecoveryBothScan').onclick = () => scanRecovery(false);
@@ -11638,7 +11928,7 @@ async function showSysupdInfo(path, boxId) {
     const raw = payloadMsg(await execRoot(HELPER + ' sysupd-meta ' + shQuote(path)));
     const info = parseKv(raw);
     if (info.DG === '2') {
-      if (box) { box.textContent = t('sysupdOldBuild'); box.className = 'msg err'; }
+      showNoteTemp(box, t('sysupdOldBuild'), 'err');
       return;
     }
     const spl = (info.SPL && info.SPL !== 'none') ? info.SPL : '?';
@@ -11647,9 +11937,9 @@ async function showSysupdInfo(path, boxId) {
       ? t('ok') + ' (' + t('sysupdDowngrade') + ')'
       : t('ok');
     const m = verdict + '\n' + t('sysupdSPL', spl, inst);
-    if (box) { box.textContent = m; box.className = 'msg ok'; }
+    showNoteTemp(box, m, 'ok');
   } catch (e) {
-    if (box) { box.textContent = localizeOut(String(e.message || e)); box.className = 'msg err'; }
+    showNoteTemp(box, localizeOut(String(e.message || e)), 'err');
   }
 }
 
@@ -12034,29 +12324,25 @@ document.getElementById('btnSysupdBootScan').onclick = () => scanSysupdTargets('
 // --- Pre-Flash Check: verify one selected image against its target partition --
 async function runPreflash(target, img, noteEl) {
   if (!img) {
-    if (noteEl) {
-      noteEl.hidden = false;
-      noteEl.textContent = t('recoveryNoSrc');
-      noteEl.className = 'msg err';
-    }
+    showNoteTemp(noteEl, t('recoveryNoSrc'), 'err');
     sayT('recoveryNoSrc', 'err');
     return false;
   }
   try {
     const r = parseKv(payloadMsg(await execRoot(HELPER + ' preflash ' + target + ' ' + shQuote(img))));
     if (r.OK === 'yes') {
-      noteEl.textContent = t('ok') + (r.PENDING === 'yes' ? ' · ' + t('pendYes') : '');
-      noteEl.className = 'msg ok';
-    } else {
-      noteEl.textContent = t('preflashNo', r.REASON || '');
-      noteEl.className = 'msg err';
+      let label;
+      if (img === 'off') label = t('preflashLabelStock');
+      else if (img === 'on') label = t('preflashLabelRootOn');
+      else if (target.indexOf('recovery') === 0 || target === 'sysupd-recovery') label = t('recoveryTitle');
+      else label = t('preflashLabelBoot');
+      showNoteTemp(noteEl, t('preflashOk', label) + (r.PENDING === 'yes' ? ' · ' + t('pendYes') : ''), 'ok');
+      return true;
     }
-    noteEl.hidden = false;
-    return r.OK === 'yes';
+    showNoteTemp(noteEl, t('preflashNo', r.REASON || ''), 'err');
+    return false;
   } catch (e) {
-    noteEl.hidden = false;
-    noteEl.textContent = localizeOut(String(e.message || e));
-    noteEl.className = 'msg err';
+    showNoteTemp(noteEl, localizeOut(String(e.message || e)), 'err');
     return false;
   }
 }
@@ -12405,12 +12691,18 @@ async function showOtaProgress(arg) {
     otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
   } else if (s.STATE === 'done') {
     otaProgress.textContent = t('otaDone', name);
+    otaProgress.className = 'msg ok';
+    hideElSoon(otaProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
+    otaProgress.className = 'msg err';
+    hideElSoon(otaProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    otaProgress.className = 'msg err';
+    hideElSoon(otaProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }
 }
@@ -12455,8 +12747,13 @@ async function verifyOta() {
                 shQuote(target) + ' ' + shQuote(otaBranch.value || '');
     const raw = payloadMsg(await execRoot(cmd));
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    showNoteTemp(document.getElementById('otaVerifyNote'), t('otaVerifyOk', name), 'ok');
     sayT('otaVerifyOk', 'ok', name);
-  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  } catch (e) {
+    const txt = localizeOut(String(e.message || e));
+    showNoteTemp(document.getElementById('otaVerifyNote'), txt, 'err');
+    sayRaw(txt, 'err');
+  }
   finally { busy(false); }
 }
 
@@ -12585,12 +12882,18 @@ async function showLosProgress(arg) {
     losTimer = setTimeout(() => showLosProgress(arg), 1000);
   } else if (s.STATE === 'done') {
     losProgress.textContent = t('otaDone', name);
+    losProgress.className = 'msg ok';
+    hideElSoon(losProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
+    losProgress.className = 'msg err';
+    hideElSoon(losProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    losProgress.className = 'msg err';
+    hideElSoon(losProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }
 }
@@ -12635,8 +12938,13 @@ async function verifyLos() {
                 shQuote(target) + ' ' + shQuote(losBranch.value || '');
     const raw = payloadMsg(await execRoot(cmd));
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    showNoteTemp(document.getElementById('losVerifyNote'), t('otaVerifyOk', name), 'ok');
     sayT('otaVerifyOk', 'ok', name);
-  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  } catch (e) {
+    const txt = localizeOut(String(e.message || e));
+    showNoteTemp(document.getElementById('losVerifyNote'), txt, 'err');
+    sayRaw(txt, 'err');
+  }
   finally { busy(false); }
 }
 
@@ -12935,12 +13243,18 @@ async function showGappsProgress(arg) {
     gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
   } else if (s.STATE === 'done') {
     gappsProgress.textContent = t('otaDone', name);
+    gappsProgress.className = 'msg ok';
+    hideElSoon(gappsProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
+    gappsProgress.className = 'msg err';
+    hideElSoon(gappsProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    gappsProgress.className = 'msg err';
+    hideElSoon(gappsProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }
 }
@@ -12994,8 +13308,13 @@ async function verifyGapps() {
                 ' ' + shQuote(gappsReleaseArg());
     const raw = payloadMsg(await execRoot(cmd));
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
+    showNoteTemp(document.getElementById('gappsVerifyNote'), t('otaVerifyOk', name), 'ok');
     sayT('otaVerifyOk', 'ok', name);
-  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  } catch (e) {
+    const txt = localizeOut(String(e.message || e));
+    showNoteTemp(document.getElementById('gappsVerifyNote'), txt, 'err');
+    sayRaw(txt, 'err');
+  }
   finally { busy(false); }
 }
 
@@ -13052,6 +13371,8 @@ async function showRdesUpdProgress(arg) {
   const name = s.NAME || (arg && arg.name) || '';
   if (s.STATE === 'done') {
     setPct(rdesUpdProgress, 100, t('rdesUpdDone', name));
+    rdesUpdProgress.className = 'msg ok';
+    hideElSoon(rdesUpdProgress);
     sayT('rdesUpdDone', 'ok', name);
     return;
   }
@@ -13063,8 +13384,12 @@ async function showRdesUpdProgress(arg) {
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
+    rdesUpdProgress.className = 'msg err';
+    hideElSoon(rdesUpdProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    rdesUpdProgress.className = 'msg err';
+    hideElSoon(rdesUpdProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }
 }
@@ -13107,8 +13432,13 @@ async function verifyRdesUpd() {
       HELPER + ' rdes-upd-verify ' + entry + ' ' + shQuote(target)));
     const m = raw.match(/OK_VERIFY:(\d+):(.+)/);
     if (!m) throw new Error(t('rdesUpdFail'));
+    showNoteTemp(document.getElementById('rdesUpdVerifyNote'), t('otaVerifyOk', m[2]), 'ok');
     sayT('otaVerifyOk', 'ok', m[2]);
-  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  } catch (e) {
+    const txt = localizeOut(String(e.message || e));
+    showNoteTemp(document.getElementById('rdesUpdVerifyNote'), txt, 'err');
+    sayRaw(txt, 'err');
+  }
   finally { busy(false); }
 }
 
@@ -13252,7 +13582,7 @@ tlSel.onchange = () => loadTimeline(true);
 document.getElementById('btnTimelineClear').onclick = async () => {
   if (!await ask(t('timelineTitle'), 'Clear the event timeline?', t('confirm'))) return;
   busy(true);
-  try { payloadMsg(await execRoot(HELPER + ' timeline clear')); sayRaw(t('ok'), 'ok'); loadTimeline(true); }
+  try { payloadMsg(await execRoot(HELPER + ' timeline clear')); sayRaw(t('okTimelineCleared'), 'ok'); loadTimeline(true); }
   catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
 };
@@ -13263,9 +13593,7 @@ async function captureSnap() {
   busy(true);
   try {
     const raw = payloadMsg(await execRoot(HELPER + ' snap'));
-    sysdiffNote.textContent = t('diffNew', raw.replace(/^OK_SNAP:/, ''));
-    sysdiffNote.className = 'msg ok';
-    sysdiffNote.hidden = false;
+    showNoteTemp(sysdiffNote, t('diffNew', raw.replace(/^OK_SNAP:/, '')), 'ok');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
 }
@@ -13275,16 +13603,15 @@ async function runDiff() {
     const raw = payloadMsg(await execRoot(HELPER + ' sysdiff'));
     const r = parseKv(raw);
     if (r.DIFF === 'no') {
-      sysdiffNote.textContent = t('diffSame');
-      sysdiffNote.className = 'msg ok';
+      showNoteTemp(sysdiffNote, t('diffSame'), 'ok');
     } else if (r.DIFF === 'yes') {
-      sysdiffNote.textContent = t('diffChanged', String(r.CHANGED || '').split('|').join(', '));
-      sysdiffNote.className = 'msg err';
+      showNoteTemp(sysdiffNote, t('diffChanged', String(r.CHANGED || '').split('|').join(', ')), 'err');
     } else {
+      sysdiffNote.hidden = false;
       sysdiffNote.textContent = t('sysdiffNone');
       sysdiffNote.className = '';
+      hideElSoon(sysdiffNote);
     }
-    sysdiffNote.hidden = false;
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
 }
@@ -13292,6 +13619,12 @@ document.getElementById('btnSnap').onclick = captureSnap;
 document.getElementById('btnDiff').onclick = runDiff;
 
 // --- Backup Manager: read-only inventory ------------------------------------
+function fmtSize(bytes) {
+  const b = Number(bytes) || 0;
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1024) return Math.round(b / 1024) + ' KB';
+  return b + ' B';
+}
 async function loadInventory(silent) {
   try {
     const raw = payloadMsg(await execRoot(HELPER + ' backup-inv'));
@@ -13305,16 +13638,28 @@ async function loadInventory(silent) {
       if (p.length < 4) continue;
       const row = document.createElement('div');
       row.className = 'row timeline-row';
+      const parts = p[4] ? p[4].split(' / ') : [];
+      const type = parts.length > 1 ? parts[1] : (p[4] || '');
+      const kernel = parts.length > 1 ? parts[0] : '';
       const k = document.createElement('span');
       k.className = 'tl-type';
-      k.textContent = p[0];
+      k.textContent = p[0] + (type ? ' (' + type + ')' : '');
       const path = document.createElement('span');
       path.className = 'tl-msg';
       path.textContent = p[1];
       const meta = document.createElement('span');
       meta.className = 'tl-time';
-      meta.textContent = otaMiB(Number(p[2]) || 0) + ' · ' + p[3];
-      row.append(k, path, meta);
+      meta.textContent = fmtSize(Number(p[2]) || 0) + ' · ' + p[3];
+      row.append(k);
+      if (kernel) {
+        const kv = document.createElement('span');
+        kv.style.display = 'block';
+        kv.style.whiteSpace = 'normal';
+        kv.style.overflowWrap = 'anywhere';
+        kv.textContent = kernel;
+        row.appendChild(kv);
+      }
+      row.append(path, meta);
       box.appendChild(row);
     }
   } catch (e) {
@@ -13322,6 +13667,16 @@ async function loadInventory(silent) {
   }
 }
 document.getElementById('btnInv').onclick = () => loadInventory(false);
+document.getElementById('btnInvClear').onclick = async () => {
+  if (!await ask(t('backupClear'), t('backupClearConfirm'), t('confirm'))) return;
+  busy(true);
+  try {
+    payloadMsg(await execRoot(HELPER + ' backup-clear'));
+    sayT('okBackupCleared', 'ok');
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+  loadInventory(true);
+};
 
 // --- Mirror selection: dropdown per provider, built from the backend list ---
 async function loadMirrors(provider, silent, probe) {

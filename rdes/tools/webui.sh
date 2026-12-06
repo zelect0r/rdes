@@ -3487,6 +3487,27 @@ sysdiff_clean() {
   say "CLEANED=$_RM KEPT=$_KEEP"
 }
 
+backup_clear() {
+  # Delete backup artifacts listed by backup_inventory. Never delete the
+  # packaged module asset. Staged restore files are kept while a restore is
+  # pending so a scheduled restore cannot break.
+  rm -f "$DIR/recovery_a.img" "$DIR/recovery_b.img" \
+        "$MDIR/recovery_a.img" "$MDIR/recovery_b.img" \
+        "$ROOT/images/boot-on.img" "$ROOT/images/boot-off.img" \
+        "$DIR/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+  if [ ! -f /data/unencrypted/rdes-pending ] && [ ! -s /cache/recovery/openrecoveryscript ]; then
+    rm -f /data/unencrypted/rdes-on.img /data/cache/rdes-on.img \
+          /data/unencrypted/rdes-restore.sh 2>/dev/null
+  fi
+  if [ -d "$ROOT/keybox" ]; then
+    rm -rf "$ROOT/keybox" 2>/dev/null
+  fi
+  if [ -d /data/adb/rdes-backups ]; then
+    rm -rf /data/adb/rdes-backups/rdes.bak.* 2>/dev/null
+  fi
+  say "OK_BACKUP_CLEARED"
+}
+
 backup_inventory() {
   _F="$ROOT/.inv.tmp"
   : > "$_F" 2>/dev/null
@@ -3497,14 +3518,42 @@ backup_inventory() {
     _seen=" $_seen $_di"
     _sz=$(stat -c '%s' "$2" 2>/dev/null); case "$_sz" in ''|*[!0-9]*) _sz=0 ;; esac
     _mt=$(stat -c '%y' "$2" 2>/dev/null); _mt=${_mt%% *}
-    printf '%s|%s|%s|%s\n' "$1" "$2" "$_sz" "$_mt" >> "$_F" 2>/dev/null
+    printf '%s|%s|%s|%s|%s\n' "$1" "$2" "$_sz" "$_mt" "${5:-}" >> "$_F" 2>/dev/null
   }
-  [ -f "$DIR/recovery_a.img" ] && _addinv recovery-backup "$DIR/recovery_a.img"
-  [ -f "$DIR/recovery_b.img" ] && _addinv recovery-backup "$DIR/recovery_b.img"
-  [ -f "$MDIR/recovery_a.img" ] && _addinv recovery-backup "$MDIR/recovery_a.img"
-  [ -f "$MDIR/recovery_b.img" ] && _addinv recovery-backup "$MDIR/recovery_b.img"
-  [ -f "$ROOT/images/boot-on.img" ] && _addinv default-image "$ROOT/images/boot-on.img"
-  [ -f "$ROOT/images/boot-off.img" ] && _addinv default-image "$ROOT/images/boot-off.img"
+  _rec_type() {
+    case "$1" in
+      OrangeFox) printf 'orangefox' ;;
+      TWRP) printf 'twrp' ;;
+      StockRecovery) if lineageos_detected; then printf 'lineageos(stock)'; else printf 'stock'; fi ;;
+      *) printf 'unknown' ;;
+    esac
+  }
+  boot_kind() {
+    _F=$1
+    [ -f "$_F" ] || { printf 'unknown'; return; }
+    if grep -a -q 'KernelPatch' "$_F" 2>/dev/null; then printf 'apatch'; return; fi
+    if grep -a -q 'Magisk' "$_F" 2>/dev/null; then printf 'magisk'; return; fi
+    if grep -a -q 'KernelSU' "$_F" 2>/dev/null; then printf 'kernelsu'; return; fi
+    printf 'stock'
+  }
+  boot_kernel() {
+    _F=$1
+    [ -f "$_F" ] || return 0
+    _KV=$(grep -a -o 'Linux version [0-9][A-Za-z0-9._-]*' "$_F" 2>/dev/null | head -1)
+    [ -n "$_KV" ] && printf '%s' "${_KV#Linux version }"
+  }
+  _bs() {
+    _K=$(boot_kernel "$1")
+    _T=$(boot_kind "$1")
+    if [ -n "$_K" ]; then printf '%s / %s' "$_K" "$_T"; else printf '%s' "$_T"; fi
+  }
+  _invrec() { _addinv recovery-backup "$1" "" "" "$(_rec_type "$(recovery_identify "$1")")"; }
+  [ -f "$DIR/recovery_a.img" ] && _invrec "$DIR/recovery_a.img"
+  [ -f "$DIR/recovery_b.img" ] && _invrec "$DIR/recovery_b.img"
+  [ -f "$MDIR/recovery_a.img" ] && _invrec "$MDIR/recovery_a.img"
+  [ -f "$MDIR/recovery_b.img" ] && _invrec "$MDIR/recovery_b.img"
+  [ -f "$ROOT/images/boot-on.img" ] && _addinv boot-backup "$ROOT/images/boot-on.img" "" "" "$(_bs "$ROOT/images/boot-on.img")"
+  [ -f "$ROOT/images/boot-off.img" ] && _addinv boot-backup "$ROOT/images/boot-off.img" "" "" "$(_bs "$ROOT/images/boot-off.img")"
   [ -f "$ASSETS/root-on.zip" ] && _addinv root-on-zip "$ASSETS/root-on.zip"
   [ -f "$DIR/root-on.zip" ] && _addinv root-on-zip "$DIR/root-on.zip"
   [ -f "$MDIR/root-on.zip" ] && _addinv root-on-zip "$MDIR/root-on.zip"
@@ -3703,20 +3752,34 @@ case "$ACT" in
       losupd) LOGF=$ROOT/losupd.log ;;
       *) payload_fail "LOG_UNKNOWN" ;;
     esac
-    [ -f "$LOGF" ] || payload_fail "LOG_MISSING"
-    _LSZ=$(wc -c < "$LOGF" 2>/dev/null)
-    case "$_LSZ" in ''|*[!0-9]*) _LSZ=0 ;; esac
-    if [ "$_LSZ" -gt 262144 ]; then
-      _LTMP=$ROOT/.log-view.$$
-      tail -c 262144 "$LOGF" > "$_LTMP" 2>/dev/null || payload_fail "LOG_MISSING"
-      LOGF=$_LTMP
+    if [ -s "$LOGF" ]; then
+      _LSZ=$(wc -c < "$LOGF" 2>/dev/null)
+      case "$_LSZ" in ''|*[!0-9]*) _LSZ=0 ;; esac
+      if [ "$_LSZ" -gt 262144 ]; then
+        _LTMP=$ROOT/.log-view.$$
+        tail -c 262144 "$LOGF" > "$_LTMP" 2>/dev/null || payload_fail "LOG_MISSING"
+        LOGF=$_LTMP
+      else
+        _LTMP=
+      fi
+      _LB64=$(base64 < "$LOGF" 2>/dev/null | tr -d '\n')
+      [ -n "$_LTMP" ] && rm -f "$_LTMP" 2>/dev/null
+      say "LOG_B64=$_LB64"
     else
-      _LTMP=
+      say "LOG_B64="
     fi
-    _LB64=$(base64 < "$LOGF" 2>/dev/null | tr -d '\n')
-    [ -n "$_LTMP" ] && rm -f "$_LTMP" 2>/dev/null
-    [ -n "$_LB64" ] || payload_fail "LOG_MISSING"
-    say "LOG_B64=$_LB64"
+    ;;
+
+  log-clear)
+    LOGNAME=${2:-}
+    case "$LOGNAME" in
+      actions) LOGF=$ROOT/sysupd-actions.log ;;
+      sysupd) LOGF=$ROOT/sysupd.log ;;
+      losupd) LOGF=$ROOT/losupd.log ;;
+      *) payload_fail "LOG_UNKNOWN" ;;
+    esac
+    rm -f "$LOGF" 2>/dev/null
+    say "OK_LOG_CLEARED"
     ;;
 
   flash-stats)
@@ -4116,6 +4179,10 @@ case "$ACT" in
 
   backup-inv)
     backup_inventory
+    ;;
+
+  backup-clear)
+    backup_clear
     ;;
 
   snap-clean)
@@ -4616,6 +4683,7 @@ EOF
     V="${6:-$(gapps_android)}"
     A="${7:-$(gapps_arch)}"
     REL="$8"
+    IDX="${9:-0}"
     case "$T" in ''|*[!0-9]*) ota_fail "BAD_THREADS" ;; esac
     [ "$T" -ge 1 ] && [ "$T" -le 16 ] || ota_fail "BAD_THREADS"
     gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
@@ -4644,7 +4712,6 @@ EOF
     mkdir -p "$GAPPS_PARTS" || ota_fail "DIR_FAILED"
     OTA_STATE="$GAPPS_STATE" OTA_PARTS="$GAPPS_PARTS" \
       ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
-    IDX="${9:-0}"
     case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
     [ -n "$MR" ] || ota_fail "BAD_MIRROR"
