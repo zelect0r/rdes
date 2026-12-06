@@ -156,7 +156,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.3.0 - Build 20261205`).
+  (`rdes-v2.4.0 - Build 20261205`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -453,6 +453,26 @@ assets.
   manually. The download uses the chosen mirror and is still verified against
   the official size and SHA-256.
 
+### Module repository and flasher (ZAMR)
+
+- The WebUI ships a **module repository** section ("zelect0r's Android Module
+  Repositorys") that lists modules published in the
+  [ZAMR](https://zelect0r.github.io/zamr/) repository with name, version,
+  author and description.
+- **Load Modules** fetches the catalog (cached for a few minutes). A versions
+  dropdown loads all releases of the selected module from the GitHub release
+  API, so an older build can be installed too.
+- **Install module** downloads the selected ZIP into the working folder and
+  installs it through the active root solution: `apd module install` on APatch,
+  `magisk --install-module` on Magisk and `ksud module install` on KernelSU.
+  The installation runs in the background with a live log window, percent state
+  and a Reboot button after success. It never flashes partitions and never
+  reboots by itself. (Verified on APatch; Magisk/KernelSU use their official
+  CLIs but have not been tested on real hardware yet.)
+- **Installed modules** lists the modules under `/data/adb/modules/` with their
+  enabled state; an **Updates** sub-list highlights modules for which the
+  repository offers a newer version, with a one-tap update install.
+
 ### System Updater (crDroid and LineageOS)
 
 - **System Updater - crDroid**: applies a downloaded crDroid A/B OTA ZIP to
@@ -495,12 +515,23 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.3.0 - Build 20261205`).
+  (`rdes-v2.4.0 - Build 20261205`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
 - The layout adapts to narrow and 1080p WebView widths; confirmation uses an
   in-page dialog with compact buttons.
+- Every action row shows its result directly below the buttons: download
+  progress bars sit under Download/Verify/Cancel, verify results appear at the
+  action row, and all status results (messages, notes, finished progress bars)
+  are colored (green = OK, red = error) and auto-hide after 10 seconds.
+- Raw Helper Output has a log viewer with an Actions / System Updater log
+  selector and a Clear button; empty logs show "No Logs Found".
+- Backup Manager lists backup artifacts with human-readable sizes (MB/KB),
+  identifies recovery backups (OrangeFox/TWRP/Stock/LineageOS-stock) and shows
+  kernel name/version plus root kind (APatch/Magisk/KernelSU/Stock) for boot
+  images; a Clear Backups button removes the listed artifacts after
+  confirmation (protected: packaged asset and staged restore while pending).
 
 ## Requirements
 
