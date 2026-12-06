@@ -1,28 +1,40 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const htmlPath = existsSync('rdes/webroot/index.html')
   ? 'rdes/webroot/index.html'
   : 'webroot/index.html';
 const html = readFileSync(htmlPath, 'utf8');
+const webrootDir = path.dirname(htmlPath);
 
 function fail(message) {
   console.error(`UI check failed: ${message}`);
   process.exit(1);
 }
 
-// Syntax of every inline script and the shared i18n helper.
+// Syntax of every inline script, the shared i18n helper and every ui module.
 const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)]
   .map(m => m[1])
   .filter(code => code.trim());
-if (!scripts.length) fail(`${htmlPath} has no inline script`);
+const helperPath = htmlPath.replace(/index\.html$/, 'i18n.js');
+const moduleJs = readdirSync(webrootDir)
+  .filter(f => /^(ui-[^.]+|i18n-rdes)\.js$/.test(f))
+  .sort()
+  .map(f => path.join(webrootDir, f));
+if (!scripts.length && !moduleJs.length) fail(`${htmlPath} has no inline script and no ui modules`);
 scripts.forEach((code, i) => {
   try { new Function(code); }
   catch (e) { fail(`${htmlPath} inline script ${i + 1}: ${e.message}`); }
 });
-const helperPath = htmlPath.replace(/index\.html$/, 'i18n.js');
 try { new Function(readFileSync(helperPath, 'utf8')); }
 catch (e) { fail(`${helperPath}: ${e.message}`); }
+const allJs = moduleJs.map(f => {
+  try { new Function(readFileSync(f, 'utf8')); }
+  catch (e) { fail(`${path.basename(f)}: ${e.message}`); }
+  return readFileSync(f, 'utf8');
+}).join('\n');
+if (moduleJs.length < 12) fail(`expected at least 12 ui modules, got ${moduleJs.length}`);
 
 // All details must start closed, and every section must use a secbtn summary.
 const openDetails = [...html.matchAll(/<details\b[^>]*\bopen\b[^>]*>/gi)];
@@ -33,9 +45,10 @@ if (detailsCount !== 42 || secbtnCount !== 42) {
   fail(`expected 42 sections with secbtn summaries, got details=${detailsCount} summaries=${secbtnCount}`);
 }
 
-// Theme matrix: 3 display modes and 8 accents with complete token sets.
-const modes = html.match(/const MODES = \[([\s\S]*?)\];/);
-const accents = html.match(/const ACCENTS = \[([\s\S]*?)\];/);
+// Theme matrix: 3 display modes and 16 accents with complete token sets.
+const themeSrc = html + '\n' + allJs;
+const modes = themeSrc.match(/const MODES = \[([\s\S]*?)\];/);
+const accents = themeSrc.match(/const ACCENTS = \[([\s\S]*?)\];/);
 if (!modes || !accents) fail('theme matrix definitions missing');
 const modeCodes = [...modes[1].matchAll(/\['([a-z]+)'/g)].map(m => m[1]);
 const accentCodes = [...accents[1].matchAll(/\['([a-z]+)'/g)].map(m => m[1]);
@@ -85,4 +98,4 @@ for (const file of tracked) {
 }
 if (problems.length) fail(`text checks:\n  ${problems.join('\n  ')}`);
 
-console.log(`UI OK: ${scripts.length} script block(s), 42 closed secbtn sections, 3 modes x 16 accents, ${tracked.length} text files checked`);
+console.log(`UI OK: ${scripts.length} script block(s), ${moduleJs.length} ui modules, 42 closed secbtn sections, 3 modes x 16 accents, ${tracked.length} text files checked`);

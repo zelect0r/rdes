@@ -9,6 +9,38 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### v2.4.1: refactor, performance, live payload progress and unified UI
+
+- WebUI split into 13 modular scripts (i18n dictionary, core, status, shell,
+  actions, sysupd, losupd, downloads, gapps, updater, info, zamr, bootstrap)
+  with the same behavior; the CI checks cover every module.
+- Backend dispatch rewritten: every action is now a named function
+  (action_<name>), the case only routes to it.
+- Faster startup: OTA, LineageOS and GApps catalogs load lazily when their
+  section is opened instead of on page load.
+- Read-only lookups (slot, boot device, boot/off images, keybox sources) are
+  cached in $ROOT/.cache with short TTLs, so repeated refreshes are cheaper.
+- Hardening: single-instance locks for disable/enable and other critical
+  actions with stale-lock reclaim; JSON output strips control characters;
+  glob expansion disabled around payload/gapps/branch parsing; cache dir is
+  created mode 0700.
+- Payload Dumper runs as an async worker with a shared progress bar (percent,
+  ETA, MiB/s) matching every other download surface; progress is linear per
+  partition plus a verifying phase before the result list is shown.
+- payload_dump is rebuilt for arm64 with the NDK (-Os, stripped, 445 KB) and
+  emits intermediate progress (IMAGE_SIZE/PCT) consumed by the worker.
+- OTA catalog fetch caches fresh results for 3 hours and probes SourceForge
+  file sizes in parallel waves; installed-module version checks run in
+  parallel (up to 4 at once) with a busy indicator and honest checked counts.
+- The LineageOS updater panel matches crDroid, including pre-flash check
+  buttons and the correct losupd-meta binding.
+- All progress bars share one component; end states are green on success and
+  red on failure across every section.
+- Additional speedups: single-awk JSON generation for backend lists, cached
+  status keys, a sed fast path for LineageOS device lists, and micro-caches
+  for source lists.
+- New CI steps: POSIX bashism checker and cache/lock unit self-tests.
+
 ### v2.4.0: ZAMR module repository
 
 - New **zelect0r's Android Module Repositorys** section: load the module index

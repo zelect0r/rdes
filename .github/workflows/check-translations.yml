@@ -19,6 +19,10 @@ jobs:
         run: node .github/scripts/check_ui.mjs
       - name: Check shell syntax
         run: find . -path ./.git -prune -o -name '*.sh' -print0 | xargs -0 -r -n 1 sh -n
+      - name: Check shell POSIX compliance
+        run: sh tools/check-sh-posix.sh
+      - name: Run cache and lock unit self-tests
+        run: RDES_UNIT_TEST=1 sh rdes/tools/webui.sh
       - name: Check module scripts syntax
         run: |
           node --check .github/scripts/check_i18n.mjs

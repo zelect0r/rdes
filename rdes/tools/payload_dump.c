@@ -337,7 +337,9 @@ static void dump_part(int pfd, uint64_t data_start, const Part *p,
   int fd = open(path, O_CREAT | O_TRUNC | O_RDWR, 0644);
   if (fd < 0) die("cannot create output image");
   if (ftruncate(fd, (off_t)image_size) != 0) die("cannot size output image");
+  fprintf(stderr, "IMAGE_SIZE=%s:%llu\n", p->name, (unsigned long long)image_size);
 
+  uint64_t part_written = 0, part_want = 0, last_report = 0;
   pb.i = 0;
   while (pb.i < pb.n) {
     uint32_t f, w; uint64_t s; Buf v;
@@ -351,6 +353,7 @@ static void dump_part(int pfd, uint64_t data_start, const Part *p,
     if (!op_fields((Buf){v.p, v.n, 0}, &type, &off, &dlen, ext, &next))
       die("delta/compressed-delta payload is not supported");
     uint64_t want = extent_total(ext, next, bs);
+    part_want += want;
     WC wc;
     wc_init(&wc, fd, ext, next, bs);
     written_total = 0;
@@ -360,7 +363,16 @@ static void dump_part(int pfd, uint64_t data_start, const Part *p,
     else if (type == 6) zero_extents(&wc, want);
     else die("unsupported payload operation type");
     if (written_total != want) die("decompressed size mismatch");
+    part_written += written_total;
+    if (part_want > 0 && part_written - last_report >= (1ULL << 20)) {
+      unsigned pct = (unsigned)(part_written * 100 / part_want);
+      if (pct > 100) pct = 100;
+      fprintf(stderr, "PCT=%s:%u\n", p->name, pct);
+      last_report = part_written;
+    }
   }
+  if (part_want > 0)
+    fprintf(stderr, "PCT=%s:%u\n", p->name, 100);
   close(fd);
   char hexhash[65];
   if (p->has_hash) {

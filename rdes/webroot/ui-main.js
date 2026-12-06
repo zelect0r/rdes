@@ -1,0 +1,61 @@
+// rdes WebUI bootstrap: runs after all ui-*.js modules are loaded.
+
+applyLang();
+applyIntegrityVisibility();
+refresh(true);
+loadFlashStats();
+autoCheckRdesUpdate();
+rdesAutoUpdTimer = setInterval(autoCheckRdesUpdate, 14400000);
+
+// Lazy init: expensive backend scans run only when the user opens the section
+// that needs them, so page load stays fast. Each scan runs once.
+const _lazyInit = {
+  secBackup: () => loadInventory(true),
+  secPayload: () => scanPayload(true),
+  secRecovery: () => scanRecovery(true),
+  sysupdSection: () => scanSysupd(true),
+  losupdSection: () => scanLosupd(true),
+  zamrSection: () => loadZamr(true),
+};
+const _lazyDone = {};
+let _lazyOta = false, _lazyLos = false, _lazyGapps = false;
+const _otaSec = document.getElementById('otaDevice');
+const _losSec = document.getElementById('losDevice');
+const _gappsSec = document.getElementById('gappsVendor');
+document.querySelectorAll('details').forEach(d => {
+  let kind = null;
+  if (_otaSec && d.contains(_otaSec)) kind = 'ota';
+  else if (_losSec && d.contains(_losSec)) kind = 'los';
+  else if (_gappsSec && d.contains(_gappsSec)) kind = 'gapps';
+  const init = _lazyInit[d.id];
+  d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    // Scroll any opened section to the top edge.
+    setTimeout(() => {
+      try { d.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (e) {}
+    }, 60);
+    // Collect first-time heavy work for this section, show the spinner while
+    // it runs, and hide it once everything settled.
+    const jobs = [];
+    if (init && !_lazyDone[d.id]) {
+      _lazyDone[d.id] = true;
+      jobs.push(Promise.resolve().then(init));
+    }
+    if (kind === 'ota' && !_lazyOta) {
+      _lazyOta = true;
+      jobs.push(Promise.all([fetchOtaBranches(), fetchOtaDevices(true)]));
+    } else if (kind === 'los' && !_lazyLos) {
+      _lazyLos = true;
+      jobs.push(fetchLosVersions());
+    } else if (kind === 'gapps' && !_lazyGapps) {
+      _lazyGapps = true;
+      jobs.push(loadGappsVersions(true).then(() => loadGappsReleases('', true)));
+    }
+    if (jobs.length) {
+      d.classList.add('lazy-loading');
+      Promise.all(jobs).catch((e) => {
+        try { sayRaw(localizeOut(String((e && e.message) || e)), 'err'); } catch (_) {}
+      }).finally(() => d.classList.remove('lazy-loading'));
+    }
+  });
+});
