@@ -4,12 +4,29 @@
  * Each WebUI supplies its own I18N dictionary (same keys in every language).
  */
 const LANGS = [
-  ['ar','العربية'],['cs','Čeština'],['da','Dansk'],['de','Deutsch'],
-  ['el','Ελληνικά'],['en','English'],['es','Español'],['fi','Suomi'],
-  ['fr','Français'],['hi','हिन्दी'],['id','Bahasa Indonesia'],['it','Italiano'],
-  ['ja','日本語'],['ko','한국어'],['nl','Nederlands'],['no','Norsk'],
-  ['pl','Polski'],['pt','Português (BR)'],['ru','Русский'],['sv','Svenska'],
-  ['tr','Türkçe'],['uk','Українська'],['zh','中文']
+  ['id', 'Bahasa Indonesia'],
+  ['cs', 'Čeština'],
+  ['da', 'Dansk'],
+  ['de', 'Deutsch'],
+  ['en', 'English'],
+  ['es', 'Español'],
+  ['fr', 'Français'],
+  ['it', 'Italiano'],
+  ['nl', 'Nederlands'],
+  ['no', 'Norsk'],
+  ['pl', 'Polski'],
+  ['pt', 'Português (BR)'],
+  ['fi', 'Suomi'],
+  ['sv', 'Svenska'],
+  ['tr', 'Türkçe'],
+  ['ar', 'العربية'],
+  ['el', 'Ελληνικά'],
+  ['hi', 'हिन्दी'],
+  ['ja', '日本語'],
+  ['ko', '한국어'],
+  ['ru', 'Русский'],
+  ['uk', 'Українська'],
+  ['zh', '中文'],
 ];
 
 
