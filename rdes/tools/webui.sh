@@ -2199,7 +2199,9 @@ sysupd_meta_info() {
     *) payload_fail "SYSUPD_BAD_TARGET" ;;
   esac
   case "$_Z" in
-    *..*|*'|'*|*';'*|*'&'*|*"'"*) payload_fail "SYSUPD_BAD_TARGET" ;;
+    *..*|*'|'*|*';'*|*'&'*|*"'"*|*'
+'*|*"
+"*) payload_fail "SYSUPD_BAD_TARGET" ;;
   esac
   [ -f "$_Z" ] || payload_fail "SYSUPD_SOURCE_MISSING"
   _META=$(sysupd_meta "$_Z") || payload_fail "SYSUPD_INVALID"
@@ -2226,7 +2228,9 @@ sysupd_start() {
     *) payload_fail "SYSUPD_BAD_TARGET" ;;
   esac
   case "$_Z" in
-    *..*|*'|'*|*';'*|*'&'*|*"'"*) payload_fail "SYSUPD_BAD_TARGET" ;;
+    *..*|*'|'*|*';'*|*'&'*|*"'"*|*'
+'*|*"
+"*) payload_fail "SYSUPD_BAD_TARGET" ;;
   esac
   [ -f "$_Z" ] || payload_fail "SYSUPD_SOURCE_MISSING"
   _META=$(sysupd_meta "$_Z") || payload_fail "SYSUPD_INVALID"
@@ -4917,7 +4921,7 @@ action_hook_update_start() {
       *) lock_release hook_start; say 'ERROR: Ungueltiger Hook-Auftrag.'; exit 1 ;;
     esac
     mkdir -p "$ROOT" 2>/dev/null || { lock_release hook_start; say 'ERROR: Statusordner konnte nicht erstellt werden.'; exit 1; }
-    if hook_update_busy; then say 'RUNNING=1'; exit 0; fi
+    if hook_update_busy; then lock_release hook_start; say 'RUNNING=1'; exit 0; fi
     command -v setsid >/dev/null 2>&1 || { lock_release hook_start; say 'ERROR: setsid fehlt.'; exit 1; }
     rm -f "$HOOK_UPDATE_STATE" "$HOOK_UPDATE_LOG" 2>/dev/null
     setsid sh "$0" hook-update-worker "$_TASK" </dev/null >/dev/null 2>&1 &
@@ -4930,7 +4934,8 @@ action_hook_update_status() {
 }
 
 action_hook_update_result() {
-    [ -s "$HOOK_UPDATE_LOG" ] && cat "$HOOK_UPDATE_LOG" || say 'ERROR: Kein Ergebnis des Hook-Auftrags vorhanden.'
+    _B=$(tail -c 16384 "$HOOK_UPDATE_LOG" 2>/dev/null | base64 -w0 2>/dev/null)
+    [ -n "$_B" ] && say "LOG_B64=$_B" || say 'ERROR: Kein Ergebnis des Hook-Auftrags vorhanden.'
 }
 
 action_doctor() {
@@ -5224,10 +5229,14 @@ EOF
     ota_target "$DEST" >/dev/null 2>&1 || payload_fail "BAD_TARGET"
     case "$T" in ''|*[!0-9]*) T=8 ;; esac
     [ "$T" -ge 1 ] 2>/dev/null && [ "$T" -le 16 ] 2>/dev/null || T=8
+    _V=$(ota_safe "$_V")
+    [ -n "$_V" ] || payload_fail "RDES_UPD_BAD_IDX"
     _F=$(printf '%s/rdes-%s.zip' "$DEST" "$_V")
     if rdes_upd_busy; then payload_fail "RDES_UPD_BUSY"; fi
-    mkdir -p "$DIR" "$DEST" 2>/dev/null || payload_fail "BAD_TARGET"
+    lock_acquire rdes_upd_download || payload_fail "RDES_UPD_BUSY"
+    mkdir -p "$DIR" "$DEST" 2>/dev/null || { lock_release rdes_upd_download; payload_fail "BAD_TARGET"; }
     ( sh "$0" rdes-upd-worker "$_U" "$_F" "" "$_SZ" "$T" "$_V" ) >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$ROOT/.lock-rdes_upd_download/pid" 2>/dev/null
     say "STARTED=1 NAME=$_V SIZE=$_SZ TARGET=$_F"
 }
 
@@ -5390,6 +5399,7 @@ action_keybox_import() {
 }
 
 action_keybox_restore() {
+    if [ ! -f "$KBSTATE" ]; then say 'OK: keine Keybox-Import vorhanden.'; exit 0; fi
     kb_restore || exit 1
     timeline_log keybox restored
 }
@@ -5469,6 +5479,7 @@ action_ota_fetch_start() {
     DEV="$2"
     WANT="$3"
     if ota_fetch_busy "$OTA_FETCH_STATE"; then ota_fail "OTA_FETCH_BUSY"; fi
+    lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"
     # Fresh-cache shortcut: reuse an unchanged cache younger than 3 hours, so
     # re-opening the panel does not repeat the whole network round trip. The
     # selection marker must match exactly; any other device or version refetches.
@@ -5482,12 +5493,14 @@ action_ota_fetch_start() {
          [ "${4:-}" != 1 ] && \
          [ $((_NOW - _MT)) -lt 10800 ]; then
         printf 'STATE=done PCT=100 DETAIL=cached PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+        lock_release ota_fetch
         say "STARTED=1"
         return
       fi
     fi
     rm -f "$OTA_FETCH_STATE" 2>/dev/null
     setsid sh "$0" ota-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
+    lock_release ota_fetch
     say "STARTED=1"
 }
 
@@ -5547,18 +5560,20 @@ action_ota_download() {
     [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
     [ "$Z" -gt 0 ] 2>/dev/null || ota_fail "OTA_BAD_ENTRY"
     ota_busy && ota_fail "OTA_BUSY"
+    lock_acquire ota_download || ota_fail "OTA_BUSY"
     rm -f "$ROOT/.ota-cancelled" 2>/dev/null
-    mkdir -p "$DEST" "$DIR" "$OTA_PARTS" || ota_fail "DIR_FAILED"
+    mkdir -p "$DEST" "$DIR" "$OTA_PARTS" || { lock_release ota_download; ota_fail "DIR_FAILED"; }
     rm -rf "$OTA_PARTS" 2>/dev/null
-    mkdir -p "$OTA_PARTS" || ota_fail "DIR_FAILED"
-    ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    mkdir -p "$OTA_PARTS" || { lock_release ota_download; ota_fail "DIR_FAILED"; }
+    ota_status running 0 0 "$Z" "$F" starting || { lock_release ota_download; ota_fail "DIR_FAILED"; }
     IDX="${7:-0}"
-    case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
+    case "$IDX" in ''|*[!0-9]*) lock_release ota_download; ota_fail "BAD_MIRROR" ;; esac
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
-    [ -n "$MR" ] || ota_fail "BAD_MIRROR"
+    [ -n "$MR" ] || { lock_release ota_download; ota_fail "BAD_MIRROR"; }
     if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
     setsid sh "$0" ota-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$ROOT/.lock-ota_download/pid" 2>/dev/null
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
 }
 
@@ -5638,8 +5653,10 @@ action_los_fetch_start() {
     DEV="$2"
     WANT="$3"
     if ota_fetch_busy "$LOS_FETCH_STATE"; then ota_fail "OTA_FETCH_BUSY"; fi
+    lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
     rm -f "$LOS_FETCH_STATE" 2>/dev/null
     setsid sh "$0" los-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
+    lock_release los_fetch
     say "STARTED=1"
 }
 
@@ -5695,17 +5712,19 @@ action_los_download() {
     F=$(ota_safe "${F##*/}")
     [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
     los_busy && ota_fail "OTA_BUSY"
-    mkdir -p "$DEST" "$DIR" "$LOS_PARTS" || ota_fail "DIR_FAILED"
+    lock_acquire los_download || ota_fail "OTA_BUSY"
+    mkdir -p "$DEST" "$DIR" "$LOS_PARTS" || { lock_release los_download; ota_fail "DIR_FAILED"; }
     rm -rf "$LOS_PARTS" 2>/dev/null
-    mkdir -p "$LOS_PARTS" || ota_fail "DIR_FAILED"
-    los_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
+    mkdir -p "$LOS_PARTS" || { lock_release los_download; ota_fail "DIR_FAILED"; }
+    los_status running 0 0 "$Z" "$F" starting || { lock_release los_download; ota_fail "DIR_FAILED"; }
     IDX="${7:-0}"
-    case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
+    case "$IDX" in ''|*[!0-9]*) lock_release los_download; ota_fail "BAD_MIRROR" ;; esac
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
-    [ -n "$MR" ] || ota_fail "BAD_MIRROR"
+    [ -n "$MR" ] || { lock_release los_download; ota_fail "BAD_MIRROR"; }
     if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
     setsid sh "$0" los-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$ROOT/.lock-los_download/pid" 2>/dev/null
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
 }
 
@@ -5932,9 +5951,11 @@ action_gapps_fetch_start() {
     REL="$5"
     mkdir -p "$DIR" 2>/dev/null || ota_fail "DIR_FAILED"
     ota_fetch_busy "$GAPPS_FETCH_STATE" && ota_fail "GAPPS_FETCH_BUSY"
+    lock_acquire gapps_fetch || ota_fail "GAPPS_FETCH_BUSY"
     rm -f "$GAPPS_FETCH_STATE" 2>/dev/null
     setsid sh "$0" gapps-fetch-worker "$VENDOR" "$V" "$A" "$REL" \
       </dev/null >/dev/null 2>&1 &
+    lock_release gapps_fetch
     say "STARTED=1"
 }
 
@@ -5985,17 +6006,19 @@ action_gapps_download() {
     F=$(ota_safe "${F##*/}")
     [ -n "$F" ] || ota_fail "GAPPS_BAD_ENTRY"
     gapps_busy && ota_fail "OTA_BUSY"
-    mkdir -p "$DEST" "$DIR" "$GAPPS_PARTS" || ota_fail "DIR_FAILED"
+    lock_acquire gapps_download || ota_fail "OTA_BUSY"
+    mkdir -p "$DEST" "$DIR" "$GAPPS_PARTS" || { lock_release gapps_download; ota_fail "DIR_FAILED"; }
     rm -rf "$GAPPS_PARTS" 2>/dev/null
-    mkdir -p "$GAPPS_PARTS" || ota_fail "DIR_FAILED"
+    mkdir -p "$GAPPS_PARTS" || { lock_release gapps_download; ota_fail "DIR_FAILED"; }
     OTA_STATE="$GAPPS_STATE" OTA_PARTS="$GAPPS_PARTS" \
-      ota_status running 0 0 "$Z" "$F" starting || ota_fail "DIR_FAILED"
-    case "$IDX" in ''|*[!0-9]*) ota_fail "BAD_MIRROR" ;; esac
+      ota_status running 0 0 "$Z" "$F" starting || { lock_release gapps_download; ota_fail "DIR_FAILED"; }
+    case "$IDX" in ''|*[!0-9]*) lock_release gapps_download; ota_fail "BAD_MIRROR" ;; esac
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
-    [ -n "$MR" ] || ota_fail "BAD_MIRROR"
+    [ -n "$MR" ] || { lock_release gapps_download; ota_fail "BAD_MIRROR"; }
     if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
     setsid sh "$0" gapps-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$ROOT/.lock-gapps_download/pid" 2>/dev/null
     say "STARTED=1 NAME=$F SIZE=$Z THREADS=$T FILE=$DEST/$F"
 }
 
@@ -6092,11 +6115,6 @@ action_recovery_flash_both() {
     SRC=${2:-}
     [ -n "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
     recovery_src_ok "$SRC" || payload_fail "RECOVERY_BAD_TARGET"
-    # Slot-named backups are single-slot artifacts; only custom builds may be
-    # written to both slots.
-    case "${SRC##*/}" in
-      recovery_a.img|recovery_b.img) payload_fail "RECOVERY_WRONG_SLOT" ;;
-    esac
     magic_ok "$SRC" || payload_fail "RECOVERY_INVALID"
     BA=/dev/block/by-name/recovery_a
     BB=/dev/block/by-name/recovery_b

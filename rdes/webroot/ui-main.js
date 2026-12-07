@@ -31,25 +31,15 @@ function _persistOpen() {
 }
 document.querySelectorAll('details').forEach(d => {
   if (d.id && _openSet.has(d.id)) d.open = true;
-  let kind = null;
-  if (_otaSec && d.contains(_otaSec)) kind = 'ota';
-  else if (_losSec && d.contains(_losSec)) kind = 'los';
-  else if (_gappsSec && d.contains(_gappsSec)) kind = 'gapps';
-  const init = _lazyInit[d.id];
-  d.addEventListener('toggle', () => {
-    if (d.open) _openSet.add(d.id); else _openSet.delete(d.id);
-    _persistOpen();
-    if (!d.open) return;
-    // Scroll any opened section to the top edge.
-    setTimeout(() => {
-      try { d.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (e) {}
-    }, 60);
-    // Collect first-time heavy work for this section, show the spinner while
-    // it runs, and hide it once everything settled.
+  function runLazy() {
     const jobs = [];
+    let kind = null;
+    if (_otaSec && d.contains(_otaSec)) kind = 'ota';
+    else if (_losSec && d.contains(_losSec)) kind = 'los';
+    else if (_gappsSec && d.contains(_gappsSec)) kind = 'gapps';
+    const init = _lazyInit[d.id];
     if (init && !_lazyDone[d.id]) {
-      _lazyDone[d.id] = true;
-      jobs.push(Promise.resolve().then(init));
+      jobs.push(Promise.resolve().then(init).then(() => { _lazyDone[d.id] = true; }));
     }
     if (kind === 'ota' && !_lazyOta) {
       _lazyOta = true;
@@ -67,5 +57,21 @@ document.querySelectorAll('details').forEach(d => {
         try { sayRaw(localizeOut(String((e && e.message) || e)), 'err'); } catch (_) {}
       }).finally(() => d.classList.remove('lazy-loading'));
     }
+  }
+  if (d.open) {
+    // Programmatically restored section: no toggle event fires, run lazy init directly.
+    setTimeout(() => {
+      try { d.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (e) {}
+    }, 60);
+    runLazy();
+  }
+  d.addEventListener('toggle', () => {
+    if (d.open) _openSet.add(d.id); else _openSet.delete(d.id);
+    _persistOpen();
+    if (!d.open) return;
+    setTimeout(() => {
+      try { d.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (e) {}
+    }, 60);
+    runLazy();
   });
 });

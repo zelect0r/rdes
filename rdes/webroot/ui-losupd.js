@@ -86,7 +86,7 @@ async function scanLosupd(silent) {
     if (!silent) sayT(sources.length ? 'losupdFound' : 'losupdNoSrc',
                       sources.length ? 'ok' : 'err', String(sources.length));
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' losupd-status')));
-    if (st.STATE === 'running') {
+    if (st.STATE === 'running' && !losupdRunning) {
       losupdRunning = true;
       btnLosupdCancel.hidden = false;
       losupdButtons('');

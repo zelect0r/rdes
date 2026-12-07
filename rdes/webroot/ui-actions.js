@@ -3,7 +3,8 @@
 // Compact view: when enabled, opening a top-level section closes all others.
 let compactMode = true;
 const btnCompact = document.getElementById('btnCompact');
-const topDetails = [...document.querySelectorAll('details')].filter(d => !d.closest('details'));
+const topDetails = [...document.querySelectorAll('details')]
+  .filter(d => !(d.closest ? d.closest('details') : null));
 btnCompact.classList.toggle('active', compactMode);
 btnCompact.onclick = () => {
   compactMode = !compactMode;
@@ -147,7 +148,7 @@ function shQuote(s) {
 }
 
 function payloadMsg(raw) {
-  const m = raw.match(/ERROR=(.*)/);
+  const m = raw.match(/^ERROR=(.*)/);
   if (m) throw new Error(localizeOut(m[1]));
   return raw;
 }
@@ -222,6 +223,8 @@ async function dumpPayload() {
   closeConfirm(true);
   busy(true);
   try {
+    const payloadProgressWrap = document.getElementById('payloadProgressWrap');
+    const payloadProgress = document.getElementById('payloadProgress');
     payloadMsg(await execRoot(
       HELPER + ' payload-dump ' + shQuote(src) + ' ' + shQuote(sel) +
       ' ' + shQuote(target)));
@@ -330,7 +333,6 @@ async function scanRecovery(silent) {
     if (bothSel) {
       bothSel.innerHTML = '';
       sources.forEach((p, idx) => {
-        if (/\/recovery_[ab]\.img$/.test(p)) return;
         const o = document.createElement('option');
         o.value = p;
         o.textContent = types[idx] ? (p + ' (' + types[idx] + ')') : p;

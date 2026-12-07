@@ -266,10 +266,6 @@ async function waitOtaFetch(show, isStale) {
     if (isStale && isStale()) return;
     if (st.STATE === 'done') return st;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
-    if (!show && st.DETAIL && st.DETAIL !== 'idle') {
-      const fl = document.getElementById('otaFetchLine');
-      if (fl) setPct(fl, st.PCT, fetchLine(st.PCT, st.DETAIL));
-    }
     await new Promise(r => setTimeout(r, 500));
   }
   throw new Error(t('otaFetchFail'));
@@ -343,11 +339,17 @@ async function fetchOta(silent, force) {
   } finally { busy(false); }
 }
 
+let otaPollFail = 0;
 async function showOtaProgress(arg) {
   if (otaTimer) { clearTimeout(otaTimer); otaTimer = null; }
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' ota-status')); }
-  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  catch (e) {
+    if (++otaPollFail >= 5) { otaPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
+    return;
+  }
+  otaPollFail = 0;
   const s = parseKv(raw);
   const name = s.NAME || (arg && arg.name) || '';
   setPct(otaProgress, s.PCT, t('otaProgress', s.PCT || '0',
@@ -482,10 +484,6 @@ async function waitLosFetch(show, isStale) {
     if (isStale && isStale()) return;
     if (st.STATE === 'done') return;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
-    if (!show && st.DETAIL && st.DETAIL !== 'idle') {
-      const fl = document.getElementById('losFetchLine');
-      if (fl) setPct(fl, st.PCT, fetchLine(st.PCT, st.DETAIL));
-    }
     await new Promise(r => setTimeout(r, 500));
   }
   throw new Error(t('otaFetchFail'));
@@ -546,11 +544,17 @@ async function fetchLos(silent) {
   } finally { busy(false); }
 }
 
+let losPollFail = 0;
 async function showLosProgress(arg) {
   if (losTimer) { clearTimeout(losTimer); losTimer = null; }
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' los-status')); }
-  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  catch (e) {
+    if (++losPollFail >= 5) { losPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    losTimer = setTimeout(() => showLosProgress(arg), 1000);
+    return;
+  }
+  losPollFail = 0;
   const s = parseKv(raw);
   const name = s.NAME || (arg && arg.name) || '';
   setPct(losProgress, s.PCT, t('otaProgress', s.PCT || '0',

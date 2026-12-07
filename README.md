@@ -31,6 +31,13 @@ assets.
 - Korean dictionary retranslated; custom recovery images allowed on reflash;
   bounded hook-update polling; fail-fast payload dump polling.
 
+- OTA-Fetch parallelisiert (GitHub-Branches + SourceForge-Listings je Branch, SF-Listing-Cache 30 Min.), Force-Refresh beim Button-Klick.
+- Mirror-Suche mit animierter Fortschrittsleiste; Instructions-Sektionen um neue Funktionen und Dauer-Hinweise erweitert.
+- NikGapps-Metadaten über GitHub raw (Index + Releases-Manifeste) statt SourceForge-HTML; ZIP-Download-URLs bleiben auf SourceForge.
+- Doppelstart-Schutz: Spawn-/Download-Locks für OTA/LOS/GApps/rdes, eindeutige Temp-Dateien, Newline-Injektions-Schutz im System-Updater-Job, desinfizierter rdes-Tag-Dateiname, einzeiliges Hook-Ergebnis, Keybox-Restore ohne Handoff antwortet immer.
+- UI-Fixes: Lazy-Init für wiederhergestellte offene Sektionen, Poll-Failure-Zähler in allen Downloadern, Doppelstart-Guards Sysupd/Losupd, GApps-Fetch-Invalidierung bei Auswahlwechsel, Mirror-Probe stört keine aktiven Progress-Leisten, Regex-Anker in payloadMsg/run, closest-Fallback, i18n überschreibt keine Progress-Elemente, toter Code entfernt, Busy-Steuerung erweitert.
+- Icon-/Layout-Vereinheitlichung: Check-Icons auf funktionalen Buttons restauriert, Erfolgs-Pillen ohne Hintergrund-Blöcke, dynamische Sektions-Abstände (18/24px), Symmetrie und Sprachreihenfolge verfeinert.
+
 ### v2.4.2: UI polish, filters and fetch progress
 
 - Section cards: rounded panels with layered shadows and a primary accent left

@@ -282,8 +282,9 @@ btnAccent.onclick = () => {
   btnAccent.setAttribute('aria-expanded', String(show));
 };
 document.addEventListener('click', e => {
-  if (!themeMenu.hidden && !e.target.closest('.themewrap')) closeMenus();
-  if (!accentMenu.hidden && !e.target.closest('.accentwrap')) closeMenus();
+  const closest = (el, sel) => (el.closest ? el.closest(sel) : null);
+  if (!themeMenu.hidden && !closest(e.target, '.themewrap')) closeMenus();
+  if (!accentMenu.hidden && !closest(e.target, '.accentwrap')) closeMenus();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenus();

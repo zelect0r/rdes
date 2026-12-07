@@ -101,7 +101,7 @@ async function scanSysupd(silent) {
                       sources.length ? 'ok' : 'err', String(sources.length));
     // Resume a flash that is still running after reopening the WebUI.
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' sysupd-status')));
-    if (st.STATE === 'running') {
+    if (st.STATE === 'running' && !sysupdRunning) {
       sysupdRunning = true;
       btnSysupdCancel.hidden = false;
       sysupdButtons('');

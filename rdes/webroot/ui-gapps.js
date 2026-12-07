@@ -260,11 +260,17 @@ async function fetchGapps(silent) {
   } finally { busy(false); }
 }
 
+let gappsPollFail = 0;
 async function showGappsProgress(arg) {
   if (gappsTimer) { clearTimeout(gappsTimer); gappsTimer = null; }
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' gapps-status')); }
-  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  catch (e) {
+    if (++gappsPollFail >= 5) { gappsPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
+    return;
+  }
+  gappsPollFail = 0;
   const s = parseKv(raw);
   const name = s.NAME || (arg && arg.name) || '';
   setPct(gappsProgress, s.PCT, t('otaProgress', s.PCT || '0',
@@ -367,16 +373,21 @@ document.getElementById('btnGappsFetch').onclick = async () => {
   } finally { busy(false); }
 };
 gappsVendor.onchange = async () => {
+  gappsFetchGen++;
   gappsReleaseSeq++;
   resetGappsList();
   await loadGappsVersions(true);
   await loadGappsReleases('', true);
 };
 gappsAndroid.onchange = async () => {
+  gappsFetchGen++;
   resetGappsList();
   await loadGappsReleases('', true);
 };
-gappsRelease.onchange = () => resetGappsList();
+gappsRelease.onchange = () => {
+  gappsFetchGen++;
+  resetGappsList();
+};
 gappsVariant.onchange = () => renderGappsPackages();
 document.getElementById('btnGappsDownload').onclick = () => downloadGapps();
 document.getElementById('btnGappsVerify').onclick = () => verifyGapps();

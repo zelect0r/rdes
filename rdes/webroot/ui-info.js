@@ -192,7 +192,14 @@ async function loadMirrors(provider, silent, probe) {
     : provider === 'los' ? 'losMirror' : 'otaMirror');
   const line = document.getElementById(provider === 'gapps' ? 'gappsProgress'
     : provider === 'los' ? 'losFetchLine' : 'otaFetchLine');
-  if (line && probe) {
+  // Do not touch a line that is currently owned by an active download/fetch
+  // poll, so mirror probing cannot overwrite or hide progress.
+  const pollActive = () => provider === 'gapps'
+    ? (typeof gappsTimer !== 'undefined' && !!gappsTimer)
+    : provider === 'los'
+      ? (typeof losTimer !== 'undefined' && !!losTimer)
+      : (typeof otaTimer !== 'undefined' && !!otaTimer);
+  if (line && probe && !pollActive()) {
     line.style.display = '';
     line.classList.remove('pg-ok', 'pg-err');
     line.classList.add('pg-indet');
@@ -201,7 +208,7 @@ async function loadMirrors(provider, silent, probe) {
   try {
     const data = await execJson(cmd);
     if (seq !== mirrorSeq[provider]) return;
-    if (line && probe) {
+    if (line && probe && !pollActive()) {
       line.classList.remove('pg-indet');
       hideElSoon(line, 600);
     }
@@ -222,7 +229,7 @@ async function loadMirrors(provider, silent, probe) {
     });
     if (keep && [...el.options].some(o => o.value === keep)) el.value = keep;
   } catch (e) {
-    if (seq === mirrorSeq[provider] && line && probe) {
+    if (seq === mirrorSeq[provider] && line && probe && !pollActive()) {
       line.classList.remove('pg-indet');
       setProgState(line, 'err');
       hideElSoon(line, 3000);

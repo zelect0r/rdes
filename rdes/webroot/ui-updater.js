@@ -31,11 +31,17 @@ async function fetchRdesUpd(silent) {
   } finally { if (!silent) busy(false); }
 }
 
+let rdesUpdPollFail = 0;
 async function showRdesUpdProgress(arg) {
   if (rdesUpdTimer) { clearTimeout(rdesUpdTimer); rdesUpdTimer = null; }
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' rdes-upd-status')); }
-  catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+  catch (e) {
+    if (++rdesUpdPollFail >= 5) { rdesUpdPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    rdesUpdTimer = setTimeout(() => showRdesUpdProgress(arg), 1000);
+    return;
+  }
+  rdesUpdPollFail = 0;
   const s = parseKv(raw);
   const name = s.NAME || (arg && arg.name) || '';
   if (s.STATE === 'done') {

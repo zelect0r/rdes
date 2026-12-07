@@ -194,7 +194,9 @@ const BUSY_CONTROLS = [
   'gappsVendor','gappsAndroid','gappsRelease',
   'btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump',
   'btnRecoveryScan','btnRecoveryReflash',
-  'btnSysupdScan','btnSysupdFlash','btnSysupdCancel','btnSysupdRecovery','btnSysupdRecoveryScan','btnSysupdBoot','btnSysupdBootScan','btnSysupdReboot','btnLosupdScan','btnLosupdFlash','btnLosupdCancel','btnLosupdRecovery','btnLosupdRecoveryScan','btnLosupdBoot','btnLosupdBootScan','btnLosupdReboot'
+  'btnSysupdScan','btnSysupdFlash','btnSysupdCancel','btnSysupdRecovery','btnSysupdRecoveryScan','btnSysupdBoot','btnSysupdBootScan','btnSysupdReboot','btnLosupdScan','btnLosupdFlash','btnLosupdCancel','btnLosupdRecovery','btnLosupdRecoveryScan','btnLosupdBoot','btnLosupdBootScan','btnLosupdReboot',
+  'btnRdesUpdCancel','btnZamrInstall','btnZamrReboot','btnZamrUpdate','btnZamrFetch','btnZamrClean','btnModsUpdatesInstall','btnClearStaged','btnGlobalPreflash','btnPreflashOff','btnPreflashOn',
+  'otaEntry','losEntry','gappsVariant','otaMirror','losMirror','gappsMirror'
 ];
 let busyEls = null;
 function busy(on) {
@@ -346,7 +348,7 @@ async function run(action, okKey) {
     if (action === 'disable' && /CONFIRM/.test(out)) {
       out = await execRoot(HELPER + ' disable');
     }
-    if (/ERROR|usage:/.test(out)) throw new Error(localizeOut(out));
+    if (/(?:^|\s)ERROR=|\busage:/.test(out)) throw new Error(localizeOut(out));
     renderRaw(out.trim());
     sayRaw(out.trim() || t(okKey), 'ok');
     await refresh(true);

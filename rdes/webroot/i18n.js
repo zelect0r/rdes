@@ -80,6 +80,7 @@ function makeI18n(dict, storageKey, hooks) {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.querySelectorAll('[data-i18n]').forEach(el => {
+      if (el.classList && el.classList.contains('prog')) return;
       el.innerHTML = t(el.dataset.i18n);
     });
     if (btn) {
