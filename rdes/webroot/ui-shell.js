@@ -187,8 +187,11 @@ let busyDepth = 0;
 const BUSY_CONTROLS = [
   'btnRefresh','btnDoctor','btnHookUpdate','btnPrep','btnDefaults','btnKeybox','btnPlayReset','btnDumpOn','btnExport','btnDisable','btnEnable','btnReboot',
   'btnOtaDevices','btnOtaFetch','btnOtaDownload','btnOtaVerify','btnOtaCancel','btnOtaSchedule',
+  'otaDevice','otaBranch',
   'btnLosDevices','btnLosFetch','btnLosDownload','btnLosVerify','btnLosCancel','btnLosSchedule',
+  'losDevice',
   'btnGappsFetch','btnGappsDownload','btnGappsVerify','btnGappsCancel','btnGappsSchedule',
+  'gappsVendor','gappsAndroid','gappsRelease',
   'btnPayloadScan','btnPayloadList','btnPayloadAll','btnPayloadNone','btnPayloadDump',
   'btnRecoveryScan','btnRecoveryReflash',
   'btnSysupdScan','btnSysupdFlash','btnSysupdCancel','btnSysupdRecovery','btnSysupdRecoveryScan','btnSysupdBoot','btnSysupdBootScan','btnSysupdReboot','btnLosupdScan','btnLosupdFlash','btnLosupdCancel','btnLosupdRecovery','btnLosupdRecoveryScan','btnLosupdBoot','btnLosupdBootScan','btnLosupdReboot'
@@ -248,19 +251,21 @@ async function execRoot(cmd) {
 
 function parseKv(text) {
   const out = {};
-  text.trim().split(/\s+/).forEach(token => {
-    const i = token.indexOf('=');
-    if (i > 0) out[token.slice(0, i)] = token.slice(i + 1);
-  });
+  const re = /(\S+)=(?:"([^"]*)"|(\S*))/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    out[m[1]] = m[2] !== undefined ? m[2] : m[3];
+    if (m.index === re.lastIndex) re.lastIndex++;
+  }
   return out;
 }
 
 // Run a backend action that answers with STATUS=ok JSON=<base64> and decode it.
 async function execJson(cmd) {
   const raw = payloadMsg(await execRoot(cmd));
-  const m = raw.match(/^STATUS=ok JSON=([A-Za-z0-9+/=]+)$/);
+  const m = raw.match(/^STATUS=ok\s+JSON=([A-Za-z0-9+/=_\-]+)\s*$/);
   if (!m) throw new Error(raw.trim());
-  return JSON.parse(decodeB64(m[1]));
+  return JSON.parse(decodeB64(m[1].replace(/-/g, '+').replace(/_/g, '/')));
 }
 
 async function doctor() {

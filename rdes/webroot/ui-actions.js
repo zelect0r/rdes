@@ -239,7 +239,7 @@ async function dumpPayload() {
         failCount++;
         if (failCount >= 5) {
           setPct(payloadProgress, pct, t('payloadFailed', 'status'));
-          wrapEl.classList.add('pg-err');
+          setProgState(wrapEl, 'err');
           hideElSoon(wrapEl, 6000);
           throw new Error(t('payloadFailed', 'status'));
         }
@@ -279,19 +279,19 @@ async function dumpPayload() {
         const msg = /INTERRUPTED/.test(detail)
           ? t('payloadInterrupted') : t('payloadFailed', detail);
         setPct(payloadProgress, pct, msg);
-        wrapEl.classList.add('pg-err');
+        setProgState(wrapEl, 'err');
         hideElSoon(wrapEl, 6000);
         throw new Error(msg);
       }
     }
     setPct(payloadProgress, pct, t('payloadTimeout'));
-    wrapEl.classList.add('pg-err');
+    setProgState(wrapEl, 'err');
     hideElSoon(wrapEl, 6000);
     throw new Error(t('payloadTimeout'));
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
     setPct(payloadProgress, pct, String(e.message || e));
-    payloadProgressWrap.classList.add('pg-err');
+    setProgState(payloadProgressWrap, 'err');
     hideElSoon(payloadProgressWrap, 6000);
   } finally { busy(false); }
 }
@@ -370,7 +370,7 @@ async function reflashRecovery() {
     const m = raw.match(/OK_RECOVERY:([^:]+):(.*)/);
     if (!m) throw new Error(t('recoveryInvalid'));
     recoveryProgress.textContent = t('recoveryDone', m[1]);
-    recoveryProgress.classList.add('msg', 'ok', 'pg-ok');
+    setProgState(recoveryProgress, 'ok');
     hideElSoon(recoveryProgress);
     sayT('recoveryDone', 'ok', m[1]);
   } catch (e) {

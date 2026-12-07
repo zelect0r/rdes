@@ -40,7 +40,7 @@ async function showRdesUpdProgress(arg) {
   const name = s.NAME || (arg && arg.name) || '';
   if (s.STATE === 'done') {
     setPct(rdesUpdProgress, 100, t('rdesUpdDone', name));
-    rdesUpdProgress.classList.add('msg', 'ok', 'pg-ok');
+    setProgState(rdesUpdProgress, 'ok');
     hideElSoon(rdesUpdProgress);
     sayT('rdesUpdDone', 'ok', name);
     return;
@@ -53,11 +53,11 @@ async function showRdesUpdProgress(arg) {
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
-    rdesUpdProgress.classList.add('msg', 'err', 'pg-err');
+    setProgState(rdesUpdProgress, 'err');
     hideElSoon(rdesUpdProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
-    rdesUpdProgress.classList.add('msg', 'err', 'pg-err');
+    setProgState(rdesUpdProgress, 'err');
     hideElSoon(rdesUpdProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }

@@ -194,11 +194,13 @@ function fetchLine(pct, detail, label) {
 }
 
 function decodeB64(text) {
-  const bin = atob(text);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  try { return new TextDecoder().decode(bytes); }
-  catch (e) { return decodeURIComponent(escape(bin)); }
+  try {
+    const bin = atob(text);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    try { return new TextDecoder().decode(bytes); }
+    catch (e) { return decodeURIComponent(escape(bin)); }
+  } catch (e) { return ''; }
 }
 
 async function fetchOtaDevices(silent) {
@@ -283,6 +285,7 @@ function showOtaFetchBar(st) {
 }
 
 async function fetchOta(silent) {
+  fetchEtaPrev = null;
   busy(true);
   try {
     const dev = otaDevice.value || '';
@@ -345,17 +348,17 @@ async function showOtaProgress(arg) {
     otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
   } else if (s.STATE === 'done') {
     setPct(otaProgress, 100, t('otaDone', name));
-    otaProgress.classList.add('msg', 'ok', 'pg-ok');
+    setProgState(otaProgress, 'ok');
     hideElSoon(otaProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
-    otaProgress.classList.add('msg', 'err', 'pg-err');
+    setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
-    otaProgress.classList.add('msg', 'err', 'pg-err');
+    setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }
@@ -486,6 +489,7 @@ function showLosFetchBar(st) {
 }
 
 async function fetchLos(silent) {
+  fetchEtaPrev = null;
   busy(true);
   try {
     const dev = losDevice.value || '';
@@ -537,17 +541,17 @@ async function showLosProgress(arg) {
     losTimer = setTimeout(() => showLosProgress(arg), 1000);
   } else if (s.STATE === 'done') {
     setPct(losProgress, 100, t('otaDone', name));
-    losProgress.classList.add('msg', 'ok', 'pg-ok');
+    setProgState(losProgress, 'ok');
     hideElSoon(losProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
-    losProgress.classList.add('msg', 'err', 'pg-err');
+    setProgState(losProgress, 'err');
     hideElSoon(losProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
-    losProgress.classList.add('msg', 'err', 'pg-err');
+    setProgState(losProgress, 'err');
     hideElSoon(losProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }

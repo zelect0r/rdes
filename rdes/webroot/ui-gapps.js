@@ -205,6 +205,7 @@ function renderGappsPackages() {
 }
 
 async function fetchGapps(silent) {
+  fetchEtaPrev = null;
   resetGappsList();
   busy(true);
   try {
@@ -267,17 +268,17 @@ async function showGappsProgress(arg) {
     gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
   } else if (s.STATE === 'done') {
     gappsProgress.textContent = t('otaDone', name);
-    gappsProgress.className = 'msg ok';
+    setProgState(gappsProgress, 'ok');
     hideElSoon(gappsProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
-    gappsProgress.className = 'msg err';
+    setProgState(gappsProgress, 'err');
     hideElSoon(gappsProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
-    gappsProgress.className = 'msg err';
+    setProgState(gappsProgress, 'err');
     hideElSoon(gappsProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
   }

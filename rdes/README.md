@@ -9,6 +9,28 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### v2.4.3: ZAMR module management, per-dropdown filters and backend fixes
+
+- ZAMR module management: disable/enable/remove buttons for installed modules, a
+  dedicated disabled-modules dropdown with a counter, a reboot button that
+  appears only after enabling a module, and timestamped entries for every module
+  action in the action log.
+- Per-dropdown filters in the ZAMR section: the repository, installed modules,
+  disabled modules and updates each have their own filter field; filtering no
+  longer triggers backend calls on every keystroke.
+- The OTA fetch progress bar is shown optimistically and a list-from-cache hint
+  replaces the silent cached-list return.
+- The About banner is aligned flush to the section frame.
+- Module lookups tolerate normalized IDs without dashes (fixes BAD_ENTRY:
+  musicmorphe).
+- Backend fixes: update-check inversion, mirror TTL typo, double-base64 in zamr
+  versions, payload-dump lock handoff, stale-lock reclaim, OTA cancel vs worker
+  race, unique temp files for parallel repository lookups, quoted keys in
+  zamr-info output, enable verification checks the block device, cache
+  invalidation on clean/update, curl max-time and zero-size download guard.
+- Korean dictionary retranslated; custom recovery images allowed on reflash;
+  bounded hook-update polling; fail-fast payload dump polling.
+
 ### v2.4.2: UI polish, filters and fetch progress
 
 - Section cards: rounded panels with layered shadows and a primary accent left
@@ -208,7 +230,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.4.2 - Build 20261207`).
+  (`rdes-v2.4.3 - Build 20261207`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -567,7 +589,7 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.4.2 - Build 20261207`).
+  (`rdes-v2.4.3 - Build 20261207`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
@@ -649,7 +671,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.4.2.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.4.3.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.

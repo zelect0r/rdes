@@ -2,6 +2,11 @@
 // --- ZAMR repository: load module index and install via the active root ------
 const zamrModule = document.getElementById('zamrModule');
 let _zamrAll = [];
+let zamrInfoTimer = null;
+function scheduleZamrInfo() {
+  if (zamrInfoTimer) clearTimeout(zamrInfoTimer);
+  zamrInfoTimer = setTimeout(() => { showZamrInfo(); loadZamrVersions(); }, 400);
+}
 function fillZamrModule() {
   const q = (document.getElementById('zamrFilterCat') || {}).value
     ? document.getElementById('zamrFilterCat').value.trim().toLowerCase() : '';
@@ -115,7 +120,7 @@ async function showZamrProgress() {
   if (s.STATE === 'done') {
     btnZamrReboot.hidden = false;
     const zp = document.getElementById('zamrProgress');
-    zp.className = 'msg ok';
+    setProgState(zp, 'ok');
     hideElSoon(zp);
     showNoteTemp(document.getElementById('zamrNote'), t('zamrOk'), 'ok');
     sayT('zamrOk', 'ok');
@@ -124,7 +129,7 @@ async function showZamrProgress() {
   if (s.STATE === 'failed') {
     const txt = localizeOut('ZAMR_INSTALL_FAILED');
     const zp = document.getElementById('zamrProgress');
-    zp.className = 'msg err';
+    setProgState(zp, 'err');
     hideElSoon(zp);
     showNoteTemp(document.getElementById('zamrNote'), txt, 'err');
     sayRaw(txt, 'err');
@@ -132,6 +137,12 @@ async function showZamrProgress() {
   }
   if (++zamrPoll < 120) {
     zamrTimer = setTimeout(showZamrProgress, 1000);
+  } else {
+    const zp = document.getElementById('zamrProgress');
+    setProgState(zp, 'err');
+    zp.textContent = t('zamrTimeout');
+    hideElSoon(zp);
+    sayRaw(t('zamrTimeout'), 'err');
   }
 }
 async function showZamrInfo(latestVer) {
@@ -287,7 +298,11 @@ function fillUpd() {
     document.getElementById('modsUpdatesInstallRow').hidden = true;
     return;
   }
-  if (!f.length) { modsUpdatesSel.appendChild(new Option(t('none'), '')); return; }
+  if (!f.length) {
+    modsUpdatesSel.appendChild(new Option(t('none'), ''));
+    document.getElementById('modsUpdatesInstallRow').hidden = true;
+    return;
+  }
   f.forEach(u => modsUpdatesSel.appendChild(new Option(u.label, u.id)));
   document.getElementById('modsUpdatesInstallRow').hidden = false;
 }
@@ -317,8 +332,10 @@ const zamrSectionEl = document.getElementById('zamrSection');
 let zamrLiveTimer = null;
 function startZamrLive() {
   if (zamrLiveTimer) return;
-  loadInstalledModules();
-  loadModuleUpdates();
+  if (!zamrSectionEl || zamrSectionEl.open) {
+    loadInstalledModules();
+    loadModuleUpdates();
+  }
   zamrLiveTimer = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     if (zamrSectionEl && !zamrSectionEl.open) return;
@@ -329,7 +346,7 @@ function startZamrLive() {
 startZamrLive();
 const _zamrFilterCat = document.getElementById('zamrFilterCat');
 if (_zamrFilterCat) {
-  _zamrFilterCat.addEventListener('input', () => fillZamrModule());
+  _zamrFilterCat.addEventListener('input', () => { fillZamrModule(); scheduleZamrInfo(); });
 }
 const _zamrFilterMods = document.getElementById('zamrFilterMods');
 if (_zamrFilterMods) {

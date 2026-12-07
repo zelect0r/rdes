@@ -135,7 +135,7 @@ async function showLosupdProgress() {
       await refreshLosupdTargets();
       losupdButtons(s);
       losupdProgress.textContent = t('sysupdDone', s || '?');
-      losupdProgress.className = 'msg ok';
+      setProgState(losupdProgress, 'ok');
       hideElSoon(losupdProgress);
       sayT('sysupdDone', 'ok', s || '?');
       return;
@@ -144,7 +144,7 @@ async function showLosupdProgress() {
       await refreshLosupdTargets();
       losupdButtons(st.SLOT === 'a' || st.SLOT === 'b' ? st.SLOT : '');
       losupdProgress.textContent = t('sysupdNotActive');
-      losupdProgress.className = 'msg err';
+      setProgState(losupdProgress, 'err');
       hideElSoon(losupdProgress);
       sayT('sysupdNotActive', 'err');
       return;
@@ -159,12 +159,12 @@ async function showLosupdProgress() {
       const detail = String(st.DETAIL || '');
       if (detail === 'INTERRUPTED') {
         losupdProgress.textContent = t('sysupdInterrupted');
-        losupdProgress.className = 'msg err';
+        setProgState(losupdProgress, 'err');
         hideElSoon(losupdProgress);
         sayT('sysupdInterrupted', 'err');
       } else {
         losupdProgress.textContent = t('sysupdFailed', detail);
-        losupdProgress.className = 'msg err';
+        setProgState(losupdProgress, 'err');
         hideElSoon(losupdProgress);
         sayRaw(t('sysupdFailed', detail), 'err');
       }

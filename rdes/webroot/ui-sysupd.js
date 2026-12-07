@@ -150,7 +150,7 @@ async function showSysupdProgress() {
       await refreshSysupdTargets();
       sysupdButtons(s);
       setPct(sysupdProgress, 100, t('sysupdDone', s || '?'));
-      sysupdProgress.classList.add('msg', 'ok', 'pg-ok');
+      setProgState(sysupdProgress, 'ok');
       hideElSoon(sysupdProgress);
       sayT('sysupdDone', 'ok', s || '?');
       return;
@@ -159,7 +159,7 @@ async function showSysupdProgress() {
       await refreshSysupdTargets();
       sysupdButtons(st.SLOT === 'a' || st.SLOT === 'b' ? st.SLOT : '');
       sysupdProgress.textContent = t('sysupdNotActive');
-      sysupdProgress.classList.add('msg', 'err', 'pg-err');
+      setProgState(sysupdProgress, 'err');
       hideElSoon(sysupdProgress);
       sayT('sysupdNotActive', 'err');
       return;
@@ -174,12 +174,12 @@ async function showSysupdProgress() {
       const detail = String(st.DETAIL || '');
       if (detail === 'INTERRUPTED') {
         sysupdProgress.textContent = t('sysupdInterrupted');
-        sysupdProgress.classList.add('msg', 'err', 'pg-err');
+        setProgState(sysupdProgress, 'err');
         hideElSoon(sysupdProgress);
         sayT('sysupdInterrupted', 'err');
       } else {
         sysupdProgress.textContent = t('sysupdFailed', detail);
-        sysupdProgress.classList.add('msg', 'err', 'pg-err');
+        setProgState(sysupdProgress, 'err');
         hideElSoon(sysupdProgress);
         sayRaw(t('sysupdFailed', detail), 'err');
       }

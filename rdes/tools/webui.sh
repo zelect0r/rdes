@@ -263,7 +263,7 @@ lock_acquire() {
     return 0
   fi
   _LPID=$(cat "$_LK/pid" 2>/dev/null); case "$_LPID" in ''|*[!0-9]*) _LPID=0 ;; esac
-  if [ "$_LPID" -gt 0 ] && ! kill -0 "$_LPID" 2>/dev/null; then
+  if [ "$_LPID" -le 0 ] || ! kill -0 "$_LPID" 2>/dev/null; then
     rm -rf "$_LK" 2>/dev/null
     if mkdir "$_LK" 2>/dev/null; then
       printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null
@@ -1004,6 +1004,7 @@ ota_fail() {
 }
 
 ota_fail_status() {
+  [ -f "$ROOT/.ota-cancelled" ] && exit 0
   ota_status failed 0 0 "${3:-0}" "${2:-none}" "$1"
 }
 
@@ -2456,7 +2457,7 @@ ota_worker() {
   while [ "$I" -lt "$T" ] && [ "$START" -lt "$Z" ]; do
     END=$((START + CHUNK - 1))
     [ "$END" -ge "$Z" ] && END=$((Z - 1))
-    curl -fLsS --retry 5 --retry-delay 2 --connect-timeout 20 \
+    curl -fLsS --retry 5 --retry-delay 2 --connect-timeout 20 --max-time 600 \
       -r "$START-$END" -o "$OTA_PARTS/part.$I" \
       -w '%{http_code}\n' "$U" > "$OTA_PARTS/code.$I" 2> "$OTA_PARTS/log.$I" &
     printf '%s\n' "$!" > "$OTA_PARTS/pid.$I"
@@ -3910,6 +3911,7 @@ zamr_clean() {
   # caches, so the next Load Modules / version list is fetched fresh.
   rm -f "$ZAMR_LINES" "$ZAMR_VERSIONS" "$ROOT/zamr.json.tmp" 2>/dev/null
   rm -f "$ROOT"/.zamr-gh-* 2>/dev/null
+  rm -f "$ROOT/.cache/zamr.list" "$ROOT/.cache/zamr.upd" "$ROOT"/.cache/zamr.v.* 2>/dev/null
   say "OK_ZAMR_CACHE_CLEARED"
 }
 
@@ -3917,6 +3919,7 @@ zamr_update() {
   # Force a repository refresh: invalidate the GitHub release API caches and
   # refetch the module index from the ZAMR repository.
   rm -f "$ROOT"/.zamr-gh-* 2>/dev/null
+  rm -f "$ROOT/.cache/zamr.list" "$ROOT/.cache/zamr.upd" "$ROOT"/.cache/zamr.v.* 2>/dev/null
   zamr_fetch
 }
 
@@ -4052,10 +4055,11 @@ zamr_latest_ver() {
     _AGE=$((_NOW - _MT))
   fi
   if [ ! -s "$_CACHE" ] || [ "$_AGE" -gt 300 ]; then
+    _TMP="$_CACHE.tmp.$$"
     curl -fsSL -H 'Accept: application/vnd.github+json' --connect-timeout 8 --max-time 15 \
-      "https://api.github.com/repos/$_REPO/releases?per_page=100" > "$_CACHE.tmp" 2>/dev/null
-    if [ -s "$_CACHE.tmp" ]; then
-      _AWK="$ROOT/.zamr-gh.awk"
+      "https://api.github.com/repos/$_REPO/releases?per_page=100" > "$_TMP" 2>/dev/null
+    if [ -s "$_TMP" ]; then
+      _AWK="$ROOT/.zamr-gh.$$.awk"
       cat > "$_AWK" <<'EOF'
 BEGIN { FS = "\"" }
 /"tag_name":/ {
@@ -4073,10 +4077,11 @@ BEGIN { FS = "\"" }
   }
 }
 EOF
-      awk -v mid="$_ID" -f "$_AWK" "$_CACHE.tmp" > "$_CACHE" 2>/dev/null
+      awk -v mid="$_ID" -f "$_AWK" "$_TMP" > "$_CACHE.tmp.$$" 2>/dev/null
       rm -f "$_AWK" 2>/dev/null
+      mv -f "$_CACHE.tmp.$$" "$_CACHE" 2>/dev/null
     fi
-    rm -f "$_CACHE.tmp" 2>/dev/null
+    rm -f "$_TMP" 2>/dev/null
   fi
   if [ -s "$_CACHE" ]; then
     _GH=$(awk -v id="$_ID" -F '\t' '$1==id { print $2; exit }' "$_CACHE" 2>/dev/null)
@@ -4291,7 +4296,10 @@ zamr_install() {
     _PID=$(sed -n 's/.*PID=\([0-9]*\).*/\1/p' "$ZAMR_STATE" 2>/dev/null)
     if [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null; then zamr_fail ZAMR_BUSY; fi
   fi
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$ZAMR_STATE" 2>/dev/null
   setsid sh "$0" zamr-worker "$_LINE" </dev/null >/dev/null 2>&1 &
+  _WPID=$!
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WPID" > "$ZAMR_STATE" 2>/dev/null
   say "STARTED=1"
 }
 
@@ -4337,7 +4345,7 @@ zamr_info() {
     fi
     [ "$_C" = 1 ] && UPD=yes
   fi
-  say "NAME=$NM VERSION=$VR AUTHOR=$AU INSTALLED=$INST UPDATE=$UPD"
+  say "NAME=\"$NM\" VERSION=\"$VR\" AUTHOR=\"$AU\" INSTALLED=\"$INST\" UPDATE=$UPD"
 }
 
 zamr_updates() {
@@ -4745,11 +4753,12 @@ action_disable() {
     OFF=$(off_image)
     if ! magic_ok "$OFF"; then
       rm -f "$MARK"
+      lock_release disable
       say "ERROR: kein gueltiges boot.img (ANDROID! fehlt)."
       exit 1
     fi
-    B=$(bootdev) || { rm -f "$MARK"; say "ERROR: Boot-Slot unbekannt."; exit 1; }
-    [ -e "$B" ] || { rm -f "$MARK"; say "ERROR: $B fehlt."; exit 1; }
+    B=$(bootdev) || { rm -f "$MARK"; lock_release disable; say "ERROR: Boot-Slot unbekannt."; exit 1; }
+    [ -e "$B" ] || { rm -f "$MARK"; lock_release disable; say "ERROR: $B fehlt."; exit 1; }
     ON=$(on_image)
     # on_image() already searched dumps/Download; falling back to the default
     # image means no user image exists. This replaces a second full scan via
@@ -4765,12 +4774,14 @@ action_disable() {
     # OrangeFox ORS: kurze "cmd"-Zeile, Logik liegt in rdes-restore.sh.
     if ! write_ors "$ON" "$B"; then
       rm -f "$MARK"
+      lock_release disable
       say "ERROR: ORS nicht schreibbar."
       exit 1
     fi
     sysdiff_capture >/dev/null 2>&1 || :
     if ! dd if="$OFF" of="$B" bs=4M 2>/dev/null; then
       rm -f "$MARK"
+      lock_release disable
       say "ERROR: dd fehlgeschlagen."
       exit 1
     fi
@@ -4790,13 +4801,15 @@ action_enable() {
     lock_acquire enable || { say 'ERROR=BUSY'; exit 1; }
     ON=$(on_image)
     if ! magic_ok "$ON"; then
+      lock_release enable
       say "ERROR: kein gueltiges gepatchtes Image (ANDROID! fehlt)."
       exit 1
     fi
-    B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
-    [ -e "$B" ] || { say "ERROR: $B fehlt."; exit 1; }
+    B=$(bootdev) || { lock_release enable; say "ERROR: Boot-Slot unbekannt."; exit 1; }
+    [ -b "$B" ] || { lock_release enable; say "ERROR: $B ist kein Block-Geraet."; exit 1; }
     sysdiff_capture >/dev/null 2>&1 || :
     if ! dd if="$ON" of="$B" bs=4M 2>/dev/null; then
+      lock_release enable
       say "ERROR: dd fehlgeschlagen."
       exit 1
     fi
@@ -4876,11 +4889,11 @@ action_hook_update_start() {
     lock_acquire hook_start || { say 'ERROR=BUSY'; exit 1; }
     case "$2" in
       hook-update|restore-script-update) _TASK=$2 ;;
-      *) say 'ERROR: Ungueltiger Hook-Auftrag.'; exit 1 ;;
+      *) lock_release hook_start; say 'ERROR: Ungueltiger Hook-Auftrag.'; exit 1 ;;
     esac
-    mkdir -p "$ROOT" 2>/dev/null || { say 'ERROR: Statusordner konnte nicht erstellt werden.'; exit 1; }
+    mkdir -p "$ROOT" 2>/dev/null || { lock_release hook_start; say 'ERROR: Statusordner konnte nicht erstellt werden.'; exit 1; }
     if hook_update_busy; then say 'RUNNING=1'; exit 0; fi
-    command -v setsid >/dev/null 2>&1 || { say 'ERROR: setsid fehlt.'; exit 1; }
+    command -v setsid >/dev/null 2>&1 || { lock_release hook_start; say 'ERROR: setsid fehlt.'; exit 1; }
     rm -f "$HOOK_UPDATE_STATE" "$HOOK_UPDATE_LOG" 2>/dev/null
     setsid sh "$0" hook-update-worker "$_TASK" </dev/null >/dev/null 2>&1 &
     lock_release hook_start
@@ -5255,14 +5268,15 @@ action_zamr_install() {
 }
 
 action_zamr_versions() {
-    if _V=$(cache_get "zamr.v.$2" 5); then
+    case "$2" in *[!0-9]*|'') _K=0 ;; *) _K=$2 ;; esac
+    if _V=$(cache_get "zamr.v.$_K" 5); then
       printf '%s\n' "STATUS=ok JSON=$_V"
       return
     fi
     _OUT=$(zamr_vlist "$2")
     case "$_OUT" in
       STATUS=ok\ JSON=*)
-        cache_set "zamr.v.$2" "${_OUT#STATUS=ok JSON=}" 2>/dev/null ;;
+        case "$2" in *[!0-9]*|'') ;; *) cache_set "zamr.v.$2" "${_OUT#STATUS=ok JSON=}" 2>/dev/null ;; esac ;;
     esac
     say "$_OUT"
 }
@@ -5314,7 +5328,7 @@ action_module_action() {
         rm -f "$_MD/disable" 2>/dev/null
         ;;
       remove)
-        [ "$ID" = rdes ] && ota_fail "MODULE_SELF_REMOVE"
+        [ "${_MD##*/}" = rdes ] && ota_fail "MODULE_SELF_REMOVE"
         rm -rf "$_MD" 2>/dev/null
         ;;
     esac
@@ -5439,6 +5453,7 @@ action_ota_fetch_start() {
       _MT=$(stat -c %Y "$OTA_CACHE" 2>/dev/null); case "$_MT" in ''|*[!0-9]*) _MT=0 ;; esac
       _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
       if [ "$_SEL" = "$DEV" ] && [ "${_CUR:-}" = "${WANT:-}" ] && \
+         [ "$_MT" -gt 0 ] && [ "$_NOW" -gt 0 ] && \
          [ $((_NOW - _MT)) -lt 10800 ]; then
         printf 'STATE=done PCT=100 DETAIL=cached PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
         say "STARTED=1"
@@ -5501,7 +5516,9 @@ action_ota_download() {
     [ -n "$F" ] && [ -n "$U" ] && [ -n "$H" ] && [ -n "$Z" ] || ota_fail "OTA_BAD_ENTRY"
     F=$(ota_safe "${F##*/}")
     [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
+    [ "$Z" -gt 0 ] 2>/dev/null || ota_fail "OTA_BAD_ENTRY"
     ota_busy && ota_fail "OTA_BUSY"
+    rm -f "$ROOT/.ota-cancelled" 2>/dev/null
     mkdir -p "$DEST" "$DIR" "$OTA_PARTS" || ota_fail "DIR_FAILED"
     rm -rf "$OTA_PARTS" 2>/dev/null
     mkdir -p "$OTA_PARTS" || ota_fail "DIR_FAILED"
@@ -5540,6 +5557,7 @@ action_ota_verify() {
 
 action_ota_cancel() {
     ota_busy || ota_fail "OTA_IDLE"
+    : > "$ROOT/.ota-cancelled" 2>/dev/null
     for P in "$OTA_PARTS"/pid.*; do
       [ -f "$P" ] && kill -TERM "$(cat "$P" 2>/dev/null)" 2>/dev/null
     done
@@ -5752,6 +5770,19 @@ action_payload_dump_worker() {
       rm -rf "$ROOT/.lock-payload_dump" 2>/dev/null
       exit 0; }
     # Take over the dump lock so a second dump cannot start while this worker lives.
+    # Only take over once the current owner is gone (the parent exits right after
+    # spawning); a live foreign owner means another dump is still running.
+    _OPID=$(cat "$ROOT/.lock-payload_dump/pid" 2>/dev/null)
+    case "$_OPID" in ''|*[!0-9]*) _OPID=0 ;; esac
+    _I=0
+    while [ "$_OPID" -gt 0 ] && [ "$_OPID" != "$$" ] && kill -0 "$_OPID" 2>/dev/null; do
+      _I=$((_I + 1))
+      if [ "$_I" -ge 10 ]; then
+        printf 'STATE=failed PCT=0 DETAIL=badjob PID=%s\n' "$$" > "$ROOT/.payload-dump-status"
+        exit 0
+      fi
+      sleep 0.2 2>/dev/null || sleep 1
+    done
     printf '%s\n' "$$" > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     NAMES=$(printf '%s' "$SEL" | tr ',' '\n' | grep -c .)
     case "$NAMES" in ''|0)
