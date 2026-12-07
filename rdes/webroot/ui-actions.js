@@ -342,7 +342,8 @@ async function reflashRecovery() {
   const src = recoverySource.value;
   if (!src) { sayT('recoveryNoSrc', 'err'); return; }
   const slotNorm = recoveryActiveSlot.replace(/^_/, '');
-  if ((slotNorm === 'a' || slotNorm === 'b') &&
+  if (/\/recovery_[ab]\.img$/.test(src) &&
+      (slotNorm === 'a' || slotNorm === 'b') &&
       !src.endsWith('/recovery_' + slotNorm + '.img')) {
     sayT('recoveryWrongSlot', 'err');
     return;

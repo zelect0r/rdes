@@ -4,6 +4,7 @@ const logSelect = document.getElementById('logSelect');
 const logBox = document.getElementById('logBox');
 const btnLogRefresh = document.getElementById('btnLogRefresh');
 const flashStats = document.getElementById('flashStats');
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
 async function loadFlashStats() {
   try {
     const raw = payloadMsg(await execRoot(HELPER + ' flash-stats'));
