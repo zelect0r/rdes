@@ -357,7 +357,9 @@ async function run(action, okKey) {
     if (action === 'disable' && /CONFIRM/.test(out)) {
       out = await execRoot(HELPER + ' disable');
     }
-    if (/(?:^|\s)ERROR[:=]|\busage:/.test(out)) throw new Error(localizeOut(out));
+    if (/(?:^|\s)ERROR[:=]|\busage:/.test(out)) {
+      throw new Error(localizeOut(out.trim().replace(/^ERROR=/, '')));
+    }
     renderRaw(out.trim());
     sayRaw(out.trim() || t(okKey), 'ok');
     await refresh(true);

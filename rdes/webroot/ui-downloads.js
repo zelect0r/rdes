@@ -579,6 +579,8 @@ async function showLosProgress(arg) {
     hideElSoon(losProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    setProgState(losProgress, 'err');
+    hideElSoon(losProgress);
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
     setProgState(losProgress, 'err');

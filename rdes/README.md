@@ -9,6 +9,33 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### Round 9 audit fixes
+
+- Lock reclaim is hardened: a live lock is never touched, a fresh lock with no
+  PID yet is left alone for 30 seconds, and the stale takeover now only ever
+  removes the contender's own staged copy - two processes can never hold one
+  lock, and an owner's lock can never be deleted by another process.
+- The active slot suffix is normalized (`a`/`b` -> `_a`/`_b`) inside `slot()`,
+  so the boot partition path is always correct even when the property reports an
+  unsuffixed slot.
+- Mirror pick: index 0 now correctly selects the first mirror (official) in
+  `ota_mirror_pick`, matching the cached variant.
+- Keybox: `AndroidKeybox` XML (older Google attestation format) is accepted by
+  the keybox detection and import validation; a failed keybox state write now
+  rolls back the Secure key like the target/patch failure path, so no import is
+  reported as OK without a usable undo state.
+- System Updater: `bootctl get-current-slot` output is parsed for both the AOSP
+  `Current slot: 0` form and a plain `0`/`a`/`b` token; the fetch start actions
+  (OTA and GApps) publish the worker PID in the state file immediately after
+  spawn, closing the double-start window; `ota_fail_status` honors the active
+  provider's cancellation marker instead of only the OTA one; LOS downloads
+  reject zero-size entries like OTA/GApps; the rdes updater download uses its
+  own cancellation marker so an earlier OTA cancel cannot cancel it.
+- UI: `run()` strips the `ERROR=` prefix before localizing, so error codes like
+  `BOOTDEV_FAILED` are translated; hook-update reports a failed result as an
+  error instead of success; a cancelled LineageOS download clears the progress
+  bar; the ZAMR install reset also clears the stale ETA sample.
+
 ### v2.5.0: audit fixes, concurrent download refinements and edge-to-edge layout
 
 - Lock take-over is atomic: a stale lock is claimed via a single rename, so two

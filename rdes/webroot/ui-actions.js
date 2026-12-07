@@ -108,6 +108,7 @@ async function updateOrangeFoxHook() {
 
     const result = (await execRoot(HELPER + ' hook-update-result')).trim();
     renderRaw(result);
+    if (/^ERROR:/.test(result)) throw new Error(result);
     if (state.STATE !== 'done') {
       throw new Error(state.DETAIL || 'HOOK_UPDATE_FAILED');
     }

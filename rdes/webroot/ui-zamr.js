@@ -228,6 +228,7 @@ async function doZamrInstall(n, v, label) {
     setPct(document.getElementById('zamrProgress'), 0, t('otaProgress', '0',
       '0', '0', label || ''));
     zamrPoll = 0;
+    delete dlStats.zamr;
     if (zamrTimer) { clearTimeout(zamrTimer); zamrTimer = null; }
     showZamrProgress();
   } catch (e) {

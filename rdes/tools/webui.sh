@@ -156,6 +156,7 @@ slot() {
     SLOT=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null \
       | grep '^androidboot.slot_suffix=' | head -1 | cut -d= -f2)
   fi
+  case "$SLOT" in a|_a) SLOT=_a ;; b|_b) SLOT=_b ;; esac
   [ -n "$SLOT" ] && cache_set slot "$SLOT"
   printf '%s' "$SLOT"
 }
@@ -265,23 +266,35 @@ lock_acquire() {
     fi
     return 0
   fi
-  # Stale reclaim: atomically rename the lock directory so only one contender
-  # can take over a dead owner; a live owner is moved back untouched.
+  # Another process holds the lock directory. Never touch a lock whose recorded
+  # PID is alive. A lock without a PID yet (freshly created between mkdir and
+  # the pid write) is only reclaimed when it is older than 30 seconds, so a
+  # live holder is never taken over.
+  _LPID=$(cat "$_LK/pid" 2>/dev/null); case "$_LPID" in ''|*[!0-9]*) _LPID=0 ;; esac
+  if [ "$_LPID" -gt 0 ] && kill -0 "$_LPID" 2>/dev/null; then
+    return 1
+  fi
+  # Dead or uninitialized: claim atomically by renaming the directory, so only
+  # one contender wins. The loser removes its own stale copy and retries the
+  # mkdir later; no foreign lock is ever removed.
+  if [ "$_LPID" -le 0 ]; then
+    _LT=$(stat -c %Y "$_LK" 2>/dev/null); case "$_LT" in ''|*[!0-9]*) _LT=0 ;; esac
+    _NW=$(date '+%s' 2>/dev/null); case "$_NW" in ''|*[!0-9]*) _NW=0 ;; esac
+    if [ "$_NW" -gt 0 ] && [ "$_LT" -gt 0 ] && [ $((_NW - _LT)) -lt 30 ]; then
+      return 1
+    fi
+  fi
   _STALE="$_LK.stale.$$"
   if mv "$_LK" "$_STALE" 2>/dev/null; then
-    _LPID=$(cat "$_STALE/pid" 2>/dev/null); case "$_LPID" in ''|*[!0-9]*) _LPID=0 ;; esac
-    if [ "$_LPID" -le 0 ] || ! kill -0 "$_LPID" 2>/dev/null; then
-      rm -rf "$_STALE" 2>/dev/null
-      if mkdir "$_LK" 2>/dev/null; then
-        if ! printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
-          rm -rf "$_LK" 2>/dev/null
-          return 1
-        fi
-        return 0
+    if mkdir "$_LK" 2>/dev/null; then
+      if ! printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
+        rm -rf "$_LK" "$_STALE" 2>/dev/null
+        return 1
       fi
-    else
-      mv "$_STALE" "$_LK" 2>/dev/null
+      rm -rf "$_STALE" 2>/dev/null
+      return 0
     fi
+    rm -rf "$_STALE" 2>/dev/null
   fi
   return 1
 }
@@ -571,15 +584,15 @@ kb_read_xml() {
   _BOM=$(printf '\357\273\277')
   case "$_X" in "$_BOM"*) _X=${_X#"$_BOM"};; esac
   case "$_X" in \<*) ;; *) return 1;; esac
-  printf '%s' "$_X" | grep -Eq '<Keybox|<AndroidAttestation' || return 1
+  printf '%s' "$_X" | grep -Eq '<Keybox|<AndroidAttestation|<AndroidKeybox' || return 1
   printf '%s' "$_X"
 }
 
 kb_value_is_xml() {
   case "$1" in
-    \<*) printf '%s' "$1" | grep -Eq '<Keybox|<AndroidAttestation' ;;
+    \<*) printf '%s' "$1" | grep -Eq '<Keybox|<AndroidAttestation|<AndroidKeybox' ;;
     *) printf '%s' "$1" | base64 -d 2>/dev/null | head -c 8192 \
-         | grep -Eq '<Keybox|<AndroidAttestation' ;;
+         | grep -Eq '<Keybox|<AndroidAttestation|<AndroidKeybox' ;;
   esac
 }
 
@@ -773,7 +786,22 @@ kb_import() {
     say "ERROR: Settings.Secure nicht schreibbar."
     return 1
   }
-  printf '%s\n' "$(date +%s 2>/dev/null)" > "$KBSTATE" 2>/dev/null || :
+  if ! printf '%s\n' "$(date +%s 2>/dev/null)" > "$KBSTATE" 2>/dev/null; then
+    # Roll the Secure key and the handoff state back so a retry starts clean.
+    if [ -f "$KBUNSET" ]; then
+      settings delete secure "$KBKEY" 2>/dev/null || :
+    else
+      _OLD=$(cat "$KBSEC" 2>/dev/null)
+      [ -n "$_OLD" ] && settings put secure "$KBKEY" "$_OLD" 2>/dev/null || :
+    fi
+    kb_config_back 2>/dev/null || :
+    rm -f "$KBSTATE" "$KBFILE" "$KBSRC" "$KBKEYFILE" "$KBFMTFILE" \
+          "$KBSEC" "$KBUNSET" "$KBTARGET" "$KBTARGETUNSET" \
+          "$KBPATCH" "$KBPATCHUNSET" "$KBPIF" "$KBPIFUNSET" \
+          "$KBPIFIMPORTED" "$KBPIFPATH" 2>/dev/null
+    say "ERROR: Keybox-Status konnte nicht gespeichert werden."
+    return 1
+  fi
   if ! kb_apply_ts_config; then
     # Roll the Secure key and the handoff state back so a retry starts clean.
     if [ -f "$KBUNSET" ]; then
@@ -1031,7 +1059,7 @@ ota_fail() {
 }
 
 ota_fail_status() {
-  [ -f "$ROOT/.ota-cancelled" ] && exit 0
+  [ -f "${OTA_CANCEL_MARK:-$ROOT/.ota-cancelled}" ] && exit 0
   ota_status failed 0 0 "${3:-0}" "${2:-none}" "$1"
 }
 
@@ -1209,11 +1237,11 @@ ota_mirror_pick() {
   _N=0
   _PICK=
   while IFS='|' read -r _L _UR; do
-    _N=$((_N + 1))
     if [ "$_N" -eq "$_IDX" ]; then
       [ -n "$_UR" ] && _PICK=$_UR
       break
     fi
+    _N=$((_N + 1))
   done < "$_T"
   rm -f "$_T" 2>/dev/null
   [ -n "$_PICK" ] || return 1
@@ -2219,7 +2247,8 @@ sysupd_activate_slot() {
     [ -x "$_P" ] && { _C=$_P; break; }
   done
   [ -n "$_C" ] || return 1
-  _NOW=$("$_C" get-current-slot 2>/dev/null | sed -n 's/.*:[[:space:]]*//p' | tr -d '\r\n ')
+  _NOW=$("$_C" get-current-slot 2>/dev/null | tr -d '\r\n ')
+  _NOW=$(printf '%s' "$_NOW" | sed 's/.*:[[:space:]]*//')
   case "$_NOW" in
     0|a|_a) _NOW=0 ;;
     1|b|_b) _NOW=1 ;;
@@ -5315,6 +5344,8 @@ EOF
     if rdes_upd_busy; then payload_fail "RDES_UPD_BUSY"; fi
     lock_acquire rdes_upd_download || payload_fail "RDES_UPD_BUSY"
     mkdir -p "$DIR" "$DEST" 2>/dev/null || { lock_release rdes_upd_download; payload_fail "BAD_TARGET"; }
+    rm -f "$ROOT/.rdes-upd-cancelled" 2>/dev/null
+    export OTA_CANCEL_MARK=$ROOT/.rdes-upd-cancelled
     ( sh "$0" rdes-upd-worker "$_U" "$_F" "" "$_SZ" "$T" "$_V" ) >/dev/null 2>&1 &
     printf '%s\n' "$!" > "$ROOT/.lock-rdes_upd_download/pid" 2>/dev/null
     say "STARTED=1 NAME=$_V SIZE=$_SZ TARGET=$_F"
@@ -5353,6 +5384,7 @@ EOF
 
 action_rdes_upd_cancel() {
     rdes_upd_busy || payload_fail "RDES_UPD_IDLE"
+    : > "$ROOT/.rdes-upd-cancelled" 2>/dev/null
     for P in "$RDES_UPD_PARTS"/pid.*; do
       [ -f "$P" ] && kill -TERM "$(cat "$P" 2>/dev/null)" 2>/dev/null
     done
@@ -5589,6 +5621,8 @@ action_ota_fetch_start() {
     fi
     rm -f "$OTA_FETCH_STATE" 2>/dev/null
     setsid sh "$0" ota-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
+    _WP=$!
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$OTA_FETCH_STATE" 2>/dev/null
     lock_release ota_fetch
     say "STARTED=1"
 }
@@ -5812,6 +5846,7 @@ action_los_download() {
     H=$(los_str "$E" sha256)
     Z=$(los_num "$E" size)
     [ -n "$F" ] && [ -n "$U" ] && [ -n "$H" ] && [ -n "$Z" ] || ota_fail "OTA_BAD_ENTRY"
+    [ "$Z" -gt 0 ] 2>/dev/null || ota_fail "OTA_BAD_ENTRY"
     F=$(ota_safe "${F##*/}")
     [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
     los_busy && ota_fail "OTA_BUSY"
@@ -6067,6 +6102,8 @@ action_gapps_fetch_start() {
     rm -f "$GAPPS_FETCH_STATE" 2>/dev/null
     setsid sh "$0" gapps-fetch-worker "$VENDOR" "$V" "$A" "$REL" \
       </dev/null >/dev/null 2>&1 &
+    _WP=$!
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$GAPPS_FETCH_STATE" 2>/dev/null
     lock_release gapps_fetch
     say "STARTED=1"
 }
