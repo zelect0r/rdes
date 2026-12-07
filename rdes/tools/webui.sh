@@ -356,9 +356,18 @@ recovery_name_ok() {
   esac
   _RN=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
   case "$_RN" in
-    *orangefox*.img|*twrp*.img|*recovery*.img) return 0 ;;
+    *orangefox*.img|*ofox*.img|*twrp*.img|*recovery*.img) return 0 ;;
   esac
   return 1
+}
+
+# True when a file is a recovery candidate: by name, or by content scan when
+# the name was changed but the image is identified as a real recovery build.
+# A file can be renamed, so the content check is what matters for flashing.
+recovery_candidate_ok() {
+  recovery_name_ok "${1##*/}" && return 0
+  _ET=$(recovery_identify "$1" 2>/dev/null) || _ET=Unknown
+  [ "$_ET" != Unknown ]
 }
 
 # Validate a recovery path coming from the WebUI. Only the working folder is
@@ -373,7 +382,7 @@ recovery_src_ok() {
     *) return 1 ;;
   esac
   [ -f "$_RP" ] || return 1
-  recovery_name_ok "${_RP##*/}" || return 1
+  recovery_candidate_ok "$_RP" || return 1
   return 0
 }
 
@@ -2126,7 +2135,7 @@ sysupd_recovery_list() {
       [ -f "$_F" ] || continue
       _N=${_F##*/}
       case "$_N" in recovery_a.img|recovery_b.img) continue ;; esac
-      recovery_name_ok "$_N" || continue
+      recovery_candidate_ok "$_F" || continue
       case "$_SEEN" in *" $_N "*) continue ;; esac
       _SEEN="$_SEEN$_N "
       sysupd_recovery_emit "$_F" "$_MODE"
