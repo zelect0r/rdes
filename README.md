@@ -9,6 +9,39 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### v2.5.0: audit fixes, concurrent download refinements and edge-to-edge layout
+
+- Lock take-over is atomic: a stale lock is claimed via a single rename, so two
+  processes can never both win a dead lock (disable/enable/sysupd/hook actions
+  after a crash).
+- System Updater: AOSP `bootctl` output (`Current slot: 0`) is parsed
+  correctly, so `kUpdatedButNotActive` is actually activated; the double-start
+  window is closed by publishing the worker PID right after spawn; cancel now
+  uses a marker the worker honors, so `cancelled` is never overwritten; success
+  only counts when update_engine reported an OK status; payload and props
+  offsets must fit inside the ZIP.
+- GApps: list/download/verify and the mirror lookup refuse to run while a fetch
+  worker is active; downloads reject zero-size catalog entries.
+- OTA/LOS/GApps cancel now works during the start window, and each provider uses
+  its own cancellation marker.
+- Keybox: JSON PIF values (`custom.pif.json`) are recognized by status and
+  doctor; a value that merely starts with `<` must still contain a real keybox
+  tag; an import rolls back the Secure key when target/patch application fails.
+- Payload extraction runs under the payload lock so parallel list/dump calls
+  cannot corrupt the shared cache; the mirror-pick helper now returns the
+  selected URL correctly; the flash stats row keeps the full timestamp (date
+  and time); the rdes updater verify sanitizes the tag before building the
+  file name; ZAMR version lookups no longer share one cache key for every
+  non-numeric input.
+- UI: German `ERROR:` lines are recognized as failures in `run()`; hook-update
+  failures show the status detail instead of raw base64; sysupd/losupd polling
+  stops cleanly after 600 tries and hides the cancel button; download ETA state
+  is tracked per provider (OTA, LOS, GApps, rdes, ZAMR, sysupd, flash) so
+  parallel activity cannot corrupt the estimates; ZAMR install polls report a
+  bridge failure after five failed attempts instead of spinning silently.
+- Layout: the accent frames of the status card and sections sit flush with the
+  screen edges (body side padding removed), so the UI uses the full width.
+
 ### v2.4.3: ZAMR module management, per-dropdown filters and backend fixes
 
 - ZAMR module management: disable/enable/remove buttons for installed modules, a
@@ -281,7 +314,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.4.3 - Build 20261207`).
+  (`rdes-v2.5.0 - Build 20261207`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -672,7 +705,7 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.4.3 - Build 20261207`).
+  (`rdes-v2.5.0 - Build 20261207`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
@@ -756,7 +789,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.4.3.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.5.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
