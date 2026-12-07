@@ -371,6 +371,8 @@
     background-size:200% 100%;animation:rdesBarFlow 1.6s linear infinite}
   @keyframes rdesBarFlow{to{background-position:200% 0}}
   .pg-text{font-size:12px;color:var(--md-on-surface-variant)}
+  .pg.pg-indet>i{width:35%;animation:pgindet 1.2s ease-in-out infinite}
+  @keyframes pgindet{0%{transform:translateX(-130%)}100%{transform:translateX(330%)}}
   .payload-progress.pg-ok .pg>i,.prog.pg-ok .pg>i{background:var(--md-ok)}
   .payload-progress.pg-ok .pg-text,.prog.pg-ok .pg-text{background:var(--md-ok-bg);color:var(--md-ok);display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;font-weight:600}
   .payload-progress.pg-err .pg>i,.prog.pg-err .pg>i{background:var(--md-error)}
@@ -935,11 +937,13 @@ details .about-banner-img{margin-left:0!important}
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="otaTitle">Download Rom - crDroid Android</summary>
     <div data-i18n="insOtaText"></div>
+    <div data-i18n="insOtaBar"></div>
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="losTitle">Download Rom - LineageOS</summary>
     <div data-i18n="insLosText"></div>
+    <div data-i18n="insLosBar"></div>
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
@@ -950,11 +954,13 @@ details .about-banner-img{margin-left:0!important}
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="zamrTitle">zelect0r's Android Module Repositorys</summary>
     <div data-i18n="insZamrText"></div>
+    <div data-i18n="insZamrActions"></div>
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="ⓘ︎" data-i18n="otaMirrorLabel">Mirror</summary>
     <div data-i18n="mirrorHint"></div>
+    <div data-i18n="mirrorProbeHint"></div>
   </details>
 
   <details class="payload-tools" style="margin:8px 0 0;box-shadow:none">
