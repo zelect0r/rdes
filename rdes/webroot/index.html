@@ -427,6 +427,7 @@ details .row{gap:10px!important;margin-top:10px!important}
 #zamrFilter{min-height:46px;height:auto;padding:12px 20px;font-size:14px;font-family:system-ui,sans-serif;border-radius:14px;border:2px solid var(--accent);background:var(--md-primary-container);color:var(--md-on-primary-container);width:100%;box-sizing:border-box;margin:0}
 
 .prog>i,.pg>i,.payload-progress .pg>i{background:var(--accent)!important}
+details .about-banner-img{margin-left:0!important}
 </style>
 </head>
 <body>
@@ -536,6 +537,7 @@ details .row{gap:10px!important;margin-top:10px!important}
 <h2 data-i18n="actions">Actions</h2>
 <details class="payload-tools" id="zamrSection">
   <summary class="secbtn sec-rdesupd" data-icon="▦︎" data-i18n="zamrTitle">zelect0r's Android Module Repositorys</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="display:block;width:100%;height:auto;border-radius:12px;margin:0">
   <div class="row">
     <button data-icon="✕︎" class="sec" id="btnZamrClean" type="button" data-i18n="zamrClean">Clear Cache</button>
     <button data-icon="⟳︎" class="sec" id="btnZamrUpdate" type="button" data-i18n="zamrUpdate">Update Repository</button>
@@ -870,6 +872,7 @@ details .row{gap:10px!important;margin-top:10px!important}
 
 <details class="payload-tools">
   <summary class="secbtn sec-rdesupd" data-icon="⭫︎" data-i18n="rdesUpdTitle">rdes Updater</summary>
+  <img class="about-banner-img" src="banner.webp" alt="" style="display:block;width:100%;height:auto;border-radius:12px;margin:0">
   <div class="row">
     <select id="rdesUpdRel" aria-label="Release"></select>
     <button data-icon="⌕︎" class="sec" id="btnRdesUpdFetch" type="button" data-i18n="rdesUpdFetch">Load Releases</button>
@@ -1008,7 +1011,8 @@ details .row{gap:10px!important;margin-top:10px!important}
 <details class="payload-tools" id="aboutSection">
   <summary class="secbtn" data-icon="ⓘ︎" data-i18n="aboutTitle">About rdes</summary>
   <div class="about-banner">
-  </div>
+    <img class="about-banner-img" src="banner.webp" alt="" style="display:block;width:100%;height:auto;border-radius:12px;margin:0">
+</div>
   <p data-i18n="aboutRelease"></p>
   <p data-i18n="aboutMmrl"></p>
   <p data-i18n="aboutRepo"></p>
