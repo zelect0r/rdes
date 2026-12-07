@@ -264,7 +264,7 @@ function parseKv(text) {
 async function execJson(cmd) {
   const raw = payloadMsg(await execRoot(cmd));
   const m = raw.match(/^STATUS=ok\s+JSON=([A-Za-z0-9+/=_\-]+)\s*$/);
-  if (!m) throw new Error(raw.trim());
+  if (!m || !m[1]) throw new Error(raw.trim() || t('errStatus'));
   return JSON.parse(decodeB64(m[1].replace(/-/g, '+').replace(/_/g, '/')));
 }
 

@@ -161,6 +161,7 @@
     background:rgba(255,255,255,.14);background:color-mix(in srgb,currentColor 14%,transparent);
     color:inherit;display:flex;align-items:center;justify-content:center;
     font-family:system-ui,sans-serif;font-size:14px;font-weight:700;line-height:1}
+  [data-icon="✓︎"]::before{content:""!important}
   button:hover:not([disabled]){filter:brightness(1.06);
     background:var(--md-primary-container);
     background:color-mix(in srgb,var(--md-on-primary-container) 8%,var(--md-primary-container))}
@@ -293,7 +294,7 @@
   .drow .v.pass{background:var(--md-ok-bg);color:var(--md-ok)}
   .drow .v.fail{background:var(--md-error-container);color:var(--md-on-error-container)}
   .drow .v.warn{background:var(--md-warn-bg);color:var(--md-warn)}
-  .drow .v.pass::before{content:"✓"}
+  .drow .v.pass::before{content:""}
   .drow .v.fail::before{content:"✕"}
   .drow .v.warn::before{content:"!"}
   .drow .v.skip{color:var(--md-on-surface-variant)}
@@ -371,7 +372,7 @@
     background-size:200% 100%;animation:rdesBarFlow 1.6s linear infinite}
   @keyframes rdesBarFlow{to{background-position:200% 0}}
   .pg-text{font-size:12px;color:var(--md-on-surface-variant)}
-  .pg.pg-indet>i{width:35%;animation:pgindet 1.2s ease-in-out infinite}
+  .prog.pg-indet .pg>i{width:35%;animation:pgindet 1.2s ease-in-out infinite}
   @keyframes pgindet{0%{transform:translateX(-130%)}100%{transform:translateX(330%)}}
   .payload-progress.pg-ok .pg>i,.prog.pg-ok .pg>i{background:var(--md-ok)}
   .payload-progress.pg-ok .pg-text,.prog.pg-ok .pg-text{background:var(--md-ok-bg);color:var(--md-ok);display:inline-flex;align-items:center;gap:6px;padding:3px 12px;border-radius:999px;font-weight:600}
@@ -427,7 +428,7 @@ details .row{gap:10px!important;margin-top:10px!important}
 #btnOtaCancel,#btnLosCancel,#btnGappsCancel,#btnSysupdCancel,#btnLosupdCancel,#btnRdesUpdCancel{background:#c62828!important;color:#fff!important}
 #invFilter{min-height:46px;height:auto;padding:12px 20px;font-size:14px;font-family:system-ui,sans-serif;border-radius:14px;border:2px solid var(--accent);background:var(--md-primary-container);color:var(--md-on-primary-container);width:100%;box-sizing:border-box;margin:0}
 
-.prog>i,.pg>i,.payload-progress .pg>i{background:var(--accent)!important}
+.pg>i,.payload-progress .pg>i{background:var(--accent)!important}
 details .about-banner-img{margin-left:0!important}
 </style>
 </head>
@@ -624,6 +625,11 @@ details .about-banner-img{margin-left:0!important}
     <button data-icon="⌕︎" class="sec" id="btnOtaFetch" type="button" data-i18n="otaFetch">Fetch OTA List</button>
     <select id="otaEntry" aria-label="OTA build"></select>
   </div>
+  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
+  <div class="row">
+    <select id="otaMirror" aria-label="Mirror"><option value="0">Official</option></select>
+    <button data-icon="⟳︎" class="sec" id="btnOtaMirrors" type="button" data-i18n="refresh">Refresh Status</button>
+  </div>
   <div id="otaFetchLine" class="prog" data-i18n="otaIdle">No OTA list loaded.</div>
   <div class="row-label" data-i18n="otaThreads">Threads (1-16)</div>
   <div class="row">
@@ -634,11 +640,6 @@ details .about-banner-img{margin-left:0!important}
   </div>
   <div id="otaProgress" class="prog" data-i18n="otaIdle">No OTA list loaded.</div>
   <div id="otaVerifyNote" class="msg ok" hidden></div>
-  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
-  <div class="row">
-    <select id="otaMirror" aria-label="Mirror"><option value="0">Official</option></select>
-    <button data-icon="⟳︎" class="sec" id="btnOtaMirrors" type="button" data-i18n="refresh">Refresh Status</button>
-  </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
     <input id="otaTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
@@ -665,6 +666,11 @@ details .about-banner-img{margin-left:0!important}
     <button data-icon="⌕︎" class="sec" id="btnLosFetch" type="button" data-i18n="otaFetch">Fetch OTA List</button>
     <select id="losEntry" aria-label="LineageOS build"></select>
   </div>
+  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
+  <div class="row">
+    <select id="losMirror" aria-label="Mirror"><option value="0">Official</option></select>
+    <button data-icon="⟳︎" class="sec" id="btnLosMirrors" type="button" data-i18n="refresh">Refresh Status</button>
+  </div>
   <div id="losFetchLine" class="prog" data-i18n="otaIdle">No OTA list loaded.</div>
   <div class="row-label" data-i18n="otaThreads">Threads (1-16)</div>
   <div class="row">
@@ -675,11 +681,6 @@ details .about-banner-img{margin-left:0!important}
   </div>
   <div id="losProgress" class="prog" data-i18n="otaIdle">No OTA list loaded.</div>
   <div id="losVerifyNote" class="msg ok" hidden></div>
-  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
-  <div class="row">
-    <select id="losMirror" aria-label="Mirror"><option value="0">Official</option></select>
-    <button data-icon="⟳︎" class="sec" id="btnLosMirrors" type="button" data-i18n="refresh">Refresh Status</button>
-  </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
     <input id="losTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">
@@ -714,6 +715,11 @@ details .about-banner-img{margin-left:0!important}
   <div class="row">
     <select id="gappsVariant" aria-label="GApps variant"></select>
   </div>
+  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
+  <div class="row">
+    <select id="gappsMirror" aria-label="Mirror"><option value="0">Official</option></select>
+    <button data-icon="⟳︎" class="sec" id="btnGappsMirrors" type="button" data-i18n="refresh">Refresh Status</button>
+  </div>
   <div class="row-label" data-i18n="otaThreads">Threads (1-16)</div>
   <div class="row">
     <input id="gappsThreads" type="number" min="1" max="16" value="8" aria-label="Threads">
@@ -723,11 +729,6 @@ details .about-banner-img{margin-left:0!important}
   </div>
   <div id="gappsProgress" class="prog" data-i18n="gappsIdle">No GApps list loaded.</div>
   <div id="gappsVerifyNote" class="msg ok" hidden></div>
-  <div class="row-label" data-i18n="otaMirrorLabel">Mirror</div>
-  <div class="row">
-    <select id="gappsMirror" aria-label="Mirror"><option value="0">Official</option></select>
-    <button data-icon="⟳︎" class="sec" id="btnGappsMirrors" type="button" data-i18n="refresh">Refresh Status</button>
-  </div>
   <div class="row-label" data-i18n="otaTarget">Target folder</div>
   <div class="row">
     <input id="gappsTarget" type="text" value="/sdcard/Download/rdes" spellcheck="false" aria-label="Target folder">

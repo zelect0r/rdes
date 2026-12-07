@@ -204,8 +204,10 @@ function renderGappsPackages() {
   }
 }
 
+let gappsFetchGen = 0;
 async function fetchGapps(silent) {
   fetchEtaPrev = null;
+  const gen = ++gappsFetchGen;
   resetGappsList();
   busy(true);
   try {
@@ -217,6 +219,7 @@ async function fetchGapps(silent) {
       HELPER + ' gapps-fetch-start ' + shQuote(vendor) + ' ' +
       shQuote(version) + ' ' + shQuote(gappsArch) + ' ' + shQuote(release)));
     await waitGappsFetch();
+    if (gen !== gappsFetchGen) return null;
     const data = await execJson(
       HELPER + ' gapps-list ' + shQuote(vendor) + ' ' +
       shQuote(version) + ' ' + shQuote(gappsArch) + ' ' + shQuote(release));
@@ -249,7 +252,10 @@ async function fetchGapps(silent) {
     loadMirrors('gapps', true, true);
     return data;
   } catch (e) {
-    sayRaw(localizeOut(String(e.message || e)), 'err');
+    if (gen === gappsFetchGen) {
+      hideElSoon(gappsProgress, 3000);
+      sayRaw(localizeOut(String(e.message || e)), 'err');
+    }
     return null;
   } finally { busy(false); }
 }

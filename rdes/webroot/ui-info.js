@@ -171,7 +171,9 @@ document.getElementById('btnInvClear').onclick = async () => {
 };
 
 // --- Mirror selection: dropdown per provider, built from the backend list ---
+const mirrorSeq = { ota: 0, los: 0, gapps: 0 };
 async function loadMirrors(provider, silent, probe) {
+  const seq = ++mirrorSeq[provider];
   let cmd = '';
   if (provider === 'ota') {
     cmd = HELPER + ' mirrors ota ' + shQuote(otaEntry.value || '1') + ' ' +
@@ -198,7 +200,11 @@ async function loadMirrors(provider, silent, probe) {
   }
   try {
     const data = await execJson(cmd);
-    if (line && probe) hideElSoon(line, 600);
+    if (seq !== mirrorSeq[provider]) return;
+    if (line && probe) {
+      line.classList.remove('pg-indet');
+      hideElSoon(line, 600);
+    }
     const list = data.list || [];
     const keep = el.value;
     el.innerHTML = '';
@@ -216,12 +222,12 @@ async function loadMirrors(provider, silent, probe) {
     });
     if (keep && [...el.options].some(o => o.value === keep)) el.value = keep;
   } catch (e) {
-    if (line && probe) {
+    if (seq === mirrorSeq[provider] && line && probe) {
       line.classList.remove('pg-indet');
       setProgState(line, 'err');
       hideElSoon(line, 3000);
+      if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
     }
-    if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
   }
 }
 document.getElementById('otaEntry').onchange = () => loadMirrors('ota', true, true);

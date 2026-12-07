@@ -239,7 +239,11 @@ function showNoteTemp(el, text, cls, ms) {
 function hideElSoon(el, ms) {
   if (!el) return;
   if (el._h) clearTimeout(el._h);
-  el._h = setTimeout(() => { el.textContent = ''; el.className = ''; el.style.display = 'none'; }, ms || 10000);
+  el._h = setTimeout(() => {
+    el.textContent = '';
+    el.classList.remove('pg-ok', 'pg-err', 'ok', 'err', 'pg-indet');
+    el.style.display = 'none';
+  }, ms || 10000);
 }
 
 // Set a progress/status element into a consistent state: remove old state
@@ -247,7 +251,8 @@ function hideElSoon(el, ms) {
 function setProgState(el, state) {
   if (!el) return;
   el.style.display = '';
-  el.classList.remove('pg-ok', 'pg-err', 'ok', 'err');
+  if (el._h) { clearTimeout(el._h); el._h = null; }
+  el.classList.remove('pg-ok', 'pg-err', 'ok', 'err', 'pg-indet');
   if (state === 'ok') el.classList.add('msg', 'ok', 'pg-ok');
   else if (state === 'err') el.classList.add('msg', 'err', 'pg-err');
   else el.classList.add('msg');

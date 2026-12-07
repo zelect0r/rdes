@@ -121,6 +121,8 @@ function otaPhase(detail) {
 // formatted percent (the translation keys embed %s% and the number), so it
 // is used verbatim, and the bar width mirrors the same value.
 function setPct(el, pct, text) {
+  el.style.display = '';
+  if (el._h) { clearTimeout(el._h); el._h = null; }
   let bar = el.querySelector('.pg');
   if (!bar) {
     el.textContent = '';
@@ -166,6 +168,8 @@ function etaLine(got, total) {  const now = Date.now();
 // project the remaining percent. Shares the 'eta' translation key with the
 // download view. Mirrors etaLine() so both progress styles read the same.
 let fetchEtaPrev = null;
+let otaFetchGen = 0;
+let losFetchGen = 0;
 function fetchEta(pct) {
   const now = Date.now();
   const p = Number(pct) || 0;
@@ -254,11 +258,12 @@ async function fetchOtaBranches() {
   }
 }
 
-async function waitOtaFetch(show) {
+async function waitOtaFetch(show, isStale) {
   // Poll before sleeping so a fast fetch does not sit through an extra 500 ms.
   for (let i = 0; i < 120; i++) {
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' ota-fetch-status')));
     if (show) show(st);
+    if (isStale && isStale()) return;
     if (st.STATE === 'done') return st;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
     if (!show && st.DETAIL && st.DETAIL !== 'idle') {
@@ -272,13 +277,8 @@ async function waitOtaFetch(show) {
 
 function showOtaFetchBar(st) {
   const fl = document.getElementById('otaFetchLine');
-  if (!fl) return;
-  if (!st || st.STATE !== 'running') {
-    // Worker not visible yet: keep the optimistic bar up so the fetch is
-    // recognizable even before the backend publishes its running state.
-    setPct(fl, 2, t('otaFetching'));
-    return;
-  }
+  if (!fl || !st || st.STATE !== 'running') return;
+  fl.classList.remove('pg-indet');
   const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
   // Keep the bar visible even at 0% so a running fetch is always recognizable.
   setPct(fl, Math.max(2, Number(st.PCT) || 0), txt);
@@ -286,6 +286,7 @@ function showOtaFetchBar(st) {
 
 async function fetchOta(silent, force) {
   fetchEtaPrev = null;
+  const gen = ++otaFetchGen;
   busy(true);
   try {
     const dev = otaDevice.value || '';
@@ -298,7 +299,8 @@ async function fetchOta(silent, force) {
     payloadMsg(await execRoot(
       HELPER + ' ota-fetch-start ' + shQuote(dev) + ' ' + shQuote(br) +
       (force ? ' 1' : '')));
-    const last = await waitOtaFetch(showOtaFetchBar);
+    const last = await waitOtaFetch(gen === otaFetchGen ? showOtaFetchBar : () => {}, () => gen !== otaFetchGen);
+    if (gen !== otaFetchGen) return [];
     const ffl = document.getElementById('otaFetchLine');
     if (last && last.DETAIL === 'cached' && ffl) {
       // Fresh-cache shortcut: the list is served instantly. Show a short
@@ -332,7 +334,11 @@ async function fetchOta(silent, force) {
     loadMirrors('ota', true, true);
     return list;
   } catch (e) {
-    sayRaw(localizeOut(String(e.message || e)), 'err');
+    if (gen === otaFetchGen) {
+      const fl0 = document.getElementById('otaFetchLine');
+      if (fl0) hideElSoon(fl0, 3000);
+      sayRaw(localizeOut(String(e.message || e)), 'err');
+    }
     return [];
   } finally { busy(false); }
 }
@@ -469,10 +475,11 @@ async function fetchLosDevices() {
   }
 }
 
-async function waitLosFetch(show) {
+async function waitLosFetch(show, isStale) {
   for (let i = 0; i < 120; i++) {
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' los-fetch-status')));
     if (show) show(st);
+    if (isStale && isStale()) return;
     if (st.STATE === 'done') return;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
     if (!show && st.DETAIL && st.DETAIL !== 'idle') {
@@ -488,11 +495,15 @@ function showLosFetchBar(st) {
   if (!st || st.STATE !== 'running') return;
   const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
   const fl = document.getElementById('losFetchLine');
-  if (fl) setPct(fl, st.PCT || 0, txt);
+  if (fl) {
+    fl.classList.remove('pg-indet');
+    setPct(fl, st.PCT || 0, txt);
+  }
 }
 
 async function fetchLos(silent) {
   fetchEtaPrev = null;
+  const gen = ++losFetchGen;
   busy(true);
   try {
     const dev = losDevice.value || '';
@@ -501,7 +512,8 @@ async function fetchLos(silent) {
     if (fl0) fl0.textContent = t('otaFetching');
     payloadMsg(await execRoot(
       HELPER + ' los-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
-    await waitLosFetch(showLosFetchBar);
+    await waitLosFetch(gen === losFetchGen ? showLosFetchBar : () => {}, () => gen !== losFetchGen);
+    if (gen !== losFetchGen) return [];
     const ffl = document.getElementById('losFetchLine');
     if (ffl) ffl.textContent = '';
     const data = await execJson(HELPER + ' los-list ' + shQuote(dev) + ' ' + shQuote(br));
@@ -525,7 +537,11 @@ async function fetchLos(silent) {
     loadMirrors('los', true, true);
     return list;
   } catch (e) {
-    sayRaw(localizeOut(String(e.message || e)), 'err');
+    if (gen === losFetchGen) {
+      const fl0 = document.getElementById('losFetchLine');
+      if (fl0) hideElSoon(fl0, 3000);
+      sayRaw(localizeOut(String(e.message || e)), 'err');
+    }
     return [];
   } finally { busy(false); }
 }
