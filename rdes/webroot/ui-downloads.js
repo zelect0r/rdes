@@ -364,21 +364,26 @@ async function showOtaProgress(arg) {
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
     etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'ota'));
   if (s.STATE === 'running') {
+    document.getElementById('btnOtaCancel').hidden = false;
     otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
   } else if (s.STATE === 'done') {
+    document.getElementById('btnOtaCancel').hidden = true;
     setPct(otaProgress, 100, t('otaDone', name));
     setProgState(otaProgress, 'ok');
     hideElSoon(otaProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    document.getElementById('btnOtaCancel').hidden = true;
     setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
+    document.getElementById('btnOtaCancel').hidden = true;
     setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    document.getElementById('btnOtaCancel').hidden = true;
     setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
@@ -410,6 +415,7 @@ async function downloadOta() {
     sayT('otaStarted', 'ok', name);
     delete dlStats.ota;
     otaPollFail = 0;
+    document.getElementById('btnOtaCancel').hidden = false;
     showOtaProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
@@ -439,6 +445,7 @@ async function cancelOta() {
   if (otaTimer) { clearTimeout(otaTimer); otaTimer = null; }
   try {
     payloadMsg(await execRoot(HELPER + ' ota-cancel'));
+    document.getElementById('btnOtaCancel').hidden = true;
     sayT('otaCancelled', 'ok');
     otaProgress.textContent = t('otaIdle');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
@@ -572,21 +579,26 @@ async function showLosProgress(arg) {
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
     etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'los'));
   if (s.STATE === 'running') {
+    document.getElementById('btnLosCancel').hidden = false;
     losTimer = setTimeout(() => showLosProgress(arg), 1000);
   } else if (s.STATE === 'done') {
+    document.getElementById('btnLosCancel').hidden = true;
     setPct(losProgress, 100, t('otaDone', name));
     setProgState(losProgress, 'ok');
     hideElSoon(losProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    document.getElementById('btnLosCancel').hidden = true;
     setProgState(losProgress, 'err');
     hideElSoon(losProgress);
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
+    document.getElementById('btnLosCancel').hidden = true;
     setProgState(losProgress, 'err');
     hideElSoon(losProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    document.getElementById('btnLosCancel').hidden = true;
     setProgState(losProgress, 'err');
     hideElSoon(losProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
@@ -618,6 +630,7 @@ async function downloadLos() {
     sayT('otaStarted', 'ok', name);
     delete dlStats.los;
     losPollFail = 0;
+    document.getElementById('btnLosCancel').hidden = false;
     showLosProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
@@ -647,6 +660,7 @@ async function cancelLos() {
   if (losTimer) { clearTimeout(losTimer); losTimer = null; }
   try {
     payloadMsg(await execRoot(HELPER + ' los-cancel'));
+    document.getElementById('btnLosCancel').hidden = true;
     sayT('otaCancelled', 'ok');
     losProgress.textContent = t('otaIdle');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }

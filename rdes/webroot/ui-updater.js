@@ -45,6 +45,7 @@ async function showRdesUpdProgress(arg) {
   const s = parseKv(raw);
   const name = s.NAME || (arg && arg.name) || '';
   if (s.STATE === 'done') {
+    document.getElementById('btnRdesUpdCancel').hidden = true;
     setPct(rdesUpdProgress, 100, t('rdesUpdDone', name));
     setProgState(rdesUpdProgress, 'ok');
     hideElSoon(rdesUpdProgress);
@@ -55,16 +56,20 @@ async function showRdesUpdProgress(arg) {
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
     etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'rdes'));
   if (s.STATE === 'running') {
+    document.getElementById('btnRdesUpdCancel').hidden = false;
     rdesUpdTimer = setTimeout(() => showRdesUpdProgress(arg), 1000);
   } else if (s.STATE === 'cancelled') {
+    document.getElementById('btnRdesUpdCancel').hidden = true;
     setProgState(rdesUpdProgress, 'err');
     hideElSoon(rdesUpdProgress);
     sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
+    document.getElementById('btnRdesUpdCancel').hidden = true;
     setProgState(rdesUpdProgress, 'err');
     hideElSoon(rdesUpdProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    document.getElementById('btnRdesUpdCancel').hidden = true;
     setProgState(rdesUpdProgress, 'err');
     hideElSoon(rdesUpdProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
@@ -93,6 +98,7 @@ async function downloadRdesUpd() {
     sayT('otaStarted', 'ok', name);
     delete dlStats.rdes;
     rdesUpdPollFail = 0;
+    document.getElementById('btnRdesUpdCancel').hidden = false;
     setPct(rdesUpdProgress, 0, t('otaProgress', '0', '0', otaMiB(size), name));
     showRdesUpdProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
@@ -123,6 +129,7 @@ async function cancelRdesUpd() {
   if (rdesUpdTimer) { clearTimeout(rdesUpdTimer); rdesUpdTimer = null; }
   try {
     payloadMsg(await execRoot(HELPER + ' rdes-upd-cancel'));
+    document.getElementById('btnRdesUpdCancel').hidden = true;
     sayT('otaCancelled', 'ok');
     rdesUpdProgress.textContent = t('rdesUpdIdle');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }

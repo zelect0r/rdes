@@ -278,21 +278,26 @@ async function showGappsProgress(arg) {
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
     etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'gapps'));
   if (s.STATE === 'running') {
+    document.getElementById('btnGappsCancel').hidden = false;
     gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
   } else if (s.STATE === 'done') {
+    document.getElementById('btnGappsCancel').hidden = true;
     gappsProgress.textContent = t('otaDone', name);
     setProgState(gappsProgress, 'ok');
     hideElSoon(gappsProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    document.getElementById('btnGappsCancel').hidden = true;
     setProgState(gappsProgress, 'err');
     hideElSoon(gappsProgress);
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
+    document.getElementById('btnGappsCancel').hidden = true;
     setProgState(gappsProgress, 'err');
     hideElSoon(gappsProgress);
     if (!arg || !arg.quiet) sayT('otaFailed', 'err', s.DETAIL || 'idle');
   } else {
+    document.getElementById('btnGappsCancel').hidden = true;
     setProgState(gappsProgress, 'err');
     hideElSoon(gappsProgress);
     sayT('otaFailed', 'err', s.DETAIL || 'failed');
@@ -328,6 +333,7 @@ async function downloadGapps() {
     sayT('otaStarted', 'ok', name);
     delete dlStats.gapps;
     gappsPollFail = 0;
+    document.getElementById('btnGappsCancel').hidden = false;
     showGappsProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
@@ -362,6 +368,7 @@ async function cancelGapps() {
   if (gappsTimer) { clearTimeout(gappsTimer); gappsTimer = null; }
   try {
     payloadMsg(await execRoot(HELPER + ' gapps-cancel'));
+    document.getElementById('btnGappsCancel').hidden = true;
     sayT('otaCancelled', 'ok');
     gappsProgress.textContent = t('gappsIdle');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
