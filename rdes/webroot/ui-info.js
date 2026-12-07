@@ -188,8 +188,17 @@ async function loadMirrors(provider, silent, probe) {
   cmd += ' ' + shQuote(probe ? '1' : '0');
   const el = document.getElementById(provider === 'gapps' ? 'gappsMirror'
     : provider === 'los' ? 'losMirror' : 'otaMirror');
+  const line = document.getElementById(provider === 'gapps' ? 'gappsProgress'
+    : provider === 'los' ? 'losFetchLine' : 'otaFetchLine');
+  if (line && probe) {
+    line.style.display = '';
+    line.classList.remove('pg-ok', 'pg-err');
+    line.classList.add('pg-indet');
+    setPct(line, 0, t('mirrorProbing'));
+  }
   try {
     const data = await execJson(cmd);
+    if (line && probe) hideElSoon(line, 600);
     const list = data.list || [];
     const keep = el.value;
     el.innerHTML = '';
@@ -207,6 +216,11 @@ async function loadMirrors(provider, silent, probe) {
     });
     if (keep && [...el.options].some(o => o.value === keep)) el.value = keep;
   } catch (e) {
+    if (line && probe) {
+      line.classList.remove('pg-indet');
+      setProgState(line, 'err');
+      hideElSoon(line, 3000);
+    }
     if (!silent) sayRaw(localizeOut(String(e.message || e)), 'err');
   }
 }
