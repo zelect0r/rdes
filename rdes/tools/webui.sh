@@ -4179,6 +4179,11 @@ zamr_vlist() {
   if case "$N" in ''|*[!0-9]*) true ;; *) false ;; esac; then
     _LINE=$(awk -v id="$N" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
     [ -n "$_LINE" ] || _LINE=$(grep -m1 -F "$N" "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || {
+      _NNORM=$(printf '%s' "$N" | tr -d '-')
+      [ -n "$_NNORM" ] || _NNORM=$N
+      _LINE=$(awk -v nid="$_NNORM" -F '\t' '{x=$1; gsub(/-/,"",x); if(x==nid){print;exit}}' "$ZAMR_LINES" 2>/dev/null)
+    }
     [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
   else
     [ -f "$ZAMR_LINES" ] || zamr_fail ZAMR_NO_INDEX
@@ -4258,6 +4263,11 @@ zamr_install() {
     # ID-based lookup, then exact-name fallback.
     _LINE=$(awk -v id="$N" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
     [ -n "$_LINE" ] || _LINE=$(awk -v nm="$N" -F '\t' '$2==nm { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || {
+      _NNORM=$(printf '%s' "$N" | tr -d '-')
+      [ -n "$_NNORM" ] || _NNORM=$N
+      _LINE=$(awk -v nid="$_NNORM" -F '\t' '{x=$1; gsub(/-/,"",x); if(x==nid){print;exit}}' "$ZAMR_LINES" 2>/dev/null)
+    }
     [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
   else
     [ -f "$ZAMR_LINES" ] || zamr_fail ZAMR_NO_INDEX
@@ -4291,6 +4301,11 @@ zamr_info() {
     _LINE=$(awk -v id="$N" -F '\t' '$1==id { print; exit }' "$ZAMR_LINES" 2>/dev/null)
     [ -n "$_LINE" ] || _LINE=$(grep -m1 -F "$N" "$ZAMR_LINES" 2>/dev/null)
     [ -n "$_LINE" ] || _LINE=$(awk -v nm="$N" -F '\t' '$2==nm { print; exit }' "$ZAMR_LINES" 2>/dev/null)
+    [ -n "$_LINE" ] || {
+      _NNORM=$(printf '%s' "$N" | tr -d '-')
+      [ -n "$_NNORM" ] || _NNORM=$N
+      _LINE=$(awk -v nid="$_NNORM" -F '\t' '{x=$1; gsub(/-/,"",x); if(x==nid){print;exit}}' "$ZAMR_LINES" 2>/dev/null)
+    }
     [ -n "$_LINE" ] || zamr_fail "ZAMR_BAD_ENTRY:$N"
   else
     [ -f "$ZAMR_LINES" ] || zamr_fail ZAMR_NO_INDEX

@@ -3,8 +3,8 @@
 const zamrModule = document.getElementById('zamrModule');
 let _zamrAll = [];
 function fillZamrModule() {
-  const q = (document.getElementById('zamrFilter') || {}).value
-    ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
+  const q = (document.getElementById('zamrFilterCat') || {}).value
+    ? document.getElementById('zamrFilterCat').value.trim().toLowerCase() : '';
   const f = q ? _zamrAll.filter(p =>
     (p.name + ' ' + (p.version || '') + ' ' + (p.author || '') + ' ' +
       (p.desc || '')).toLowerCase().includes(q)) : _zamrAll;
@@ -18,8 +18,6 @@ function fillZamrModule() {
     o.dataset.author = p.author;
     zamrModule.appendChild(o);
   });
-  showZamrInfo();
-  loadZamrVersions();
 }
 async function loadZamr(skipFetch) {
   busy(true);
@@ -28,6 +26,8 @@ async function loadZamr(skipFetch) {
     const data = await execJson(HELPER + ' zamr-list');
     _zamrAll = data.list || [];
     fillZamrModule();
+    showZamrInfo();
+    loadZamrVersions();
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
 }
@@ -240,8 +240,8 @@ const modsInstalled = document.getElementById('modsInstalled');
 const modsDisabledSelect = document.getElementById('modsDisabledSelect');
 let _modsAll = [];
 function fillMods() {
-  const q = (document.getElementById('zamrFilter') || {}).value
-    ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
+  const q = (document.getElementById('zamrFilterMods') || {}).value
+    ? document.getElementById('zamrFilterMods').value.trim().toLowerCase() : '';
   const f = q ? _modsAll.filter(m => !m.disabled && m.label.toLowerCase().includes(q))
               : _modsAll.filter(m => !m.disabled);
   modsInstalled.innerHTML = '';
@@ -249,7 +249,12 @@ function fillMods() {
   f.forEach(m => modsInstalled.appendChild(new Option(m.label, m.id)));
 }
 function fillModsDisabled() {
-  const list = _modsAll.filter(m => m.disabled);
+  const q = (document.getElementById('zamrFilterDisabled') || {}).value
+    ? document.getElementById('zamrFilterDisabled').value.trim().toLowerCase() : '';
+  const list = q
+    ? _modsAll.filter(m => m.disabled &&
+        (m.name + ' ' + m.version).toLowerCase().includes(q))
+    : _modsAll.filter(m => m.disabled);
   modsDisabledSelect.innerHTML = '';
   if (!list.length) { modsDisabledSelect.appendChild(new Option(t('modsDisabledList') + ' 0', '')); return; }
   list.forEach(m => modsDisabledSelect.appendChild(new Option(m.name + ' ' + m.version, m.id)));
@@ -273,8 +278,8 @@ const modsUpdatesSel = document.getElementById('modsUpdates');
 const zamrBusy = document.getElementById('zamrBusy');
 let _updAll = [];
 function fillUpd() {
-  const q = (document.getElementById('zamrFilter') || {}).value
-    ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
+  const q = (document.getElementById('zamrFilterUpd') || {}).value
+    ? document.getElementById('zamrFilterUpd').value.trim().toLowerCase() : '';
   const f = q ? _updAll.filter(u => u.label.toLowerCase().includes(q)) : _updAll;
   modsUpdatesSel.innerHTML = '';
   if (!_updAll.length) {
@@ -322,11 +327,19 @@ function startZamrLive() {
   }, 20000);
 }
 startZamrLive();
-const _zamrFilter = document.getElementById('zamrFilter');
-if (_zamrFilter) {
-  _zamrFilter.addEventListener('input', () => {
-    fillZamrModule();
-    fillMods();
-    fillUpd();
-  });
+const _zamrFilterCat = document.getElementById('zamrFilterCat');
+if (_zamrFilterCat) {
+  _zamrFilterCat.addEventListener('input', () => fillZamrModule());
+}
+const _zamrFilterMods = document.getElementById('zamrFilterMods');
+if (_zamrFilterMods) {
+  _zamrFilterMods.addEventListener('input', () => fillMods());
+}
+const _zamrFilterDisabled = document.getElementById('zamrFilterDisabled');
+if (_zamrFilterDisabled) {
+  _zamrFilterDisabled.addEventListener('input', () => fillModsDisabled());
+}
+const _zamrFilterUpd = document.getElementById('zamrFilterUpd');
+if (_zamrFilterUpd) {
+  _zamrFilterUpd.addEventListener('input', () => fillUpd());
 }

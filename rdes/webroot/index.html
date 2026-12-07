@@ -385,7 +385,7 @@
   .tl-type{font-weight:bold;white-space:nowrap}
   .tl-msg{word-break:break-word}
   /* About rdes section: banner, headings and footer lines. */
-  .about-banner{display:block;margin:8px 0 12px;border-radius:16px;overflow:hidden;width:100%;box-sizing:border-box}
+  .about-banner{display:block;margin:8px 0 12px;border-radius:16px;overflow:hidden;width:100%;box-sizing:border-box;text-align:left}
   .about-banner-img{display:block;width:100%;height:auto;border-radius:8px;
     filter:brightness(.97) saturate(.85);box-shadow:0 1px 8px var(--md-shadow)}
   .about-h{display:block;font-weight:700;margin-top:10px}
@@ -544,6 +544,7 @@ details .about-banner-img{margin-left:0!important}
   </div>
   <div class="row">
     <button data-icon="⌕︎" class="sec" id="btnZamrFetch" type="button" data-i18n="zamrFetch">Load Modules</button>
+    <input id="zamrFilterCat" type="search" placeholder="Filter" aria-label="Filter modules">
     <select id="zamrModule" aria-label="Module"></select>
   </div>
   <div class="row">
@@ -558,7 +559,7 @@ details .about-banner-img{margin-left:0!important}
   <button data-icon="↻︎" class="sec" id="btnZamrReboot" type="button" data-i18n="reboot" hidden>Reboot</button>
   <div class="row">
     <button data-icon="▤︎" class="sec" id="btnModsInstalled" type="button" data-i18n="modsInstalled">Installed Modules</button>
-    <input id="zamrFilter" type="search" placeholder="Filter" aria-label="Filter modules">
+    <input id="zamrFilterMods" type="search" placeholder="Filter" aria-label="Filter modules">
     <select id="modsInstalled" aria-label="Installed modules"></select>
   </div>
   <div class="row">
@@ -566,11 +567,13 @@ details .about-banner-img{margin-left:0!important}
   </div>
   <div class="row">
     <button data-icon="⊘" class="sec" id="btnModDisable" type="button" data-i18n="modsDisable">Disable</button>
+    <input id="zamrFilterDisabled" type="search" placeholder="Filter" aria-label="Filter modules">
     <select id="modsDisabledSelect" aria-label="Disabled modules"></select>
     <button data-icon="▶︎" class="sec" id="btnModEnable" type="button" data-i18n="modsEnable">Enable</button>
   </div>
   <div class="row">
     <button data-icon="⭫︎" class="sec" id="btnModsUpdates" type="button" data-i18n="modsUpdates">Updates</button>
+    <input id="zamrFilterUpd" type="search" placeholder="Filter" aria-label="Filter modules">
     <select id="modsUpdates" aria-label="Updates"></select>
   </div>
   <div class="row-label" id="zamrBusy" hidden data-i18n="zamrUpdBusy">Checking module updates…</div>
@@ -1017,9 +1020,7 @@ details .about-banner-img{margin-left:0!important}
 
 <details class="payload-tools" id="aboutSection">
   <summary class="secbtn" data-icon="ⓘ︎" data-i18n="aboutTitle">About rdes</summary>
-  <div class="about-banner">
-    <img class="about-banner-img" src="banner.webp" alt="" style="display:block;width:100%;height:auto;border-radius:12px;margin:0">
-</div>
+  <img class="about-banner-img" src="banner.webp" alt="" style="display:block;width:100%;height:auto;border-radius:12px;margin:0">
   <p data-i18n="aboutRelease"></p>
   <p data-i18n="aboutMmrl"></p>
   <p data-i18n="aboutRepo"></p>
