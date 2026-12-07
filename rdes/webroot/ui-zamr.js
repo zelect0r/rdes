@@ -251,7 +251,7 @@ function fillMods() {
 function fillModsDisabled() {
   const list = _modsAll.filter(m => m.disabled);
   modsDisabledSelect.innerHTML = '';
-  if (!list.length) { modsDisabledSelect.appendChild(new Option(t('modsNone'), '')); return; }
+  if (!list.length) { modsDisabledSelect.appendChild(new Option(t('modsDisabledList') + ' 0', '')); return; }
   list.forEach(m => modsDisabledSelect.appendChild(new Option(m.name + ' ' + m.version, m.id)));
 }
 async function loadInstalledModules() {
@@ -278,7 +278,7 @@ function fillUpd() {
   const f = q ? _updAll.filter(u => u.label.toLowerCase().includes(q)) : _updAll;
   modsUpdatesSel.innerHTML = '';
   if (!_updAll.length) {
-    modsUpdatesSel.appendChild(new Option(t('modsUpToDate', String(0)), ''));
+    modsUpdatesSel.appendChild(new Option(t('modsUpToDate'), ''));
     document.getElementById('modsUpdatesInstallRow').hidden = true;
     return;
   }

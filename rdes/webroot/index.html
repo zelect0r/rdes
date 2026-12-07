@@ -558,6 +558,7 @@ details .about-banner-img{margin-left:0!important}
   <button data-icon="↻︎" class="sec" id="btnZamrReboot" type="button" data-i18n="reboot" hidden>Reboot</button>
   <div class="row">
     <button data-icon="▤︎" class="sec" id="btnModsInstalled" type="button" data-i18n="modsInstalled">Installed Modules</button>
+    <input id="zamrFilter" type="search" placeholder="Filter" aria-label="Filter modules">
     <select id="modsInstalled" aria-label="Installed modules"></select>
   </div>
   <div class="row">
@@ -573,9 +574,7 @@ details .about-banner-img{margin-left:0!important}
     <select id="modsUpdates" aria-label="Updates"></select>
   </div>
   <div class="row-label" id="zamrBusy" hidden data-i18n="zamrUpdBusy">Checking module updates…</div>
-  <div class="row">
-    <input id="zamrFilter" type="search" placeholder="Filter" aria-label="Filter modules">
-  </div>
+
   <div class="row" id="modsUpdatesInstallRow" hidden>
     <button data-icon="⇩︎" id="btnModsUpdatesInstall" type="button" data-i18n="modsUpdateInstall">Install Update</button>
   </div>
