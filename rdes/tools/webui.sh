@@ -5133,7 +5133,7 @@ action_update_check() {
       for(i=1;i<=3;i++){ x=A[i]+0; y=B[i]+0
         if(x>y){print "b"; exit} if(x<y){print "a"; exit} }
       print "=" }')
-    if [ "$_NEWER" = b ]; then _UU=yes; else _UU=no; fi
+    if [ "$_NEWER" = a ]; then _UU=yes; else _UU=no; fi
     say "UPDATE=$_UU CURRENT=$_UVER LATEST=$_UREL URL=https://github.com/zelect0r/rdes/releases/latest"
 }
 
@@ -5240,9 +5240,15 @@ action_zamr_install() {
 }
 
 action_zamr_versions() {
-    if _V=$(cache_get "zamr.v.$2" 5); then say_json "$_V"; return; fi
+    if _V=$(cache_get "zamr.v.$2" 5); then
+      printf '%s\n' "STATUS=ok JSON=$_V"
+      return
+    fi
     _OUT=$(zamr_vlist "$2")
-    cache_set "zamr.v.$2" "${_OUT#STATUS=ok JSON=}" 2>/dev/null
+    case "$_OUT" in
+      STATUS=ok\ JSON=*)
+        cache_set "zamr.v.$2" "${_OUT#STATUS=ok JSON=}" 2>/dev/null ;;
+    esac
     say "$_OUT"
 }
 
@@ -5670,6 +5676,9 @@ action_payload_dump() {
     printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" \
       > "$ROOT/.payload-dump-status" 2>/dev/null
     setsid sh "$0" payload-dump-worker "$_W/job" >/dev/null 2>&1 &
+    _WPID=$!
+    [ -d "$ROOT/.lock-payload_dump" ] && printf '%s\n' "$_WPID" \
+      > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     say "STARTED=1"
 }
 
@@ -5680,7 +5689,12 @@ action_payload_dump_worker() {
     [ -n "$JOB" ] || exit 0
     { read -r P; read -r DEST; read -r SEL; } < "$JOB" 2>/dev/null
     [ -n "$P" ] && [ -n "$DEST" ] && [ -n "$SEL" ] || {
-      printf 'STATE=failed PCT=0 DETAIL=badjob\n' > "$ROOT/.payload-dump-status"; exit 0; }
+      printf 'STATE=failed PCT=0 DETAIL=badjob PID=%s\n' "$$" \
+        > "$ROOT/.payload-dump-status"
+      rm -rf "$ROOT/.lock-payload_dump" 2>/dev/null
+      exit 0; }
+    # Take over the dump lock so a second dump cannot start while this worker lives.
+    printf '%s\n' "$$" > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     NAMES=$(printf '%s' "$SEL" | tr ',' '\n' | grep -c .)
     case "$NAMES" in ''|0)
       rm -f "$ROOT/.payload-dump-status"
@@ -5714,8 +5728,8 @@ action_payload_dump_worker() {
             G=0
             case "$TOTAL" in ''|*[!0-9]*) ;; *) G=$((TOTAL * Q / 100)) ;; esac
             CP=$(((I - 1) * 100 / NAMES + Q * 100 / NAMES / 100))
-            printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s\n' \
-              "$CP" "$G" "$TOTAL" "$N" "$N" \
+            printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s PID=%s\n' \
+              "$CP" "$G" "$TOTAL" "$N" "$N" "$$" \
               > "$ROOT/.payload-dump-status" 2>/dev/null ;;
         esac
         frac_sleep
@@ -5723,8 +5737,8 @@ action_payload_dump_worker() {
       wait "$DPID" || { BAD=$((BAD + 1)); continue; }
       OUT=$(cat "$PCTF.out" 2>/dev/null)
       rm -f "$PCTF" "$PCTF.out" 2>/dev/null
-      printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=verifying\n' \
-        "$PCT" "$GOT" "$TOTAL" "$N" \
+      printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=verifying PID=%s\n' \
+        "$PCT" "$GOT" "$TOTAL" "$N" "$$" \
         > "$ROOT/.payload-dump-status" 2>/dev/null
       H=$(printf '%s\n' "$OUT" | sed -n 's/^EXPECTED=//p')
       if [ -n "$H" ]; then
@@ -5744,17 +5758,17 @@ action_payload_dump_worker() {
       case "$SZ" in ''|*[!0-9]*) SZ=0 ;; esac
       GOT=$((GOT + SZ))
       TOT=$((GOT * 100 / PCT))
-      printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s\n' \
-        "$PCT" "$GOT" "$TOT" "$N" "$N" \
+      printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s PID=%s\n' \
+        "$PCT" "$GOT" "$TOT" "$N" "$N" "$$" \
         > "$ROOT/.payload-dump-status" 2>/dev/null
     done
     if [ "$BAD" = 0 ]; then payload_cache_clear; fi
     printf 'DUMPED=%s BAD=%s TARGET=%s FILES=%s\n' \
       "$I" "$BAD" "$DEST" "$FILES" > "$ROOT/payload-dump-work/result" 2>/dev/null
     if [ "$BAD" = 0 ]; then
-      printf 'STATE=done PCT=100 DETAIL=ok\n' > "$ROOT/.payload-dump-status" 2>/dev/null
+      printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$ROOT/.payload-dump-status" 2>/dev/null
     else
-      printf 'STATE=failed PCT=%s DETAIL=bad\n' "$PCT" > "$ROOT/.payload-dump-status" 2>/dev/null
+      printf 'STATE=failed PCT=%s DETAIL=bad PID=%s\n' "$PCT" "$$" > "$ROOT/.payload-dump-status" 2>/dev/null
     fi
     lock_release payload_dump
 }
