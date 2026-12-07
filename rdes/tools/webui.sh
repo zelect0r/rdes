@@ -5269,6 +5269,49 @@ action_modules_list() {
     modules_list
 }
 
+action_module_action() {
+    ACT="${2:-}"
+    ID="${3:-}"
+    case "$ACT" in disable|enable|remove) ;; *) ota_fail "MODULE_BAD_ACTION" ;; esac
+    case "$ID" in ''|*[!A-Za-z0-9._-]*|*..*) ota_fail "MODULE_BAD_ID" ;; esac
+    _MD=""
+    _NID=$(printf '%s' "$ID" | tr -d '-')
+    for _m in /data/adb/modules/*; do
+      [ -d "$_m" ] || continue
+      [ "${_m##*/}" = "$ID" ] && { _MD="$_m"; break; }
+    done
+    if [ -z "$_MD" ]; then
+      for _m in /data/adb/modules/*; do
+        [ -d "$_m" ] || continue
+        [ "$(printf '%s' "${_m##*/}" | tr -d '-')" = "$_NID" ] || continue
+        _MD="$_m"
+        break
+      done
+    fi
+    [ -n "$_MD" ] || ota_fail "MODULE_NOT_FOUND"
+    case "$ACT" in
+      disable)
+        [ -f "$_MD/disable" ] && ota_fail "MODULE_ALREADY_DISABLED"
+        : > "$_MD/disable" 2>/dev/null || ota_fail "MODULE_MODIFY_FAILED"
+        ;;
+      enable)
+        [ -f "$_MD/disable" ] || ota_fail "MODULE_NOT_DISABLED"
+        rm -f "$_MD/disable" 2>/dev/null
+        ;;
+      remove)
+        [ "$ID" = rdes ] && ota_fail "MODULE_SELF_REMOVE"
+        rm -rf "$_MD" 2>/dev/null
+        ;;
+    esac
+    case "$ACT" in
+      disable|enable) [ -d "$_MD" ] || ota_fail "MODULE_MODIFY_FAILED" ;;
+      remove) [ -e "$_MD" ] && ota_fail "MODULE_REMOVE_FAILED" ;;
+    esac
+    echo "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null) $ACT: $ID" >> "$ZAMR_LOG" 2>/dev/null
+    rm -f "$ROOT/.cache/mods" 2>/dev/null
+    say "OK_MODULE_$ACT"
+}
+
 action_zamr_updates() {
     if _V=$(cache_get zamr.upd 15); then say_json "$_V"; return; fi
     zamr_updates
@@ -6314,6 +6357,9 @@ case "$ACT" in
     ;;
   modules-list)
     action_modules_list "$@"
+    ;;
+  module-action)
+    action_module_action "$@"
     ;;
   zamr-updates)
     action_zamr_updates "$@"

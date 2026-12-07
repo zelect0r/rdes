@@ -93,6 +93,7 @@ async function updateOrangeFoxHook() {
     if (!/^(STARTED=1|RUNNING=1)$/.test(started)) throw new Error(started || t('unexpected'));
 
     let state;
+    let polls = 0;
     do {
       await new Promise(resolve => setTimeout(resolve, 650));
       state = parseKv(await execRoot(HELPER + ' hook-update-status'));
@@ -101,6 +102,7 @@ async function updateOrangeFoxHook() {
         const p = Math.max(0, Math.min(100, pct));
         setPct(doctorVerdict, p, t('hookUpdateRunning') + ' ' + p + '%');
       }
+      if (++polls >= 300) throw new Error('HOOK_UPDATE_FAILED');
     } while (!state.STATE || state.STATE === 'idle' || state.STATE === 'running');
 
     const result = (await execRoot(HELPER + ' hook-update-result')).trim();
@@ -227,12 +229,23 @@ async function dumpPayload() {
     payloadProgressWrap.classList.remove('pg-ok', 'pg-err');
     setPct(payloadProgress, 0, '0%');
     let pct = 0;
+    let failCount = 0;
     const wrapEl = payloadProgressWrap;
     for (let i = 0; i < 1800; i++) {
       await new Promise(r => setTimeout(r, 300));
       let st;
       try { st = await execRoot(HELPER + ' payload-dump-status'); }
-      catch { continue; }
+      catch {
+        failCount++;
+        if (failCount >= 5) {
+          setPct(payloadProgress, pct, t('payloadFailed', 'status'));
+          wrapEl.classList.add('pg-err');
+          hideElSoon(wrapEl, 6000);
+          throw new Error(t('payloadFailed', 'status'));
+        }
+        continue;
+      }
+      failCount = 0;
       const state = (st.match(/STATE=(\w+)/) || [])[1] || '';
       pct = Number((st.match(/PCT=(\d+)/) || [])[1] || '0');
       const got = Number((st.match(/GOT=(\d+)/) || [])[1] || '0');

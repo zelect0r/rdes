@@ -10,8 +10,9 @@ function fillZamrModule() {
       (p.desc || '')).toLowerCase().includes(q)) : _zamrAll;
   zamrModule.innerHTML = '';
   if (!f.length) { zamrModule.appendChild(new Option(t('none'), '')); return; }
-  f.forEach((p, i) => {
-    const o = new Option(p.name + ' ' + p.version + ' · ' + p.author, String(i + 1));
+  f.forEach(p => {
+    const idx = _zamrAll.indexOf(p);
+    const o = new Option(p.name + ' ' + p.version + ' · ' + p.author, String(idx + 1));
     o.title = p.desc;
     o.dataset.name = p.name;
     o.dataset.author = p.author;
@@ -56,6 +57,33 @@ document.getElementById('btnZamrClean').onclick = async () => {
   finally { busy(false); }
 };
 zamrModule.onchange = () => { Promise.all([showZamrInfo(), loadZamrVersions()]); };
+async function moduleAction(act) {
+  const id = act === 'enable' ? modsDisabledSelect.value : modsInstalled.value;
+  if (!id) { sayT('modsEmpty', 'err'); return; }
+  const actKey = act === 'disable' ? t('modsDisable')
+    : act === 'enable' ? t('modsEnable') : t('modsRemove');
+  if (!await ask(actKey, t('modsActionConfirm', actKey, id), t('confirm'))) return;
+  busy(true);
+  try {
+    payloadMsg(await execRoot(HELPER + ' module-action ' + act + ' ' + shQuote(id)));
+    sayT('modsActionDone', 'ok', actKey);
+    if (act === 'enable') document.getElementById('btnZamrReboot').hidden = false;
+    await loadInstalledModules();
+    try {
+      const rawL = payloadMsg(await execRoot(HELPER + ' zamr-log'));
+      const lm = rawL.match(/LOG_B64=([A-Za-z0-9+/=]+)/);
+      if (lm) {
+        zamrLog.hidden = false;
+        zamrLog.textContent = decodeB64(lm[1]);
+        zamrLog.scrollTop = zamrLog.scrollHeight;
+      }
+    } catch (_) {}
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+document.getElementById('btnModDisable').onclick = () => moduleAction('disable');
+document.getElementById('btnModEnable').onclick = () => moduleAction('enable');
+document.getElementById('btnModRemove').onclick = () => moduleAction('remove');
 const zamrLog = document.getElementById('zamrLog');
 const btnZamrReboot = document.getElementById('btnZamrReboot');
 let zamrTimer = null;
@@ -209,24 +237,36 @@ btnZamrReboot.onclick = async () => {
   finally { busy(false); }
 };
 const modsInstalled = document.getElementById('modsInstalled');
+const modsDisabledSelect = document.getElementById('modsDisabledSelect');
 let _modsAll = [];
 function fillMods() {
   const q = (document.getElementById('zamrFilter') || {}).value
     ? document.getElementById('zamrFilter').value.trim().toLowerCase() : '';
-  const f = q ? _modsAll.filter(m => m.label.toLowerCase().includes(q)) : _modsAll;
+  const f = q ? _modsAll.filter(m => !m.disabled && m.label.toLowerCase().includes(q))
+              : _modsAll.filter(m => !m.disabled);
   modsInstalled.innerHTML = '';
   if (!f.length) { modsInstalled.appendChild(new Option(t('modsEmpty'), '')); return; }
   f.forEach(m => modsInstalled.appendChild(new Option(m.label, m.id)));
+}
+function fillModsDisabled() {
+  const list = _modsAll.filter(m => m.disabled);
+  modsDisabledSelect.innerHTML = '';
+  if (!list.length) { modsDisabledSelect.appendChild(new Option(t('modsNone'), '')); return; }
+  list.forEach(m => modsDisabledSelect.appendChild(new Option(m.name + ' ' + m.version, m.id)));
 }
 async function loadInstalledModules() {
   try {
     const data = await execJson(HELPER + ' modules-list');
     _modsAll = (data.list || []).map(p => ({
       id: p.id,
+      name: p.name,
+      version: p.version,
+      disabled: p.enabled === 'no',
       label: p.name + ' ' + p.version +
         (p.enabled === 'no' ? ' (' + t('modsDisabled') + ')' : ''),
     }));
     fillMods();
+    fillModsDisabled();
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
 }
 const modsUpdatesSel = document.getElementById('modsUpdates');
