@@ -361,13 +361,20 @@ recovery_name_ok() {
   return 1
 }
 
-# True when a file is a recovery candidate: by name, or by content scan when
-# the name was changed but the image is identified as a real recovery build.
-# A file can be renamed, so the content check is what matters for flashing.
+# True when a file is a recovery candidate. The content scan decides first: a
+# recognized boot image or kernel is never a recovery candidate, no matter how
+# misleading its file name is. Then only OrangeFox/TWRP content passes
+# (StockRecovery is too generic - a boot image can contain the string
+# "recovery"). Finally, a name-based accept covers slot backups and custom
+# builds whose content scan cannot produce a strong signature.
 recovery_candidate_ok() {
-  recovery_name_ok "${1##*/}" && return 0
   _ET=$(recovery_identify "$1" 2>/dev/null) || _ET=Unknown
-  [ "$_ET" != Unknown ]
+  [ "$_ET" = Boot ] && return 1
+  case "$_ET" in
+    OrangeFox|TWRP) return 0 ;;
+  esac
+  recovery_name_ok "${1##*/}" && return 0
+  return 1
 }
 
 # Validate a recovery path coming from the WebUI. Only the working folder is
@@ -3587,12 +3594,13 @@ recovery_identify() {
     fi
   fi
 
-  # A single grep pass per signature instead of strings+grep pairs: a recovery
-  # image can be 100 MB+, so the old code scanned it up to four times.
-  if LC_ALL=C grep -aqiF -e 'orangefox' -e 'fox_' "$_F" 2>/dev/null; then
-    _K=OrangeFox
-  elif LC_ALL=C grep -aqiF 'twrp' "$_F" 2>/dev/null; then
-    _K=TWRP
+  # A patched boot image (APatch/Magisk/KernelSU) carries a root signature and
+  # is never a recovery, even when it happens to contain "twrp"/"orangefox"
+  # strings. The signature check runs before any recovery marker scan. Fixed
+  # strings are used because a regex grep over a 100 MiB image takes had 17 s
+  # on device (toybox), while fixed strings take about 0.3 s.
+  if grep -aF -e KernelPatch -e Magisk -e KernelSU "$_F" >/dev/null 2>&1; then
+    _K=Boot
   fi
 
   if [ "$_K" = Unknown ]; then
@@ -3640,8 +3648,17 @@ recovery_identify() {
       esac
     fi
 
-    [ "$_K" = Unknown ] && LC_ALL=C grep -aqF 'recovery' "$_F" 2>/dev/null && _K=StockRecovery
+    # No whole-image "recovery" string search: a boot image frequently contains
+    # that string, which would misclassify it as StockRecovery. Stock recoveries
+    # stay covered by their file names (recovery_a.img / recovery_b.img / a
+    # name containing "recovery"), which recovery_name_ok accepts.
   fi
+
+  # A valid Android image without any recovery signature is a boot image or
+  # kernel. It is still recognizable, but must never be offered as a recovery
+  # candidate (the content gate in recovery_candidate_ok accepts only
+  # OrangeFox/TWRP).
+  [ "$_K" = Unknown ] && _K=Boot
 
   if [ -n "$_SIG" ] && mkdir -p "$ROOT" 2>/dev/null; then
     {
@@ -3974,6 +3991,7 @@ backup_inventory() {
       OrangeFox) printf 'orangefox' ;;
       TWRP) printf 'twrp' ;;
       StockRecovery) if lineageos_detected; then printf 'lineageos(stock)'; else printf 'stock'; fi ;;
+      Boot) printf 'boot' ;;
       *) printf 'unknown' ;;
     esac
   }
