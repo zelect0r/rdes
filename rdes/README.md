@@ -9,6 +9,30 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### Round 10 audit fixes
+
+- Lock reclaim now also detects locks from a previous boot (boot age check), so
+  a PID reused by an unrelated process after a reboot can never hold a lock
+  forever; `lock_release` also cleans up the staged stale copies.
+- Slot and boot-device caches are keyed by the kernel boot id, so a value from
+  a previous boot can never serve a stale slot suffix after a slot switch.
+- Disable Root: the pending-restore marker is removed when the ORS fallback
+  write fails, so a failed disable never leaves an armed restore behind.
+- Keybox: `<Keybox>` root XML is now accepted by `keybox_valid`, matching the
+  import path (doctor no longer reports `KB_XML_OK=no` for valid keyboxes).
+- LineageOS: list/download/verify refuse to run while a LOS fetch worker is
+  active (same guard as OTA/GApps), and the fetch start publishes the worker
+  PID immediately - the double-start window and torn cache are closed.
+- Payload dump: the start state now carries the worker PID instead of the
+  short-lived action PID, so a long first partition cannot flip the status to
+  `INTERRUPTED`.
+- System Updater: removed a dead no-op line in the final result rule (success
+  still requires an OK engine status).
+- UI: cancel buttons are also hidden when polling fails five times in a row
+  (OTA/LOS/GApps/rdes); hook-update renders the decoded worker log instead of
+  raw base64; downloads are no longer blocked when the free-space probe failed
+  (unknown space now passes the check).
+
 ### Round 9 audit fixes
 
 - Lock reclaim is hardened: a live lock is never touched, a fresh lock with no

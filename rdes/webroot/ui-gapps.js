@@ -267,7 +267,7 @@ async function showGappsProgress(arg) {
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' gapps-status')); }
   catch (e) {
-    if (++gappsPollFail >= 5) { gappsPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    if (++gappsPollFail >= 5) { gappsPollFail = 0; document.getElementById('btnGappsCancel').hidden = true; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
     gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
     return;
   }

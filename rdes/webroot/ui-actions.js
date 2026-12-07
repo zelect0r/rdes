@@ -107,7 +107,12 @@ async function updateOrangeFoxHook() {
     } while (!state.STATE || state.STATE === 'idle' || state.STATE === 'running');
 
     const result = (await execRoot(HELPER + ' hook-update-result')).trim();
-    renderRaw(result);
+    const logMatch = result.match(/LOG_B64=([A-Za-z0-9+/=]+)/);
+    if (logMatch) {
+      renderRaw(decodeB64(logMatch[1]));
+    } else {
+      renderRaw(result);
+    }
     if (/^ERROR:/.test(result)) throw new Error(result);
     if (state.STATE !== 'done') {
       throw new Error(state.DETAIL || 'HOOK_UPDATE_FAILED');

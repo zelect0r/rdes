@@ -23,7 +23,8 @@ function freeSpaceLabel() {
 
 function spaceEnough(need) {
   if (!need || need <= 0) return true;
-  const free = Math.min(spaceDataMib ?? 0, spaceSdMib ?? 0);
+  if (spaceDataMib === null || spaceSdMib === null) return true;
+  const free = Math.min(spaceDataMib, spaceSdMib);
   if (free < need) {
     sayT('spaceLow', 'err', String(free), String(need));
     return false;

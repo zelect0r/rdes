@@ -37,7 +37,7 @@ async function showRdesUpdProgress(arg) {
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' rdes-upd-status')); }
   catch (e) {
-    if (++rdesUpdPollFail >= 5) { rdesUpdPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    if (++rdesUpdPollFail >= 5) { rdesUpdPollFail = 0; document.getElementById('btnRdesUpdCancel').hidden = true; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
     rdesUpdTimer = setTimeout(() => showRdesUpdProgress(arg), 1000);
     return;
   }

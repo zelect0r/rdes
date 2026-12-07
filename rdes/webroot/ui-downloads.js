@@ -353,7 +353,7 @@ async function showOtaProgress(arg) {
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' ota-status')); }
   catch (e) {
-    if (++otaPollFail >= 5) { otaPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    if (++otaPollFail >= 5) { otaPollFail = 0; document.getElementById('btnOtaCancel').hidden = true; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
     otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
     return;
   }
@@ -568,7 +568,7 @@ async function showLosProgress(arg) {
   let raw;
   try { raw = payloadMsg(await execRoot(HELPER + ' los-status')); }
   catch (e) {
-    if (++losPollFail >= 5) { losPollFail = 0; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
+    if (++losPollFail >= 5) { losPollFail = 0; document.getElementById('btnLosCancel').hidden = true; sayRaw(localizeOut(String(e.message || e)), 'err'); return; }
     losTimer = setTimeout(() => showLosProgress(arg), 1000);
     return;
   }

@@ -149,16 +149,28 @@ restore_script_update() {
 
 slot() {
   # The slot suffix cannot change while booted; cache it across actions so
-  # repeated status/doctor calls avoid the getprop/cmdline reads.
-  _SSC="$(cache_get slot 300)" && { printf '%s' "$_SSC"; return 0; }
+  # repeated status/doctor calls avoid the getprop/cmdline reads. The cache is
+  # keyed by boot id so a value from a previous boot can never be reused.
+  _BTK="$(_boot_token)"
+  _SSC="$(cache_get "slot-$_BTK" 300)" && { printf '%s' "$_SSC"; return 0; }
   SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
   if [ -z "$SLOT" ]; then
     SLOT=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null \
       | grep '^androidboot.slot_suffix=' | head -1 | cut -d= -f2)
   fi
   case "$SLOT" in a|_a) SLOT=_a ;; b|_b) SLOT=_b ;; esac
-  [ -n "$SLOT" ] && cache_set slot "$SLOT"
+  [ -n "$SLOT" ] && cache_set "slot-$_BTK" "$SLOT"
   printf '%s' "$SLOT"
+}
+
+_boot_token() {
+  # Kernel boot id, stable per boot. Falls back to 0 (legacy single cache
+  # key) when the proc node is not readable.
+  if [ -z "$RDES_BOOT_TOKEN" ]; then
+    RDES_BOOT_TOKEN=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
+    case "$RDES_BOOT_TOKEN" in ''|*[!A-Za-z0-9-]*) RDES_BOOT_TOKEN=0 ;; esac
+  fi
+  printf '%s' "$RDES_BOOT_TOKEN"
 }
 
 bootdev() {
@@ -166,9 +178,10 @@ bootdev() {
   # getprop/cmdline read in status/doctor, which need the slot as well.
   S=${1:-}
   if [ -z "$S" ]; then
-    _BDC="$(cache_get bootdev 300)" && { printf '%s' "$_BDC"; return 0; }
+    _BTK="$(_boot_token)"
+    _BDC="$(cache_get "bootdev-$_BTK" 300)" && { printf '%s' "$_BDC"; return 0; }
     S=$(slot)
-    [ -n "$S" ] && cache_set bootdev "/dev/block/by-name/boot$S"
+    [ -n "$S" ] && cache_set "bootdev-$_BTK" "/dev/block/by-name/boot$S"
   fi
   [ -n "$S" ] || return 1
   printf '/dev/block/by-name/boot%s' "$S"
@@ -271,16 +284,31 @@ lock_acquire() {
   # the pid write) is only reclaimed when it is older than 30 seconds, so a
   # live holder is never taken over.
   _LPID=$(cat "$_LK/pid" 2>/dev/null); case "$_LPID" in ''|*[!0-9]*) _LPID=0 ;; esac
-  if [ "$_LPID" -gt 0 ] && kill -0 "$_LPID" 2>/dev/null; then
+  _LT=$(stat -c %Y "$_LK" 2>/dev/null); case "$_LT" in ''|*[!0-9]*) _LT=0 ;; esac
+  _NW=$(date '+%s' 2>/dev/null); case "$_NW" in ''|*[!0-9]*) _NW=0 ;; esac
+  # A lock directory created before the current boot is stale even when its
+  # recorded PID now belongs to a live process (PID reuse after a reboot).
+  _BOOTTS=0
+  if [ "$_NW" -gt 0 ]; then
+    _UP=$(cat /proc/uptime 2>/dev/null | cut -d' ' -f1 | cut -d. -f1)
+    case "$_UP" in ''|*[!0-9]*) _UP=0 ;; esac
+    if [ "$_UP" -gt 0 ]; then
+      _UPI=$(printf '%s' "$_UP" | cut -d. -f1)
+      case "$_UPI" in ''|*[!0-9]*) _UPI=0 ;; esac
+      [ "$_UPI" -gt 0 ] && _BOOTTS=$((_NW - _UPI))
+    fi
+  fi
+  _FROMBEFORE=0
+  [ "$_LT" -gt 0 ] && [ "$_BOOTTS" -gt 0 ] && [ "$_LT" -lt "$_BOOTTS" ] && _FROMBEFORE=1
+  if [ "$_LPID" -gt 0 ] && [ "$_FROMBEFORE" = 0 ] && kill -0 "$_LPID" 2>/dev/null; then
     return 1
   fi
-  # Dead or uninitialized: claim atomically by renaming the directory, so only
-  # one contender wins. The loser removes its own stale copy and retries the
-  # mkdir later; no foreign lock is ever removed.
-  if [ "$_LPID" -le 0 ]; then
-    _LT=$(stat -c %Y "$_LK" 2>/dev/null); case "$_LT" in ''|*[!0-9]*) _LT=0 ;; esac
-    _NW=$(date '+%s' 2>/dev/null); case "$_NW" in ''|*[!0-9]*) _NW=0 ;; esac
-    if [ "$_NW" -gt 0 ] && [ "$_LT" -gt 0 ] && [ $((_NW - _LT)) -lt 30 ]; then
+  # Dead, from a previous boot or uninitialized: claim atomically by renaming
+  # the directory, so only one contender wins. The loser removes its own stale
+  # copy and retries the mkdir later; no foreign lock is ever removed.
+  if [ "$_LPID" -le 0 ] || [ "$_FROMBEFORE" = 1 ]; then
+    if [ "$_FROMBEFORE" = 0 ] && [ "$_NW" -gt 0 ] && [ "$_LT" -gt 0 ] \
+      && [ $((_NW - _LT)) -lt 30 ]; then
       return 1
     fi
   fi
@@ -301,6 +329,7 @@ lock_acquire() {
 
 lock_release() {
   rm -rf "$ROOT/.lock-$1" 2>/dev/null
+  rm -rf "$ROOT/.lock-$1.stale."* 2>/dev/null
 }
 
 boot_is_patched() {
@@ -490,7 +519,12 @@ EOF
   chmod 0755 "$_U/rdes-restore.sh" 2>/dev/null || return 1
   : > "$_U/rdes-pending" 2>/dev/null || return 1
   # ORS fallback for unencrypted devices, the line stays well below 512 bytes.
-  printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || return 1
+  # If the ORS write fails, remove the pending marker so a failed disable never
+  # leaves a staged restore that would re-enable root on the next recovery boot.
+  printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || {
+    rm -f "$_U/rdes-pending" 2>/dev/null
+    return 1
+  }
   chmod 0644 "$_ORS" 2>/dev/null
 }
 
@@ -931,8 +965,8 @@ lineageos_detected() {
 keybox_valid() {
   _F=$1
   [ -n "$_F" ] && [ -s "$_F" ] || return 1
-  grep -q -e '<AndroidAttestation' -e '<AndroidKeybox' "$_F" 2>/dev/null || return 1
-  grep -q -e '</AndroidAttestation>' -e '</AndroidKeybox>' "$_F" 2>/dev/null || return 1
+  grep -q -e '<Keybox' -e '<AndroidAttestation' -e '<AndroidKeybox' "$_F" 2>/dev/null || return 1
+  grep -q -e '</Keybox>' -e '</AndroidAttestation>' -e '</AndroidKeybox>' "$_F" 2>/dev/null || return 1
   return 0
 }
 
@@ -1225,34 +1259,10 @@ ota_mirror_list() {
   esac
 }
 
-# Select the mirror URL for an index (0 = official). Returns 1 when the index
-# is out of range.
-ota_mirror_pick() {
-  _P=$1
-  _U=$2
-  _IDX=$3
-  _Z=${4:-0}
-  _T="$ROOT/.mirror-pick.$$"
-  ota_mirror_list "$_P" "$_U" "$_Z" > "$_T" 2>/dev/null
-  _N=0
-  _PICK=
-  while IFS='|' read -r _L _UR; do
-    if [ "$_N" -eq "$_IDX" ]; then
-      [ -n "$_UR" ] && _PICK=$_UR
-      break
-    fi
-    _N=$((_N + 1))
-  done < "$_T"
-  rm -f "$_T" 2>/dev/null
-  [ -n "$_PICK" ] || return 1
-  printf '%s' "$_PICK"
-  return 0
-}
-
-# Same as ota_mirror_pick but reads the cached mirror list only, so the
-# download starts immediately after confirmation. When no fresh cache exists,
-# only index 0 (official) is available; the UI probe already filled the cache
-# at selection time.
+# Select the mirror URL for an index (0 = official) from the cached mirror
+# list only, so the download starts immediately after confirmation. When no
+# fresh cache exists, only index 0 (official) is available; the UI probe
+# already filled the cache at selection time.
 ota_mirror_pick_cached() {
   _U=$1
   _IDX=$2
@@ -2526,7 +2536,6 @@ sysupd_worker() {
   _FINAL=fail
   [ "$_RESULT" = ok ] && _FINAL=ok
   [ "$_RESULT" = fail ] && _FINAL=fail
-  [ "$_RC" -eq 0 ] 2>/dev/null && [ "$_RESULT" = ok ] && _FINAL=ok
   if [ "$_FINAL" = ok ] && grep -q 'kUpdatedButNotActive' "$SU_LOG" 2>/dev/null; then
     # The payload was written but the new slot was not made active. Activate
     # it here, otherwise the next reboot would stay on the old slot.
@@ -5787,6 +5796,8 @@ action_los_fetch_start() {
     lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
     rm -f "$LOS_FETCH_STATE" 2>/dev/null
     setsid sh "$0" los-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
+    _WP=$!
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$LOS_FETCH_STATE"
     lock_release los_fetch
     say "STARTED=1"
 }
@@ -5802,11 +5813,13 @@ action_los_list() {
       SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
       CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
+        ota_fetch_busy "$LOS_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
         lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
         los_fetch "$DEV" "$WANT" || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
         lock_release los_fetch
       fi
     elif [ ! -f "$LOS_CACHE" ]; then
+      ota_fetch_busy "$LOS_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
       lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
       los_fetch || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
       lock_release los_fetch
@@ -5832,11 +5845,13 @@ action_los_download() {
       SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
       CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
+        ota_fetch_busy "$LOS_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
         lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
         los_fetch "$DEV" "$WANT" || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
         lock_release los_fetch
       fi
     else
+      ota_fetch_busy "$LOS_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
       [ -f "$LOS_CACHE" ] || { lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"; los_fetch || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }; lock_release los_fetch; }
     fi
     C=$(los_count) || ota_fail "OTA_EMPTY"
@@ -5879,11 +5894,13 @@ action_los_verify() {
       SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
       CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
+        ota_fetch_busy "$LOS_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
         lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
         los_fetch "$DEV" "$WANT" || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
         lock_release los_fetch
       fi
     else
+      ota_fetch_busy "$LOS_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
       [ -f "$LOS_CACHE" ] || { lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"; los_fetch || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }; lock_release los_fetch; }
     fi
     C=$(los_count) || ota_fail "OTA_EMPTY"
@@ -5948,6 +5965,8 @@ action_payload_dump() {
       > "$ROOT/.payload-dump-status" 2>/dev/null
     setsid sh "$0" payload-dump-worker "$_W/job" >/dev/null 2>&1 &
     _WPID=$!
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WPID" \
+      > "$ROOT/.payload-dump-status" 2>/dev/null
     [ -d "$ROOT/.lock-payload_dump" ] && printf '%s\n' "$_WPID" \
       > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     say "STARTED=1"
