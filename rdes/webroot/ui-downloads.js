@@ -284,17 +284,20 @@ function showOtaFetchBar(st) {
   setPct(fl, Math.max(2, Number(st.PCT) || 0), txt);
 }
 
-async function fetchOta(silent) {
+async function fetchOta(silent, force) {
   fetchEtaPrev = null;
   busy(true);
   try {
     const dev = otaDevice.value || '';
     const br = otaBranch.value || '';
     const fl0 = document.getElementById('otaFetchLine');
-    if (fl0) fl0.textContent = t('otaFetching');
+    if (fl0) {
+      fl0.textContent = t('otaFetching');
+      setPct(fl0, 0, t('otaFetching'));
+    }
     payloadMsg(await execRoot(
-      HELPER + ' ota-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
-    if (fl0) setPct(fl0, 0, t('otaFetching'));
+      HELPER + ' ota-fetch-start ' + shQuote(dev) + ' ' + shQuote(br) +
+      (force ? ' 1' : '')));
     const last = await waitOtaFetch(showOtaFetchBar);
     const ffl = document.getElementById('otaFetchLine');
     if (last && last.DETAIL === 'cached' && ffl) {
@@ -619,7 +622,7 @@ async function cancelLos() {
 document.getElementById('btnOtaDevices').onclick = () => fetchOtaDevices(false);
 otaDevice.onchange = () => fetchOta(false);
 otaBranch.onchange = () => fetchOta(false);
-document.getElementById('btnOtaFetch').onclick = () => fetchOta(false);
+document.getElementById('btnOtaFetch').onclick = () => fetchOta(false, true);
 document.getElementById('btnOtaDownload').onclick = () => downloadOta();
 document.getElementById('btnOtaVerify').onclick = () => verifyOta();
 document.getElementById('btnOtaCancel').onclick = () => cancelOta();

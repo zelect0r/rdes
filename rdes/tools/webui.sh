@@ -1402,7 +1402,20 @@ ota_sf_entries() {
   BR="$2"
   DIRSF=$(ota_sf_branch_dir "$BR") || return 0
   URL="https://sourceforge.net/projects/crdroid/files/$DEV/$DIRSF/"
-  curl -fLsS --connect-timeout 10 --max-time 40 "$URL" 2>/dev/null || return 0
+  _C="$ROOT/.ota-sf-listing-$DEV-$DIRSF"
+  if [ -f "$_C" ] && [ -s "$_C" ]; then
+    _MT=$(stat -c '%Y' "$_C" 2>/dev/null)
+    case "$_MT" in ''|*[!0-9]*) _MT=0 ;; esac
+    _NOW=$(date '+%s' 2>/dev/null)
+    case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
+    if [ "$_MT" -gt 0 ] && [ "$_NOW" -gt 0 ] && [ $((_NOW - _MT)) -lt 1800 ]; then
+      cat "$_C"
+      return 0
+    fi
+  fi
+  _HTML=$(curl -fLsS --connect-timeout 10 --max-time 40 "$URL" 2>/dev/null) || return 0
+  [ -n "$_HTML" ] && { printf '%s' "$_HTML" > "$_C.tmp" 2>/dev/null && mv -f "$_C.tmp" "$_C" 2>/dev/null; }
+  printf '%s' "$_HTML"
 }
 
 fetch_progress() {
@@ -1435,7 +1448,7 @@ ota_fetch() {
   else
     BRS="$ALL_BRS"
   fi
-  rm -f "$OTA_CACHE.tmp" "$OTA_BRANCH_TMP" 2>/dev/null
+  rm -f "$OTA_CACHE.tmp" "$OTA_BRANCH_TMP"* 2>/dev/null
   printf '{\n  "response": [\n' > "$OTA_CACHE.tmp" || return 1
   FIRST=1
   FOUND=0
@@ -1449,14 +1462,23 @@ ota_fetch() {
     _PCT=$((10 + 60 * _BRN / _BRT))
     ota_fetch_progress "$_PCT" "branches-$_BRN/$_BRT"
     URL="https://raw.githubusercontent.com/crdroidandroid/android_vendor_crDroidOTA/$BR/$DEV.json"
-    curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP" "$URL" 2>/dev/null || continue
-    [ -s "$OTA_BRANCH_TMP" ] || continue
-    grep -q '"response"' "$OTA_BRANCH_TMP" || continue
-    ENTRIES=$(awk '
-      /"response"[[:space:]]*:/ { inside=1; next }
-      inside && /^[[:space:]]*\]/ { exit }
-      inside { print }
-    ' "$OTA_BRANCH_TMP")
+    ( curl -fLsS --connect-timeout 10 --max-time 40 -o "$OTA_BRANCH_TMP.$_BRN" "$URL" 2>/dev/null || exit 0
+      [ -s "$OTA_BRANCH_TMP.$_BRN" ] || exit 0
+      grep -q '"response"' "$OTA_BRANCH_TMP.$_BRN" || exit 0
+      awk '
+        /"response"[[:space:]]*:/ { inside=1; next }
+        inside && /^[[:space:]]*\]/ { exit }
+        inside { print }
+      ' "$OTA_BRANCH_TMP.$_BRN" > "$ROOT/.ota-ent.$_BRN" 2>/dev/null
+    ) &
+  done
+  wait
+  _BRN=0
+  for BR in $BRS; do
+    _BRN=$((_BRN+1))
+    _PCT=$((10 + 60 * _BRN / _BRT))
+    ota_fetch_progress "$_PCT" "branches-$_BRN/$_BRT"
+    ENTRIES=$(cat "$ROOT/.ota-ent.$_BRN" 2>/dev/null)
     [ -n "$ENTRIES" ] || continue
     if [ "$FIRST" -eq 0 ]; then printf ',\n' >> "$OTA_CACHE.tmp"; fi
     # Official crDroidOTA API entries use "url" for the download link, while
@@ -1467,6 +1489,7 @@ ota_fetch() {
     FIRST=0
     FOUND=$((FOUND + 1))
   done
+  rm -f "$OTA_BRANCH_TMP".* "$ROOT/.ota-ent".* 2>/dev/null
   [ "$FOUND" -gt 0 ] || { rm -f "$OTA_CACHE.tmp"; return 1; }
   # --- add SourceForge-only builds not announced in the official JSON -------
   _SFN=0
@@ -1478,29 +1501,37 @@ ota_fetch() {
     _SFN=$((_SFN+1))
     _PCT=$((72 + 13 * _SFN / _BRT))
     ota_fetch_progress "$_PCT" "sourceforge-$_SFN/$_BRT"
-    HTML=$(ota_sf_entries "$DEV" "$BR") || continue
-    [ -n "$HTML" ] || continue
-    SF_DIR=$(ota_sf_branch_dir "$BR") || continue
-    printf '%s' "$HTML" | awk -v dir="$SF_DIR" '
-      function clean(s) { gsub(/\\"/, "\"", s); return s }
-      {
-        line = $0
-        while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
-          t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
-          rest = substr(line, RSTART+RLENGTH)
-          if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
-            h = substr(rest, RSTART+10, RLENGTH-11)
-            sz = 0
-            if (match(rest, /"size":[0-9]+/)) {
-              sz = substr(rest, RSTART+7, RLENGTH-7)
+    ( HTML=$(ota_sf_entries "$DEV" "$BR") || exit 0
+      [ -n "$HTML" ] || exit 0
+      SF_DIR=$(ota_sf_branch_dir "$BR") || exit 0
+      printf '%s' "$HTML" | awk -v dir="$SF_DIR" '
+        function clean(s) { gsub(/\\"/, "\"", s); return s }
+        {
+          line = $0
+          while (match(line, /"name":"crDroidAndroid-[^"]+\.zip"/)) {
+            t = substr(line, RSTART+8, RLENGTH-9); t = clean(t)
+            rest = substr(line, RSTART+RLENGTH)
+            if (match(rest, /"sha256":"[a-f0-9]{64}"/)) {
+              h = substr(rest, RSTART+10, RLENGTH-11)
+              sz = 0
+              if (match(rest, /"size":[0-9]+/)) {
+                sz = substr(rest, RSTART+7, RLENGTH-7)
+              }
+              printf "%s|%s|%s|%s\n", t, h, sz, dir
             }
-            printf "%s|%s|%s|%s\n", t, h, sz, dir
+            line = rest
           }
-          line = rest
         }
-      }
-    ' >> "$_F" 2>/dev/null
+      ' > "$_F.$_SFN" 2>/dev/null
+    ) &
   done
+  wait
+  _SFN=0
+  for BR in $BRS; do
+    _SFN=$((_SFN+1))
+    cat "$_F.$_SFN" 2>/dev/null >> "$_F"
+  done
+  rm -f "$_F".[0-9]* 2>/dev/null
   if [ -s "$_F" ]; then
     : > "$_F.rows"
     : > "$_F.probe"
@@ -5454,6 +5485,7 @@ action_ota_fetch_start() {
       _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
       if [ "$_SEL" = "$DEV" ] && [ "${_CUR:-}" = "${WANT:-}" ] && \
          [ "$_MT" -gt 0 ] && [ "$_NOW" -gt 0 ] && \
+         [ "${4:-}" != 1 ] && \
          [ $((_NOW - _MT)) -lt 10800 ]; then
         printf 'STATE=done PCT=100 DETAIL=cached PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
         say "STARTED=1"
