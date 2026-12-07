@@ -119,7 +119,7 @@ function makeI18n(dict, storageKey, hooks) {
       btn.setAttribute('aria-expanded', String(!menu.hidden));
     };
     document.addEventListener('click', e => {
-      if (!menu.hidden && !e.target.closest('.langbar')) {
+      if (!menu.hidden && !(e.target.closest ? e.target.closest('.langbar') : null)) {
         menu.hidden = true;
         btn.setAttribute('aria-expanded', 'false');
       }

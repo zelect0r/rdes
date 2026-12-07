@@ -109,6 +109,8 @@ async function showLosupdProgress() {
       if (++losupdPollFail >= 5) {
         losupdPollFail = 0;
         sayRaw(localizeOut(String(e.message || e)), 'err');
+        losupdRunning = false;
+        btnLosupdCancel.hidden = true;
         return;
       }
       await sleepMs(1000);
@@ -151,6 +153,7 @@ async function showLosupdProgress() {
     }
     if (st.STATE === 'cancelled') {
       losupdProgress.textContent = t('sysupdCancelled');
+      setProgState(losupdProgress, 'err');
       hideElSoon(losupdProgress);
       sayT('sysupdCancelled', 'ok');
       return;
@@ -227,7 +230,7 @@ async function flashLosupd() {
     dlLastGot = -1;
     losupdProgress.textContent = t('sysupdRunning', '0');
     sayT('sysupdStarted', 'ok');
-    setTimeout(() => showLosupdProgress(), 500);
+    losupdTimer = setTimeout(() => showLosupdProgress(), 500);
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
   } finally { busy(false); }

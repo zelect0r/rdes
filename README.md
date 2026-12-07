@@ -31,12 +31,25 @@ assets.
 - Korean dictionary retranslated; custom recovery images allowed on reflash;
   bounded hook-update polling; fail-fast payload dump polling.
 
-- OTA-Fetch parallelisiert (GitHub-Branches + SourceForge-Listings je Branch, SF-Listing-Cache 30 Min.), Force-Refresh beim Button-Klick.
-- Mirror-Suche mit animierter Fortschrittsleiste; Instructions-Sektionen um neue Funktionen und Dauer-Hinweise erweitert.
-- NikGapps-Metadaten über GitHub raw (Index + Releases-Manifeste) statt SourceForge-HTML; ZIP-Download-URLs bleiben auf SourceForge.
-- Doppelstart-Schutz: Spawn-/Download-Locks für OTA/LOS/GApps/rdes, eindeutige Temp-Dateien, Newline-Injektions-Schutz im System-Updater-Job, desinfizierter rdes-Tag-Dateiname, einzeiliges Hook-Ergebnis, Keybox-Restore ohne Handoff antwortet immer.
-- UI-Fixes: Lazy-Init für wiederhergestellte offene Sektionen, Poll-Failure-Zähler in allen Downloadern, Doppelstart-Guards Sysupd/Losupd, GApps-Fetch-Invalidierung bei Auswahlwechsel, Mirror-Probe stört keine aktiven Progress-Leisten, Regex-Anker in payloadMsg/run, closest-Fallback, i18n überschreibt keine Progress-Elemente, toter Code entfernt, Busy-Steuerung erweitert.
-- Icon-/Layout-Vereinheitlichung: Check-Icons auf funktionalen Buttons restauriert, Erfolgs-Pillen ohne Hintergrund-Blöcke, dynamische Sektions-Abstände (18/24px), Symmetrie und Sprachreihenfolge verfeinert.
+- Parallel OTA fetch: GitHub branch JSONs and SourceForge listings are fetched
+  per branch, with a 30 minute SF listing cache; the button click forces a
+  real worker refresh instead of serving the cache shortcut.
+- Animated mirror-search progress bar; instruction sections extended with the
+  new features and timing hints ("this may take a while").
+- NikGapps metadata via GitHub raw (index and release manifests) instead of
+  SourceForge HTML; ZIP download URLs remain on SourceForge.
+- Double-start protection: spawn/download locks for OTA/LOS/GApps/rdes, unique
+  temp files, newline-injection guard in the system-updater job, sanitized
+  rdes tag filename, one-line hook result, keybox restore always answers when
+  no handoff exists.
+- UI fixes: lazy init for restored open sections, poll-failure counters in all
+  downloaders, sysupd/losupd double-start guards, GApps fetch invalidation on
+  selection change, mirror probing no longer touches active progress lines,
+  regex anchors in payloadMsg/run, closest fallback, i18n does not overwrite
+  progress elements, dead code removed, busy controls extended.
+- Icon/layout unification: checkmark icons restored on functional buttons,
+  success pills without background blocks, dynamic section spacing (18/24px),
+  refined symmetry and language order.
 
 ### v2.4.2: UI polish, filters and fetch progress
 
@@ -59,7 +72,7 @@ assets.
 ### v2.4.1: refactor, performance, live payload progress and unified UI
 
 - WebUI split into 13 modular scripts (i18n dictionary, core, status, shell,
-  actions, sysupd, losupd, downloads, gapps, updater, info, zamr, bootstrap)
+  actions, sysupd, losupd, downloads, gapps, updater, info, zamr, main)
   with the same behavior; the CI checks cover every module.
 - Backend dispatch rewritten: every action is now a named function
   (action_<name>), the case only routes to it.

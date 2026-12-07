@@ -140,6 +140,7 @@ function localizeOut(raw) {
   return s;
 }
 
+let _prevFocus = null;
 function ask(title, text, okLabel) {
   return new Promise(resolve => {
     confirmTitle.textContent = title;
@@ -150,6 +151,7 @@ function ask(title, text, okLabel) {
     confirmModal.setAttribute('aria-hidden', 'false');
     confirmModal.classList.add('show');
     confirmResolve = resolve;
+    _prevFocus = document.activeElement;
     confirmOk.focus();
   });
 }
@@ -161,6 +163,8 @@ function closeConfirm(result) {
   const r = confirmResolve;
   confirmResolve = null;
   if (r) r(result);
+  if (_prevFocus && _prevFocus.focus) { _prevFocus.focus(); }
+  _prevFocus = null;
 }
 document.getElementById('confirmCancel').addEventListener('click', e => { e.preventDefault(); closeConfirm(false); });
 confirmOk.addEventListener('click', e => { e.preventDefault(); closeConfirm(true); });
@@ -196,7 +200,12 @@ const BUSY_CONTROLS = [
   'btnRecoveryScan','btnRecoveryReflash',
   'btnSysupdScan','btnSysupdFlash','btnSysupdCancel','btnSysupdRecovery','btnSysupdRecoveryScan','btnSysupdBoot','btnSysupdBootScan','btnSysupdReboot','btnLosupdScan','btnLosupdFlash','btnLosupdCancel','btnLosupdRecovery','btnLosupdRecoveryScan','btnLosupdBoot','btnLosupdBootScan','btnLosupdReboot',
   'btnRdesUpdCancel','btnZamrInstall','btnZamrReboot','btnZamrUpdate','btnZamrFetch','btnZamrClean','btnModsUpdatesInstall','btnClearStaged','btnGlobalPreflash','btnPreflashOff','btnPreflashOn',
-  'otaEntry','losEntry','gappsVariant','otaMirror','losMirror','gappsMirror'
+  'otaEntry','losEntry','gappsVariant','otaMirror','losMirror','gappsMirror',
+  'btnUpdateCheck','btnLogRefresh','btnLogClear','btnTimelineClear','btnTimelineRefresh','btnSnap','btnDiff','btnInv','btnInvClear',
+  'btnModsInstalled','btnModRemove','btnModDisable','btnModEnable','btnModsUpdates',
+  'btnOtaMirrors','btnLosMirrors','btnGappsMirrors',
+  'btnSysupdMetaCheck','btnSysupdRecoveryCheck','btnSysupdBootCheck','btnLosupdMetaCheck','btnLosupdRecoveryCheck','btnLosupdBootCheck',
+  'btnRecoveryBothScan','btnRecoveryBothFlash','btnRecoveryBothPreflash'
 ];
 let busyEls = null;
 function busy(on) {

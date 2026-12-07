@@ -210,6 +210,7 @@ async function fetchGapps(silent) {
   const gen = ++gappsFetchGen;
   resetGappsList();
   busy(true);
+  window.__gappsFetching = true;
   try {
     const vendor = gappsVendor.value || 'mindthegapps';
     const version = gappsAndroid.value || '';
@@ -257,7 +258,7 @@ async function fetchGapps(silent) {
       sayRaw(localizeOut(String(e.message || e)), 'err');
     }
     return null;
-  } finally { busy(false); }
+  } finally { window.__gappsFetching = false; busy(false); }
 }
 
 let gappsPollFail = 0;
@@ -284,6 +285,8 @@ async function showGappsProgress(arg) {
     hideElSoon(gappsProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    setProgState(gappsProgress, 'err');
+    hideElSoon(gappsProgress);
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
     setProgState(gappsProgress, 'err');
@@ -325,6 +328,7 @@ async function downloadGapps() {
     sayT('otaStarted', 'ok', name);
     dlLastTs = 0;
     dlLastGot = -1;
+    gappsPollFail = 0;
     showGappsProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }

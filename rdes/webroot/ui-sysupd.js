@@ -124,6 +124,8 @@ async function showSysupdProgress() {
       if (++sysupdPollFail >= 5) {
         sysupdPollFail = 0;
         sayRaw(localizeOut(String(e.message || e)), 'err');
+        sysupdRunning = false;
+        btnSysupdCancel.hidden = true;
         return;
       }
       await sleepMs(1000);
@@ -166,6 +168,7 @@ async function showSysupdProgress() {
     }
     if (st.STATE === 'cancelled') {
       sysupdProgress.textContent = t('sysupdCancelled');
+      setProgState(sysupdProgress, 'err');
       hideElSoon(sysupdProgress);
       sayT('sysupdCancelled', 'ok');
       return;
@@ -251,7 +254,7 @@ async function flashSysupd() {
     dlLastGot = -1;
     sysupdProgress.textContent = t('sysupdRunning', '0');
     sayT('sysupdStarted', 'ok');
-    setTimeout(() => showSysupdProgress(), 500);
+    sysupdTimer = setTimeout(() => showSysupdProgress(), 500);
   } catch (e) {
     sayRaw(localizeOut(String(e.message || e)), 'err');
   } finally { busy(false); }

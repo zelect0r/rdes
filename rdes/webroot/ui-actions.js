@@ -222,9 +222,9 @@ async function dumpPayload() {
   if (!await ask(t('payloadDumpBtn'), t('payloadConfirm', target), t('confirm'))) return;
   closeConfirm(true);
   busy(true);
+  const payloadProgressWrap = document.getElementById('payloadProgressWrap');
+  const payloadProgress = document.getElementById('payloadProgress');
   try {
-    const payloadProgressWrap = document.getElementById('payloadProgressWrap');
-    const payloadProgress = document.getElementById('payloadProgress');
     payloadMsg(await execRoot(
       HELPER + ' payload-dump ' + shQuote(src) + ' ' + shQuote(sel) +
       ' ' + shQuote(target)));

@@ -122,6 +122,7 @@ function otaPhase(detail) {
 // is used verbatim, and the bar width mirrors the same value.
 function setPct(el, pct, text) {
   el.style.display = '';
+  el.classList.remove('pg-ok', 'pg-err', 'pg-indet');
   if (el._h) { clearTimeout(el._h); el._h = null; }
   let bar = el.querySelector('.pg');
   if (!bar) {
@@ -284,6 +285,7 @@ async function fetchOta(silent, force) {
   fetchEtaPrev = null;
   const gen = ++otaFetchGen;
   busy(true);
+  window.__otaFetching = true;
   try {
     const dev = otaDevice.value || '';
     const br = otaBranch.value || '';
@@ -336,7 +338,7 @@ async function fetchOta(silent, force) {
       sayRaw(localizeOut(String(e.message || e)), 'err');
     }
     return [];
-  } finally { busy(false); }
+  } finally { window.__otaFetching = false; busy(false); }
 }
 
 let otaPollFail = 0;
@@ -363,6 +365,8 @@ async function showOtaProgress(arg) {
     hideElSoon(otaProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    setProgState(otaProgress, 'err');
+    hideElSoon(otaProgress);
     sayT('otaCancelled', 'ok', name);
   } else if (s.STATE === 'idle') {
     setProgState(otaProgress, 'err');
@@ -400,6 +404,7 @@ async function downloadOta() {
     sayT('otaStarted', 'ok', name);
     dlLastTs = 0;
     dlLastGot = -1;
+    otaPollFail = 0;
     showOtaProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }
@@ -503,6 +508,7 @@ async function fetchLos(silent) {
   fetchEtaPrev = null;
   const gen = ++losFetchGen;
   busy(true);
+  window.__losFetching = true;
   try {
     const dev = losDevice.value || '';
     const br = losBranch.value || '';
@@ -541,7 +547,7 @@ async function fetchLos(silent) {
       sayRaw(localizeOut(String(e.message || e)), 'err');
     }
     return [];
-  } finally { busy(false); }
+  } finally { window.__losFetching = false; busy(false); }
 }
 
 let losPollFail = 0;
@@ -605,6 +611,7 @@ async function downloadLos() {
     sayT('otaStarted', 'ok', name);
     dlLastTs = 0;
     dlLastGot = -1;
+    losPollFail = 0;
     showLosProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
   finally { busy(false); }

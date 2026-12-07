@@ -238,6 +238,7 @@ function showNoteTemp(el, text, cls, ms) {
 // Hide a status element after N seconds (default 10 s).
 function hideElSoon(el, ms) {
   if (!el) return;
+  if (el.hidden || el.style.display === 'none') return;
   if (el._h) clearTimeout(el._h);
   el._h = setTimeout(() => {
     el.textContent = '';

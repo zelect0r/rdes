@@ -259,14 +259,20 @@ lock_acquire() {
   # $1=name. Returns 0 when the lock is held by this shell.
   _LK="$ROOT/.lock-$1"
   if mkdir "$_LK" 2>/dev/null; then
-    printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null
+    if ! printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
+      rm -rf "$_LK" 2>/dev/null
+      return 1
+    fi
     return 0
   fi
   _LPID=$(cat "$_LK/pid" 2>/dev/null); case "$_LPID" in ''|*[!0-9]*) _LPID=0 ;; esac
   if [ "$_LPID" -le 0 ] || ! kill -0 "$_LPID" 2>/dev/null; then
     rm -rf "$_LK" 2>/dev/null
     if mkdir "$_LK" 2>/dev/null; then
-      printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null
+      if ! printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
+      rm -rf "$_LK" 2>/dev/null
+      return 1
+    fi
       return 0
     fi
   fi
@@ -1200,7 +1206,7 @@ ota_mirror_pick_cached() {
     _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
     _AGE=$((_NOW - _MT))
   fi
-  if [ -f "$_CACHE" ] && [ "$_AGE" -le 300 ]; then
+  if [ -f "$_CACHE" ] && [ "$_AGE" -ge 0 ] && [ "$_AGE" -le 300 ]; then
     _N=0
     while IFS='|' read -r _L _UR; do
       if [ "$_N" -eq "$_IDX" ]; then printf '%s' "$_UR"; return 0; fi
@@ -1299,14 +1305,14 @@ mirrors_action() {
     return
   fi
   if [ "$_PROBE" != 1 ]; then
-    printf 'Official|%s\n' "$_U" > "$ROOT/.mirrors.tmp" 2>/dev/null
+    printf 'Official|%s\n' "$_U" > "$ROOT/.mirrors.tmp.$$" 2>/dev/null
   else
-    ota_mirror_list "$_P" "$_U" "$_Z" > "$ROOT/.mirrors.tmp" 2>/dev/null
-    cp -f "$ROOT/.mirrors.tmp" "$_CACHE" 2>/dev/null
+    ota_mirror_list "$_P" "$_U" "$_Z" > "$ROOT/.mirrors.tmp.$$" 2>/dev/null
+    cp -f "$ROOT/.mirrors.tmp.$$" "$_CACHE" 2>/dev/null
   fi
-  _N=$(wc -l < "$ROOT/.mirrors.tmp" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
-  say_mirrors "$ROOT/.mirrors.tmp" "$_N"
-  rm -f "$ROOT/.mirrors.tmp" 2>/dev/null
+  _N=$(wc -l < "$ROOT/.mirrors.tmp.$$" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  say_mirrors "$ROOT/.mirrors.tmp.$$" "$_N"
+  rm -f "$ROOT/.mirrors.tmp.$$" 2>/dev/null
 }
 
 verify_entry() {
@@ -1626,7 +1632,8 @@ ota_fetch_worker() {
   DEV="$1"
   WANT="$2"
   mkdir -p "$DIR" 2>/dev/null || return 1
-  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
   if ota_fetch "$DEV" "$WANT"; then
     printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
   else
@@ -2250,6 +2257,7 @@ sysupd_start() {
   _HSIZE=$(printf '%s\n' "$_META" | sed -n 's/.*PROPS_SIZE=\([0-9]*\).*/\1/p')
   _PTS=$(printf '%s\n' "$_META" | sed -n 's/.*POST_TS=\([0-9]*\).*/\1/p')
   _SPL=$(printf '%s\n' "$_META" | sed -n 's/.*POST_SPL=\([^ ]*\).*/\1/p')
+  case "$_SPL" in *[!A-Za-z0-9._-]*) payload_fail "SYSUPD_INVALID" ;; esac
   case "$_PTS" in ''|*[!0-9]*) _PTS=0 ;; esac
   [ "$_PTS" -gt 0 ] 2>/dev/null || payload_fail "SYSUPD_INVALID"
   # Only the installed security patch level or a newer one may be flashed.
@@ -2262,7 +2270,7 @@ sysupd_start() {
     printf "JOB_ZIP='%s'\n" "$_Z"
     printf 'JOB_OFF=%s\nJOB_SIZE=%s\nJOB_HOFF=%s\nJOB_HSIZE=%s\nJOB_SLOT=%s\n' \
       "$_POFF" "$_PSIZE" "$_HOFF" "$_HSIZE" "$_SLOT"
-    printf "JOB_OLD=%s\nJOB_SPL='%s'\n" "$_OLD" "$_SPL"
+    printf "JOB_OLD=%s\nJOB_SPL=%s\n" "$_OLD" "$_SPL"
   } > "$SU_WORK/job" 2>/dev/null || payload_fail "SYSUPD_WORK_FAILED"
   rm -f "$SU_STATE" "$SU_WORK/client.pid" 2>/dev/null
   _VA=$(slot)
@@ -2300,15 +2308,16 @@ sysupd_restore_props() {
 sysupd_worker() {
   _JOB=$1
   [ -f "$_JOB" ] || return 1
-  . "$_JOB"
-  _ZIP=${JOB_ZIP:-}
-  _OFF=${JOB_OFF:-}
-  _SIZE=${JOB_SIZE:-}
-  _HOFF=${JOB_HOFF:-}
-  _HSIZE=${JOB_HSIZE:-}
-  _TARGET=${JOB_SLOT:-}
-  _OLD=${JOB_OLD:-0}
-  _SPL=${JOB_SPL:-}
+  # Read the job file without sourcing it, so no injected shell code can run.
+  _ZIP=$(sed -n "s/^JOB_ZIP='\(.*\)'$/\1/p" "$_JOB")
+  _OFF=$(sed -n 's/^JOB_OFF=\(.*\)$/\1/p' "$_JOB")
+  _SIZE=$(sed -n 's/^JOB_SIZE=\(.*\)$/\1/p' "$_JOB")
+  _HOFF=$(sed -n 's/^JOB_HOFF=\(.*\)$/\1/p' "$_JOB")
+  _HSIZE=$(sed -n 's/^JOB_HSIZE=\(.*\)$/\1/p' "$_JOB")
+  _TARGET=$(sed -n 's/^JOB_SLOT=\(.*\)$/\1/p' "$_JOB")
+  _OLD=$(sed -n 's/^JOB_OLD=\(.*\)$/\1/p' "$_JOB")
+  _SPL=$(sed -n 's/^JOB_SPL=\(.*\)$/\1/p' "$_JOB")
+  _OLD=${_OLD:-0}
   _ZSIZE=$(stat -c '%s' "$_ZIP" 2>/dev/null) || _ZSIZE=0
   SU_SIZE=$_ZSIZE
   mkdir -p "$SU_WORK" 2>/dev/null || return 1
@@ -2724,7 +2733,8 @@ los_fetch() {
 los_fetch_worker() {
   DEV="$1"; WANT="$2"
   mkdir -p "$DIR" 2>/dev/null || return 1
-  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
   if los_fetch "$DEV" "$WANT"; then
     printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
   else
@@ -2853,8 +2863,10 @@ gapps_mind_versions_fetch() {
   _T="$ROOT/.gapps-mind-repos.json"
   mkdir -p "$ROOT" 2>/dev/null || return 1
   curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
-    --max-time 60 -o "$_T" \
+    --max-time 60 -o "$_T.tmp.$$" \
     'https://api.github.com/users/MindTheGapps/repos?per_page=100' || return 1
+  [ -s "$_T.tmp.$$" ] || return 1
+  mv -f "$_T.tmp.$$" "$_T" 2>/dev/null || return 1
   sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" |
     grep -E "^[0-9]+(\.[0-9]+)*\.0-${_A}$" |
     sed "s/\.0-${_A}$//; s/\.0$//" |
@@ -2880,14 +2892,14 @@ gapps_nik_index() {
   _T="$ROOT/.gapps-nik-index.json"
   mkdir -p "$ROOT" 2>/dev/null || return 1
   if [ ! -s "$_T" ] || [ -n "$(find "$_T" -mmin +1440 2>/dev/null)" ]; then
-    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp" \
+    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp.$$" \
       'https://raw.githubusercontent.com/nikgapps/nikgapps-packages/main/releases/index.json' ||
-    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp" \
+    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp.$$" \
       'https://gitlab.com/api/v4/projects/85036487/repository/files/releases%2Findex.json/raw?ref=main' || {
-        rm -f "$_T.tmp"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
-    [ -s "$_T.tmp" ] || { rm -f "$_T.tmp"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
-    grep -q '"releases"' "$_T.tmp" || { rm -f "$_T.tmp"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
-    mv -f "$_T.tmp" "$_T" || return 1
+        rm -f "$_T.tmp.$$"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
+    [ -s "$_T.tmp.$$" ] || { rm -f "$_T.tmp.$$"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
+    grep -q '"releases"' "$_T.tmp.$$" || { rm -f "$_T.tmp.$$"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
+    mv -f "$_T.tmp.$$" "$_T" || return 1
   fi
   printf '%s' "$_T"
 }
@@ -2902,16 +2914,16 @@ gapps_nik_manifest() {
   mkdir -p "$ROOT" 2>/dev/null || return 1
   _PATH="releases/android-$_V/arm64-v8a/stable/$_ID.json"
   if [ ! -s "$_T" ] || [ -n "$(find "$_T" -mmin +1440 2>/dev/null)" ]; then
-    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp" \
+    curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp.$$" \
       "https://raw.githubusercontent.com/nikgapps/nikgapps-packages/main/$_PATH" ||
     {
       _PATHENC=$(printf '%s' "$_PATH" | sed 's#/#%2F#g')
-      curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp" \
+      curl -fLsS --connect-timeout 15 --max-time 60 -o "$_T.tmp.$$" \
         "https://gitlab.com/api/v4/projects/85036487/repository/files/$_PATHENC/raw?ref=main"
-    } || { rm -f "$_T.tmp"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
-    [ -s "$_T.tmp" ] || { rm -f "$_T.tmp"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
-    grep -q '"sourceforge"' "$_T.tmp" || { rm -f "$_T.tmp"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
-    mv -f "$_T.tmp" "$_T" || return 1
+    } || { rm -f "$_T.tmp.$$"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
+    [ -s "$_T.tmp.$$" ] || { rm -f "$_T.tmp.$$"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
+    grep -q '"sourceforge"' "$_T.tmp.$$" || { rm -f "$_T.tmp.$$"; [ -s "$_T" ] && printf '%s' "$_T" && return 0; return 1; }
+    mv -f "$_T.tmp.$$" "$_T" || return 1
   fi
   printf '%s' "$_T"
 }
@@ -2989,12 +3001,12 @@ gapps_mind_releases_fetch() {
   mkdir -p "$ROOT" 2>/dev/null || return 1
   if [ ! -s "$_T" ] || [ -n "$(find "$_T" -mmin +1440 2>/dev/null)" ]; then
     curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
-      --max-time 60 -o "$_T.tmp" \
+      --max-time 60 -o "$_T.tmp.$$" \
       "https://api.github.com/repos/MindTheGapps/$_REPO/releases?per_page=100" || {
-        rm -f "$_T.tmp"; return 1; }
-    [ -s "$_T.tmp" ] || { rm -f "$_T.tmp"; return 1; }
-    grep -q '"tag_name"' "$_T.tmp" || { rm -f "$_T.tmp"; return 1; }
-    mv -f "$_T.tmp" "$_T"
+        rm -f "$_T.tmp.$$"; return 1; }
+    [ -s "$_T.tmp.$$" ] || { rm -f "$_T.tmp.$$"; return 1; }
+    grep -q '"tag_name"' "$_T.tmp.$$" || { rm -f "$_T.tmp.$$"; return 1; }
+    mv -f "$_T.tmp.$$" "$_T"
   fi
   awk '
     /"tag_name"/ {
@@ -3026,12 +3038,12 @@ gapps_mind_packages() {
   _T="$ROOT/gapps-mind-tree-$_C.json"
   if [ ! -s "$_T" ]; then
     curl -fLsS -H 'Accept: application/vnd.github+json' --connect-timeout 15 \
-      --max-time 60 -o "$_T.tmp" \
+      --max-time 60 -o "$_T.tmp.$$" \
       "https://api.github.com/repos/MindTheGapps/vendor_gapps/git/trees/$_C?recursive=1" || {
-        rm -f "$_T.tmp"; return 0; }
-    [ -s "$_T.tmp" ] || { rm -f "$_T.tmp"; return 0; }
-    grep -q '"tree"' "$_T.tmp" || { rm -f "$_T.tmp"; return 0; }
-    mv -f "$_T.tmp" "$_T" || return 0
+        rm -f "$_T.tmp.$$"; return 0; }
+    [ -s "$_T.tmp.$$" ] || { rm -f "$_T.tmp.$$"; return 0; }
+    grep -q '"tree"' "$_T.tmp.$$" || { rm -f "$_T.tmp.$$"; return 0; }
+    mv -f "$_T.tmp.$$" "$_T" || return 0
   fi
   sed -n 's/.*"path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" |
     awk -F/ -v a="$_A" '
@@ -3060,7 +3072,7 @@ gapps_mind_fetch() {
     _URL="https://api.github.com/repos/MindTheGapps/$_REPO/releases/latest"
   fi
   if ! curl -fLsS -H 'Accept: application/vnd.github+json' \
-       --connect-timeout 15 --max-time 60 -o "$_T" "$_URL" 2>/dev/null; then
+       --connect-timeout 15 --max-time 60 -o "$_T.tmp.$$" "$_URL" 2>/dev/null; then
     # Android 12L is published as 12.1.0 while the build property says 12.
     if [ "$_A" = arm ] || [ "$_A" = arm64 ]; then
       case "$_V" in
@@ -3069,11 +3081,13 @@ gapps_mind_fetch() {
       esac
       _URL="https://api.github.com/repos/MindTheGapps/$_REPO/releases/latest"
       curl -fLsS -H 'Accept: application/vnd.github+json' \
-        --connect-timeout 15 --max-time 60 -o "$_T" "$_URL" 2>/dev/null || return 1
+        --connect-timeout 15 --max-time 60 -o "$_T.tmp.$$" "$_URL" 2>/dev/null || return 1
     else
       return 1
     fi
   fi
+  [ -s "$_T.tmp.$$" ] || return 1
+  mv -f "$_T.tmp.$$" "$_T" 2>/dev/null || return 1
   [ -s "$_T" ] && grep -q '"tag_name"' "$_T" || return 1
   fetch_progress "$GAPPS_FETCH_STATE" 35 "release"
   _TAG=$(sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_T" | head -1)
@@ -3405,7 +3419,8 @@ gapps_fetch_worker() {
   _A="$3"
   _SEL="$4"
   mkdir -p "$DIR" 2>/dev/null || return 1
-  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
   if gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL"; then
     printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
   else
@@ -3833,7 +3848,7 @@ backup_clear() {
 }
 
 backup_inventory() {
-  _F="$ROOT/.inv.tmp"
+  _F="$ROOT/.inv.tmp.$$"
   : > "$_F" 2>/dev/null
   mkdir -p "$ROOT/.cache" 2>/dev/null
   _seen=""
@@ -4085,7 +4100,7 @@ zamr_latest_ver() {
     _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
     _AGE=$((_NOW - _MT))
   fi
-  if [ ! -s "$_CACHE" ] || [ "$_AGE" -gt 300 ]; then
+  if [ ! -s "$_CACHE" ] || [ "$_AGE" -lt 0 ] || [ "$_AGE" -gt 300 ]; then
     _TMP="$_CACHE.tmp.$$"
     curl -fsSL -H 'Accept: application/vnd.github+json' --connect-timeout 8 --max-time 15 \
       "https://api.github.com/repos/$_REPO/releases?per_page=100" > "$_TMP" 2>/dev/null
@@ -4240,7 +4255,7 @@ zamr_vlist() {
       _NOW=$(date '+%s' 2>/dev/null); case "$_NOW" in ''|*[!0-9]*) _NOW=0 ;; esac
       _AGE=$((_NOW - _MT))
     fi
-    if [ ! -f "$_CACHE" ] || [ "$_AGE" -gt 300 ]; then
+    if [ ! -f "$_CACHE" ] || [ "$_AGE" -lt 0 ] || [ "$_AGE" -gt 300 ]; then
       curl -fsSL -H 'Accept: application/vnd.github+json' --connect-timeout 8 --max-time 15 \
         "https://api.github.com/repos/$_REPO/releases?per_page=100" > "$_CACHE.tmp.$$" 2>/dev/null
       if [ -s "$_CACHE.tmp.$$" ]; then
@@ -4325,10 +4340,12 @@ zamr_install() {
     _PID=$(sed -n 's/.*PID=\([0-9]*\).*/\1/p' "$ZAMR_STATE" 2>/dev/null)
     if [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null; then zamr_fail ZAMR_BUSY; fi
   fi
-  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$ZAMR_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$ZAMR_STATE.tmp" 2>/dev/null
+  mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
   setsid sh "$0" zamr-worker "$_LINE" </dev/null >/dev/null 2>&1 &
   _WPID=$!
-  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WPID" > "$ZAMR_STATE" 2>/dev/null
+  printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WPID" > "$ZAMR_STATE.tmp" 2>/dev/null
+  mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
   say "STARTED=1"
 }
 
@@ -4379,8 +4396,8 @@ zamr_info() {
 
 zamr_updates() {
   [ -f "$ZAMR_LINES" ] || { say_json '{"count":0,"list":[],"checked":0}'; return; }
-  _F="$ROOT/.mods-upd.tmp"
-  _NL="$ROOT/.mods-upd.need"
+  _F="$ROOT/.mods-upd.tmp.$$"
+  _NL="$ROOT/.mods-upd.need.$$"
   : > "$_F" 2>/dev/null
   : > "$_NL" 2>/dev/null
   _C=0
@@ -4454,7 +4471,7 @@ zamr_updates() {
 }
 
 modules_list() {
-  _F="$ROOT/.mods.tmp"
+  _F="$ROOT/.mods.tmp.$$"
   : > "$_F" 2>/dev/null
   _APD=$(_bin apd /data/adb/ap/bin/apd)
   if [ -n "$_APD" ]; then
@@ -4539,7 +4556,7 @@ rdes_upd_fetch() {
   if [ -s "$RDES_UPD_CACHE" ] && [ -f "$RDES_UPD_MARK" ]; then
     _OLD=$(cat "$RDES_UPD_MARK" 2>/dev/null)
     _NOW=$(date +%s 2>/dev/null)
-    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -lt 300 ]; then
+    if [ -n "$_OLD" ] && [ -n "$_NOW" ] && [ $((_NOW - _OLD)) -ge 0 ] && [ $((_NOW - _OLD)) -lt 300 ]; then
       cat "$RDES_UPD_CACHE"
       return 0
     fi
@@ -4579,8 +4596,11 @@ rdes_upd_lines() {
     }
   ' | while IFS='|' read -r t d z u; do
     case "$z" in ''|*[!0-9]*) continue ;; esac
-    printf '%s|%s|%s|%s\n' "$t" "$d" "$z" "$u"
-  done | sort -V -r -t'|' -k1,1
+    # Portable version-key sort: pad each dotted component to three digits.
+    _vk=$(printf '%s' "${t#v}" | awk -F. '{ k=""; for (i=1;i<=3;i++) k=k sprintf("%03d", ($i+0)); print k }')
+    [ -n "$_vk" ] || _vk=000000000
+    printf '%s\t%s|%s|%s|%s\n' "$_vk" "$t" "$d" "$z" "$u"
+  done | sort -r | sed 's/^[^\t]*\t//'
 }
 
 action_status() {
@@ -4759,9 +4779,9 @@ action_prepare() {
       cp /data/adb/root-toggle/images/boot-off.img "$ROOT/images/boot-off.img" 2>/dev/null
     fi
     if [ ! -f "$ROOT/images/boot-on.img" ]; then
-      B=$(bootdev) || exit 1
-      [ -e "$B" ] || exit 1
-      dd if="$B" of="$ROOT/images/boot-on.img" bs=4M 2>/dev/null || exit 1
+      B=$(bootdev) || { say 'ERROR=BOOTDEV_FAILED'; exit 1; }
+      [ -e "$B" ] || { say 'ERROR=BOOT_DEV_MISSING'; exit 1; }
+      dd if="$B" of="$ROOT/images/boot-on.img" bs=4M 2>/dev/null || { say 'ERROR=DUMP_FAILED'; exit 1; }
     fi
     if [ ! -f "$ROOT/images/boot-off.img" ] && [ -f /data/adb/ap/ori.img ]; then
       cp /data/adb/ap/ori.img "$ROOT/images/boot-off.img" 2>/dev/null
@@ -5516,11 +5536,15 @@ action_ota_list() {
       CUR=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$OTA_CACHE" ]; then
         ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
-        ota_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+        lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"
+        ota_fetch "$DEV" "$WANT" || { lock_release ota_fetch; ota_fail "OTA_FETCH_FAILED"; }
+        lock_release ota_fetch
       fi
     elif [ ! -f "$OTA_CACHE" ]; then
       ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
-      ota_fetch || ota_fail "OTA_FETCH_FAILED"
+      lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"
+      ota_fetch || { lock_release ota_fetch; ota_fail "OTA_FETCH_FAILED"; }
+      lock_release ota_fetch
     fi
     C=$(ota_count) || ota_fail "OTA_EMPTY"
     [ "${C:-0}" -gt 0 ] || ota_fail "OTA_EMPTY"
@@ -5544,10 +5568,12 @@ action_ota_download() {
       CUR=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$OTA_CACHE" ]; then
         ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
-        ota_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+        lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"
+        ota_fetch "$DEV" "$WANT" || { lock_release ota_fetch; ota_fail "OTA_FETCH_FAILED"; }
+        lock_release ota_fetch
       fi
     else
-      [ -f "$OTA_CACHE" ] || { ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"; ota_fetch || ota_fail "OTA_FETCH_FAILED"; }
+      [ -f "$OTA_CACHE" ] || { ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"; lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"; ota_fetch || { lock_release ota_fetch; ota_fail "OTA_FETCH_FAILED"; }; lock_release ota_fetch; }
     fi
     C=$(ota_count) || ota_fail "OTA_EMPTY"
     [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
@@ -5589,10 +5615,12 @@ action_ota_verify() {
       CUR=$(cat "$OTA_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$OTA_CACHE" ]; then
         ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"
-        ota_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+        lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"
+        ota_fetch "$DEV" "$WANT" || { lock_release ota_fetch; ota_fail "OTA_FETCH_FAILED"; }
+        lock_release ota_fetch
       fi
     else
-      [ -f "$OTA_CACHE" ] || { ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"; ota_fetch || ota_fail "OTA_FETCH_FAILED"; }
+      [ -f "$OTA_CACHE" ] || { ota_fetch_busy "$OTA_FETCH_STATE" && ota_fail "OTA_FETCH_BUSY"; lock_acquire ota_fetch || ota_fail "OTA_FETCH_BUSY"; ota_fetch || { lock_release ota_fetch; ota_fail "OTA_FETCH_FAILED"; }; lock_release ota_fetch; }
     fi
     C=$(ota_count) || ota_fail "OTA_EMPTY"
     [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
@@ -5671,10 +5699,14 @@ action_los_list() {
       SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
       CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
-        los_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+        lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
+        los_fetch "$DEV" "$WANT" || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
+        lock_release los_fetch
       fi
     elif [ ! -f "$LOS_CACHE" ]; then
-      los_fetch || ota_fail "OTA_FETCH_FAILED"
+      lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
+      los_fetch || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
+      lock_release los_fetch
     fi
     C=$(los_count) || ota_fail "OTA_EMPTY"
     [ "${C:-0}" -gt 0 ] || ota_fail "OTA_EMPTY"
@@ -5697,10 +5729,12 @@ action_los_download() {
       SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
       CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
-        los_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+        lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
+        los_fetch "$DEV" "$WANT" || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
+        lock_release los_fetch
       fi
     else
-      [ -f "$LOS_CACHE" ] || los_fetch || ota_fail "OTA_FETCH_FAILED"
+      [ -f "$LOS_CACHE" ] || { lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"; los_fetch || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }; lock_release los_fetch; }
     fi
     C=$(los_count) || ota_fail "OTA_EMPTY"
     [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
@@ -5739,10 +5773,12 @@ action_los_verify() {
       SEL=$(cat "$LOS_SELECTED" 2>/dev/null)
       CUR=$(cat "$LOS_BRANCH_SEL" 2>/dev/null)
       if [ "$SEL" != "$DEV" ] || [ "${CUR:-}" != "${WANT:-}" ] || [ ! -f "$LOS_CACHE" ]; then
-        los_fetch "$DEV" "$WANT" || ota_fail "OTA_FETCH_FAILED"
+        lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
+        los_fetch "$DEV" "$WANT" || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }
+        lock_release los_fetch
       fi
     else
-      [ -f "$LOS_CACHE" ] || los_fetch || ota_fail "OTA_FETCH_FAILED"
+      [ -f "$LOS_CACHE" ] || { lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"; los_fetch || { lock_release los_fetch; ota_fail "OTA_FETCH_FAILED"; }; lock_release los_fetch; }
     fi
     C=$(los_count) || ota_fail "OTA_EMPTY"
     [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
@@ -5790,6 +5826,7 @@ action_payload_dump() {
     [ -n "$2" ] || payload_fail "SOURCE_MISSING"
     [ -n "$3" ] || payload_fail "SELECTION_MISSING"
     SEL="$3"
+    case "$SEL" in *[!A-Za-z0-9.,_-]*) payload_fail "BAD_SELECTION" ;; esac
     DEST=$(ota_target "$4") || payload_fail "BAD_TARGET"
     mkdir -p "$DEST" 2>/dev/null || payload_fail "DIR_FAILED"
     P=$(payload_resolve "$2") || payload_fail "SOURCE_INVALID"
@@ -5917,7 +5954,8 @@ action_payload_dump_status() {
 
 action_payload_dump_result() {
     [ -f "$ROOT/payload-dump-work/result" ] || payload_fail "NO_RESULT"
-    cat "$ROOT/payload-dump-work/result"
+    tr -d '\n\r' < "$ROOT/payload-dump-work/result"
+    printf '\n'
 }
 
 action_gapps_info() {
@@ -5968,7 +6006,9 @@ action_gapps_list() {
     V="${3:-$(gapps_android)}"
     A="${4:-$(gapps_arch)}"
     REL="$5"
-    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
+    lock_acquire gapps_fetch || ota_fail "GAPPS_FETCH_BUSY"
+    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || { lock_release gapps_fetch; ota_fail "GAPPS_FETCH_FAILED"; }
+    lock_release gapps_fetch
     C=$(gapps_count) || ota_fail "GAPPS_EMPTY"
     [ "${C:-0}" -gt 0 ] || ota_fail "GAPPS_EMPTY"
     say_json "$(gapps_json)"
@@ -5985,7 +6025,9 @@ action_gapps_download() {
     IDX="${9:-0}"
     case "$T" in ''|*[!0-9]*) ota_fail "BAD_THREADS" ;; esac
     [ "$T" -ge 1 ] && [ "$T" -le 16 ] || ota_fail "BAD_THREADS"
-    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
+    lock_acquire gapps_fetch || ota_fail "GAPPS_FETCH_BUSY"
+    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || { lock_release gapps_fetch; ota_fail "GAPPS_FETCH_FAILED"; }
+    lock_release gapps_fetch
     C=$(gapps_count) || ota_fail "GAPPS_EMPTY"
     case "$E" in ''|*[!0-9]*) ota_fail "BAD_ENTRY" ;; esac
     [ "$E" -le "${C:-0}" ] || ota_fail "BAD_ENTRY"
@@ -6029,7 +6071,9 @@ action_gapps_verify() {
     V="${5:-$(gapps_android)}"
     A="${6:-$(gapps_arch)}"
     REL="$7"
-    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || ota_fail "GAPPS_FETCH_FAILED"
+    lock_acquire gapps_fetch || ota_fail "GAPPS_FETCH_BUSY"
+    gapps_ensure "$VENDOR" "$V" "$A" "$REL" || { lock_release gapps_fetch; ota_fail "GAPPS_FETCH_FAILED"; }
+    lock_release gapps_fetch
     gapps_verify "$E" "$DEST"
 }
 
@@ -6181,6 +6225,7 @@ action_sysupd_meta() {
 
 action_sysupd_start() {
     lock_acquire sysupd_start || { say 'ERROR=BUSY'; exit 1; }
+    trap 'lock_release sysupd_start' EXIT
     if sysupd_busy; then lock_release sysupd_start; say 'RUNNING=1'; exit 0; fi
     sysupd_start "${2:-}"
     lock_release sysupd_start
@@ -6237,6 +6282,7 @@ action_losupd_meta() {
 
 action_losupd_start() {
     lock_acquire losupd_start || { say 'ERROR=BUSY'; exit 1; }
+    trap 'lock_release losupd_start' EXIT
     losupd_setvars
     if sysupd_busy; then lock_release losupd_start; say 'RUNNING=1'; exit 0; fi
     sysupd_start "${2:-}"

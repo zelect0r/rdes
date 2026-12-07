@@ -57,6 +57,8 @@ async function showRdesUpdProgress(arg) {
   if (s.STATE === 'running') {
     rdesUpdTimer = setTimeout(() => showRdesUpdProgress(arg), 1000);
   } else if (s.STATE === 'cancelled') {
+    setProgState(rdesUpdProgress, 'err');
+    hideElSoon(rdesUpdProgress);
     sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
     setProgState(rdesUpdProgress, 'err');
@@ -91,6 +93,7 @@ async function downloadRdesUpd() {
     sayT('otaStarted', 'ok', name);
     dlLastTs = 0;
     dlLastGot = -1;
+    rdesUpdPollFail = 0;
     setPct(rdesUpdProgress, 0, t('otaProgress', '0', '0', otaMiB(size), name));
     showRdesUpdProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
