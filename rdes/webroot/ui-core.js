@@ -157,22 +157,22 @@ const MODES = [
   ['amoled', 'themeAmoled']
 ];
 const ACCENTS = [
-  ['blue', 'accentBlue'],
-  ['green', 'accentGreen'],
   ['red', 'accentRed'],
-  ['purple', 'accentPurple'],
   ['orange', 'accentOrange'],
-  ['cyan', 'accentCyan'],
-  ['pink', 'accentPink'],
   ['yellow', 'accentYellow'],
-  ['teal', 'accentTeal'],
-  ['indigo', 'accentIndigo'],
-  ['slate', 'accentSlate'],
   ['lime', 'accentLime'],
-  ['brown', 'accentBrown'],
-  ['magenta', 'accentMagenta'],
+  ['green', 'accentGreen'],
   ['mint', 'accentMint'],
-  ['crimson', 'accentCrimson']
+  ['teal', 'accentTeal'],
+  ['cyan', 'accentCyan'],
+  ['blue', 'accentBlue'],
+  ['indigo', 'accentIndigo'],
+  ['purple', 'accentPurple'],
+  ['magenta', 'accentMagenta'],
+  ['pink', 'accentPink'],
+  ['crimson', 'accentCrimson'],
+  ['brown', 'accentBrown'],
+  ['slate', 'accentSlate'],
 ];
 let currentTheme = 'dark';
 let currentAccent = 'blue';
@@ -289,3 +289,25 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeMenus();
 });
 
+
+
+// Global accordion: opening a nested sub-section closes its direct siblings.
+(function () {
+  var secs = document.querySelectorAll('details');
+  for (var i = 0; i < secs.length; i++) {
+    (function (sec) {
+      var kids = [];
+      for (var j = 0; j < sec.children.length; j++) {
+        if (sec.children[j].tagName === 'DETAILS') kids.push(sec.children[j]);
+      }
+      if (kids.length < 2) return;
+      sec.addEventListener('toggle', function (e) {
+        var t = e.target;
+        if (t === sec || t.tagName !== 'DETAILS' || !t.open) return;
+        for (var k = 0; k < kids.length; k++) {
+          if (kids[k] !== t) kids[k].open = false;
+        }
+      }, true);
+    })(secs[i]);
+  }
+})();

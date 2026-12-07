@@ -391,6 +391,42 @@
   .about-h{display:block;font-weight:700;margin-top:10px}
   .about-thanks{margin-top:14px;font-weight:600}
   .about-copyright{margin-top:2px;opacity:.75;font-size:12px}
+#status{border:4px solid var(--accent)!important}
+details{border:4px solid var(--accent)!important}
+
+details details{border:2px solid var(--accent)!important}
+button{border:2px solid var(--accent)!important}
+#accentMenu button[data-value="blue"]{background:#4a8fe7!important;color:#fff!important;border-color:#4a8fe7!important}
+#accentMenu button[data-value="green"]{background:#43b581!important;color:#fff!important;border-color:#43b581!important}
+#accentMenu button[data-value="red"]{background:#e3594f!important;color:#fff!important;border-color:#e3594f!important}
+#accentMenu button[data-value="purple"]{background:#9b6fd6!important;color:#fff!important;border-color:#9b6fd6!important}
+#accentMenu button[data-value="orange"]{background:#ee8b2d!important;color:#fff!important;border-color:#ee8b2d!important}
+#accentMenu button[data-value="cyan"]{background:#31b6c9!important;color:#fff!important;border-color:#31b6c9!important}
+#accentMenu button[data-value="pink"]{background:#e5659b!important;color:#fff!important;border-color:#e5659b!important}
+#accentMenu button[data-value="yellow"]{background:#e9c031!important;color:#fff!important;border-color:#e9c031!important}
+#accentMenu button[data-value="teal"]{background:#26b2a3!important;color:#fff!important;border-color:#26b2a3!important}
+#accentMenu button[data-value="indigo"]{background:#5b7bd6!important;color:#fff!important;border-color:#5b7bd6!important}
+#accentMenu button[data-value="slate"]{background:#6d83a0!important;color:#fff!important;border-color:#6d83a0!important}
+#accentMenu button[data-value="lime"]{background:#9dc036!important;color:#fff!important;border-color:#9dc036!important}
+#accentMenu button[data-value="brown"]{background:#b47a52!important;color:#fff!important;border-color:#b47a52!important}
+#accentMenu button[data-value="magenta"]{background:#c64f9e!important;color:#fff!important;border-color:#c64f9e!important}
+#accentMenu button[data-value="mint"]{background:#3ecfa6!important;color:#fff!important;border-color:#3ecfa6!important}
+#accentMenu button[data-value="crimson"]{background:#d94f6c!important;color:#fff!important;border-color:#d94f6c!important}
+#accentMenu .menu-dot{display:none!important}
+details>summary + *{margin-top:12px!important}
+details>:last-child{margin-bottom:12px!important}
+details>:not(summary){margin-left:12px!important;margin-right:12px!important}
+details>summary + *{margin-top:12px!important}
+details>:last-child{margin-bottom:12px!important}
+details .row{gap:10px!important;margin-top:10px!important}
+#btnOtaCancel,#btnLosCancel,#btnGappsCancel,#btnSysupdCancel,#btnLosupdCancel,#btnRdesUpdCancel{border:0!important}
+#btnRdesUpdCancel{background:var(--md-primary-container)!important;color:var(--md-on-primary-container)!important;border:0!important}
+#btnRdesUpdCancel{background:var(--md-error)!important;color:#fff!important;border:0!important}
+#btnOtaCancel,#btnLosCancel,#btnGappsCancel,#btnSysupdCancel,#btnLosupdCancel,#btnRdesUpdCancel{background:#c62828!important;color:#fff!important}
+#invFilter{min-height:46px;height:auto;padding:12px 20px;font-size:14px;font-family:system-ui,sans-serif;border-radius:14px;border:2px solid var(--accent);background:var(--md-primary-container);color:var(--md-on-primary-container);width:100%;box-sizing:border-box;margin:0}
+#zamrFilter{min-height:46px;height:auto;padding:12px 20px;font-size:14px;font-family:system-ui,sans-serif;border-radius:14px;border:2px solid var(--accent);background:var(--md-primary-container);color:var(--md-on-primary-container);width:100%;box-sizing:border-box;margin:0}
+
+.prog>i,.pg>i,.payload-progress .pg>i{background:var(--accent)!important}
 </style>
 </head>
 <body>
@@ -419,7 +455,6 @@
 
 <details>
   <summary class="secbtn sec-check" data-icon="✓︎" data-i18n="checkPrepare">Check And Prepare</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row top-actions">
     <button data-icon="↻︎" class="sec" id="btnRefresh" data-i18n="refresh">Refresh Status</button>
     <button data-icon="✓︎" class="sec" id="btnGlobalPreflash" type="button" data-i18n="preflash">Pre-Flash Check</button>
@@ -427,17 +462,16 @@
     <button data-icon="▤︎" class="sec" id="btnCompact" type="button" data-i18n="compact">Compact View</button>
     <button data-icon="▤︎" class="sec" id="btnPrep" data-i18n="prep">Prepare Folder</button>
   </div>
+  <div id="globalPreflashNote" class="msg" hidden></div>
+  <div id="globalUpdateNote" class="msg" hidden></div>
   <div class="row center">
     <button data-icon="⇩︎" class="sec" id="btnDefaults" data-i18n="defaults">Copy Defaults To Folder</button>
   </div>
-  <div id="globalPreflashNote" class="msg" hidden></div>
-  <div id="globalUpdateNote" class="msg" hidden></div>
 </details>
 
 <div id="status">Loading status…</div>
 <details>
   <summary class="secbtn sec-raw" data-icon="≡︎" data-i18n="raw">Raw Helper Output</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <pre id="raw">-</pre>
   <div class="row">
     <select id="logSelect" aria-label="Log file">
@@ -454,7 +488,6 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="✚︎" data-i18n="doctorTitle">Safety Check - Is A Disable Safe?</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div id="doctorRows"></div>
   <div id="doctorVerdict" data-i18n="dHint">The check is read-only. Nothing is flashed or changed.</div>
   <div class="row center">
@@ -468,7 +501,6 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="☰︎" data-i18n="timelineTitle">Event Timeline</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <select id="tlFilter" aria-label="Type"><option value="">All</option></select>
     <button data-icon="✕︎" class="sec" id="btnTimelineClear" type="button">Clear</button>
@@ -480,7 +512,6 @@
 
 <details>
   <summary class="secbtn sec-doctor" data-icon="⇄︎" data-i18n="sysdiffTitle">System Diff</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="☰︎" class="sec" id="btnSnap" type="button" data-i18n="snapBtn">Capture Snapshot</button>
     <button data-icon="⇄︎" class="sec" id="btnDiff" type="button" data-i18n="diffBtn">Compare With Latest</button>
@@ -491,7 +522,6 @@
 
 <details id="secBackup">
   <summary class="secbtn sec-doctor" data-icon="▤︎" data-i18n="backupsTitle">Backup Manager</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="⟳︎" class="sec" id="btnInv" type="button" data-i18n="invBtn">Refresh List</button>
     <button data-icon="✕︎" class="sec" id="btnInvClear" type="button" data-i18n="backupClear">Clear Backups</button>
@@ -506,7 +536,6 @@
 <h2 data-i18n="actions">Actions</h2>
 <details class="payload-tools" id="zamrSection">
   <summary class="secbtn sec-rdesupd" data-icon="▦︎" data-i18n="zamrTitle">zelect0r's Android Module Repositorys</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="✕︎" class="sec" id="btnZamrClean" type="button" data-i18n="zamrClean">Clear Cache</button>
     <button data-icon="⟳︎" class="sec" id="btnZamrUpdate" type="button" data-i18n="zamrUpdate">Update Repository</button>
@@ -546,7 +575,6 @@
 </details>
 <details class="payload-tools">
   <summary class="secbtn sec-root" data-icon="◉︎" data-i18n="rootActionsTitle">Disable/Enable Root</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="⇩︎" id="btnDisable" data-i18n="disable">Disable Root</button>
     <button data-icon="↶︎" id="btnEnable" data-i18n="enable">Undo Disable Root</button>
@@ -565,7 +593,6 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-integrity" data-icon="◆︎" data-i18n="integrityTitle">Integrity - Keybox And Play Store</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <button data-icon="◆︎" class="sec" id="btnKeybox" data-i18n="keybox">Keybox → crDroid</button>
     <button data-icon="↺︎" class="sec" id="btnPlayReset" data-i18n="playReset">Reset Play Store</button>
@@ -573,7 +600,6 @@
 </details>
 <details class="payload-tools">
   <summary class="secbtn sec-crdroid" data-icon="⇩︎" data-i18n="otaTitle">Download Rom - crDroid Android</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="otaDeviceLabel">Device</div>
   <div class="row">
     <select id="otaDevice" aria-label="Device"></select>
@@ -615,7 +641,6 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-lineage" data-icon="⇩︎" data-i18n="losTitle">Download Rom - LineageOS</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="otaDeviceLabel">Device</div>
   <div class="row">
     <select id="losDevice" aria-label="Device"></select>
@@ -657,7 +682,6 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-gapps" data-icon="▣︎" data-i18n="gappsTitle">Download GApps</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="gappsVendorLabel">GApps provider</div>
   <div class="row">
     <select id="gappsVendor" aria-label="GApps provider">
@@ -704,7 +728,6 @@
   <div id="gappsInfo"></div>
   <details id="gappsPackagesWrap" class="payload-tools" style="margin:8px 0 0;box-shadow:none">
     <summary class="secbtn" data-icon="▦︎" data-i18n="gappsPackages">Included packages</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
     <div id="gappsPackages" class="payload-checks"></div>
   </details>
   <div data-i18n="gappsHint"></div>
@@ -712,7 +735,6 @@
 
 <details class="payload-tools" id="sysupdSection" style="display:none">
   <summary class="secbtn sec-crdroid" data-icon="⇪︎" data-i18n="sysupdTitle">System Updater - crDroid</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="sysupdZipLabel">crDroid OTA ZIP</div>
   <div class="row">
     <select id="sysupdSource" aria-label="crDroid OTA ZIP"></select>
@@ -751,7 +773,6 @@
 
 <details class="payload-tools" id="losupdSection" style="display:none">
   <summary class="secbtn sec-lineage" data-icon="⇪︎" data-i18n="losupdTitle">System Updater - LineageOS</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row-label" data-i18n="losupdZipLabel">LineageOS OTA ZIP</div>
   <div class="row">
     <select id="losupdSource" aria-label="LineageOS OTA ZIP"></select>
@@ -790,11 +811,9 @@
 
 <details class="payload-tools" id="secRecovery">
   <summary class="secbtn sec-recovery" data-icon="⟳︎" data-i18n="recoveryTitle">Recovery</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
 
   <details class="payload-tools">
     <summary class="secbtn" data-icon="⟳︎" data-i18n="recoveryActiveTitle">Recovery - Flash On Active Slot</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
     <div class="row">
       <select id="recoverySource" aria-label="Recovery image"></select>
       <button data-icon="⌕︎" class="sec" id="btnRecoveryScan" type="button" data-i18n="recoveryScan">Scan Recovery Images</button>
@@ -810,7 +829,6 @@
 
   <details class="payload-tools">
     <summary class="secbtn" data-icon="⟳︎" data-i18n="recoveryBothTitle">Recovery - Flash On Both Slots</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
     <div class="row">
       <select id="recoveryBothSource" aria-label="Recovery image"></select>
       <button data-icon="⌕︎" class="sec" id="btnRecoveryBothScan" type="button" data-i18n="recoveryScan">Scan Recovery Images</button>
@@ -827,7 +845,6 @@
 
 <details class="payload-tools" id="secPayload">
   <summary class="secbtn sec-payload" data-icon="▦︎" data-i18n="payloadTitle">Payload Dumper - Extract Images</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <select id="payloadSource" aria-label="Source"></select>
     <button data-icon="⌕︎" class="sec" id="btnPayloadScan" type="button" data-i18n="payloadScan">Scan Downloads</button>
@@ -853,7 +870,6 @@
 
 <details class="payload-tools">
   <summary class="secbtn sec-rdesupd" data-icon="⭫︎" data-i18n="rdesUpdTitle">rdes Updater</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="row">
     <select id="rdesUpdRel" aria-label="Release"></select>
     <button data-icon="⌕︎" class="sec" id="btnRdesUpdFetch" type="button" data-i18n="rdesUpdFetch">Load Releases</button>
@@ -991,9 +1007,7 @@
 
 <details class="payload-tools" id="aboutSection">
   <summary class="secbtn" data-icon="ⓘ︎" data-i18n="aboutTitle">About rdes</summary>
-  <img class="about-banner-img" src="banner.webp" alt="" style="margin:0;border-radius:6px">
   <div class="about-banner">
-    <img class="about-banner-img" src="banner.webp" alt="">
   </div>
   <p data-i18n="aboutRelease"></p>
   <p data-i18n="aboutMmrl"></p>

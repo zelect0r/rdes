@@ -4,11 +4,14 @@
  * Each WebUI supplies its own I18N dictionary (same keys in every language).
  */
 const LANGS = [
-  ['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],
-  ['ru','Русский'],['pl','Polski'],['zh','中文'],['da','Dansk'],
-  ['fi','Suomi'],['el','Ελληνικά'],['it','Italiano'],['ja','日本語'],
-  ['nl','Nederlands'],['cs','Čeština'],['hi','हिन्दी'],['ar','العربية'],['pt','Português (BR)'],['id','Bahasa Indonesia'],['ko','한국어'],['tr','Türkçe'],['sv','Svenska'],['no','Norsk'],['uk','Українська']
+  ['ar','العربية'],['cs','Čeština'],['da','Dansk'],['de','Deutsch'],
+  ['el','Ελληνικά'],['en','English'],['es','Español'],['fi','Suomi'],
+  ['fr','Français'],['hi','हिन्दी'],['id','Bahasa Indonesia'],['it','Italiano'],
+  ['ja','日本語'],['ko','한국어'],['nl','Nederlands'],['no','Norsk'],
+  ['pl','Polski'],['pt','Português (BR)'],['ru','Русский'],['sv','Svenska'],
+  ['tr','Türkçe'],['uk','Українська'],['zh','中文']
 ];
+
 
 function makeI18n(dict, storageKey, hooks) {
   hooks = hooks || {};
