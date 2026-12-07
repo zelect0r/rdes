@@ -257,7 +257,7 @@ async function waitOtaFetch(show) {
   for (let i = 0; i < 120; i++) {
     const st = parseKv(payloadMsg(await execRoot(HELPER + ' ota-fetch-status')));
     if (show) show(st);
-    if (st.STATE === 'done') return;
+    if (st.STATE === 'done') return st;
     if (st.STATE === 'failed') throw new Error(t('otaFetchFail'));
     if (!show && st.DETAIL && st.DETAIL !== 'idle') {
       const fl = document.getElementById('otaFetchLine');
@@ -269,10 +269,17 @@ async function waitOtaFetch(show) {
 }
 
 function showOtaFetchBar(st) {
-  if (!st || st.STATE !== 'running') return;
-  const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
   const fl = document.getElementById('otaFetchLine');
-  if (fl) setPct(fl, st.PCT || 0, txt);
+  if (!fl) return;
+  if (!st || st.STATE !== 'running') {
+    // Worker not visible yet: keep the optimistic bar up so the fetch is
+    // recognizable even before the backend publishes its running state.
+    setPct(fl, 2, t('otaFetching'));
+    return;
+  }
+  const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
+  // Keep the bar visible even at 0% so a running fetch is always recognizable.
+  setPct(fl, Math.max(2, Number(st.PCT) || 0), txt);
 }
 
 async function fetchOta(silent) {
@@ -284,9 +291,17 @@ async function fetchOta(silent) {
     if (fl0) fl0.textContent = t('otaFetching');
     payloadMsg(await execRoot(
       HELPER + ' ota-fetch-start ' + shQuote(dev) + ' ' + shQuote(br)));
-    await waitOtaFetch(showOtaFetchBar);
+    if (fl0) setPct(fl0, 0, t('otaFetching'));
+    const last = await waitOtaFetch(showOtaFetchBar);
     const ffl = document.getElementById('otaFetchLine');
-    if (ffl) ffl.textContent = '';
+    if (last && last.DETAIL === 'cached' && ffl) {
+      // Fresh-cache shortcut: the list is served instantly. Show a short
+      // 100% confirmation instead of a silently vanishing bar.
+      setPct(ffl, 100, t('otaCached'));
+      hideElSoon(ffl, 800);
+    } else if (ffl) {
+      ffl.textContent = '';
+    }
     const cmd = HELPER + ' ota-list ' + shQuote(dev) + ' ' + shQuote(br);
     const data = await execJson(cmd);
     const list = (data.list || []).filter(e =>
