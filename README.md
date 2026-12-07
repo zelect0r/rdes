@@ -51,6 +51,37 @@ assets.
   success pills without background blocks, dynamic section spacing (18/24px),
   refined symmetry and language order.
 
+#### Round 8 audit fixes
+
+- Lock take-over is atomic: a stale lock is claimed via a single rename, so
+  two processes can never both win a dead lock (disable/enable/sysupd/hook
+  actions after a crash).
+- System Updater: AOSP `bootctl` output (`Current slot: 0`) is parsed
+  correctly, so `kUpdatedButNotActive` is actually activated; the double-start
+  window is closed by publishing the worker PID right after spawn; cancel now
+  uses a marker the worker honors, so `cancelled` is never overwritten;
+  success only counts when update_engine reported an OK status; payload and
+  props offsets must fit inside the ZIP.
+- GApps: list/download/verify and the mirror lookup refuse to run while a
+  fetch worker is active; downloads reject zero-size catalog entries.
+- OTA/LOS/GApps cancel now works during the start window, and each provider
+  uses its own cancellation marker.
+- Keybox: JSON PIF values (`custom.pif.json`) are recognized by status and
+  doctor; a value that merely starts with `<` must still contain a real
+  keybox tag; a failed import rolls back the Secure key and state.
+- Payload dumper: list and dump hold the lock while extracting, so concurrent
+  calls cannot tear the shared payload cache.
+- Mirror selection helper returns the correct status; flash stats keep the
+  full timestamp; rdes updater verify sanitizes the tag; zamr versions cache
+  only numeric keys.
+- UI: `run()` treats backend `ERROR: ...` lines as failures, so failed root
+  toggles and flashes show red, not green; hook-update failures show the
+  status detail instead of a raw base64 log blob; sysupd/losupd polling
+  exhaustion clears the running flag and hides Cancel; ETA state is
+  per-provider (OTA/LOS/GApps/rdes/zamr/sysupd), so parallel downloads no
+  longer corrupt each other's speed estimates; ZAMR install polling surfaces
+  bridge errors after five consecutive failures instead of spinning silently.
+
 ### v2.4.2: UI polish, filters and fetch progress
 
 - Section cards: rounded panels with layered shadows and a primary accent left

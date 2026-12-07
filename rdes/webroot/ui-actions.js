@@ -108,8 +108,8 @@ async function updateOrangeFoxHook() {
 
     const result = (await execRoot(HELPER + ' hook-update-result')).trim();
     renderRaw(result);
-    if (state.STATE !== 'done' || /ERROR/.test(result)) {
-      throw new Error(result || state.DETAIL || 'HOOK_UPDATE_FAILED');
+    if (state.STATE !== 'done') {
+      throw new Error(state.DETAIL || 'HOOK_UPDATE_FAILED');
     }
     updated = true;
     sayT('msgHookUpdate', 'ok');
@@ -258,7 +258,7 @@ async function dumpPayload() {
       let txt = String(pct) + '%';
       if (name) txt += ' · ' + name;
       if (total > 0 && got >= 0) {
-        txt += ' · ' + otaMiB(got) + '/' + otaMiB(total) + ' MiB' + etaLine(got, total);
+        txt += ' · ' + otaMiB(got) + '/' + otaMiB(total) + ' MiB' + etaLine(got, total, 'flash');
       }
       setPct(payloadProgress, pct, txt);
       if (state === 'done') {

@@ -98,11 +98,11 @@ function otaMiB(bytes) {
   return (n / 1048576).toFixed(n >= 1048576 ? 0 : 1);
 }
 
-// Download throughput and remaining-time estimate. One shared pair of globals
-// is enough because only one downloader runs at a time; the handlers reset
-// them before a new download starts.
-let dlLastTs = 0;
-let dlLastGot = -1;
+// Download throughput and remaining-time estimate. State is kept per provider
+// key so two concurrent downloaders (e.g. a scheduled and a manual one) do not
+// corrupt each other's ETA samples. The resets before a download are dropped
+// because a fresh key or the overwritten sample covers that.
+const dlStats = {};
 
 // Map the update_engine status names to translated phase labels. Anything
 // unknown is shown raw so a new phase still identifies itself.
@@ -145,14 +145,18 @@ function setPct(el, pct, text) {
   tx.textContent = text || '';
 }
 
-function etaLine(got, total) {  const now = Date.now();
+function etaLine(got, total, key) {
+  const k = key || 'default';
+  let st = dlStats[k];
+  if (!st) st = dlStats[k] = { ts: 0, got: -1 };
+  const now = Date.now();
   let speed = 0;
-  if (dlLastTs && dlLastGot >= 0 && now > dlLastTs) {
-    const dt = (now - dlLastTs) / 1000;
-    if (dt > 0 && got >= dlLastGot) speed = (got - dlLastGot) / dt;
+  if (st.ts && st.got >= 0 && now > st.ts) {
+    const dt = (now - st.ts) / 1000;
+    if (dt > 0 && got >= st.got) speed = (got - st.got) / dt;
   }
-  dlLastTs = now;
-  dlLastGot = got;
+  st.ts = now;
+  st.got = got;
   if (!(speed > 0)) return '';
   const rem = Math.max(0, (total || 0) - (got || 0));
   const eta = Math.round(rem / speed);
@@ -168,16 +172,18 @@ function etaLine(got, total) {  const now = Date.now();
 // Fetch progress ETA: derive a percent-per-second rate from poll intervals and
 // project the remaining percent. Shares the 'eta' translation key with the
 // download view. Mirrors etaLine() so both progress styles read the same.
-let fetchEtaPrev = null;
+const fetchEtaPrev = {};
 let otaFetchGen = 0;
 let losFetchGen = 0;
-function fetchEta(pct) {
+function fetchEta(pct, key) {
+  const k = key || 'default';
   const now = Date.now();
   const p = Number(pct) || 0;
+  const prev = fetchEtaPrev[k];
   let rem = '';
-  if (fetchEtaPrev && p >= fetchEtaPrev.pct && now > fetchEtaPrev.ts) {
-    const dt = (now - fetchEtaPrev.ts) / 1000;
-    const dp = p - fetchEtaPrev.pct;
+  if (prev && p >= prev.pct && now > prev.ts) {
+    const dt = (now - prev.ts) / 1000;
+    const dp = p - prev.pct;
     if (dt > 0 && dp > 0) {
       const secs = Math.round(Math.max(0, 100 - p) / (dp / dt));
       const etaS = secs <= 0 ? '0s'
@@ -189,13 +195,13 @@ function fetchEta(pct) {
       rem = ' · ' + t('eta', etaS);
     }
   }
-  fetchEtaPrev = { ts: now, pct: p };
+  fetchEtaPrev[k] = { ts: now, pct: p };
   return rem;
 }
 
-function fetchLine(pct, detail, label) {
+function fetchLine(pct, detail, label, key) {
   return (Number(pct) || 0) + '% · ' + (label || t('otaFetching')) + ' · ' +
-    String(detail).replace(/-/g, ' ') + fetchEta(pct);
+    String(detail).replace(/-/g, ' ') + fetchEta(pct, key);
 }
 
 function decodeB64(text) {
@@ -276,13 +282,13 @@ function showOtaFetchBar(st) {
   const fl = document.getElementById('otaFetchLine');
   if (!fl || !st || st.STATE !== 'running') return;
   fl.classList.remove('pg-indet');
-  const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
+  const txt = fetchLine(st.PCT, st.DETAIL || 'starting', null, 'ota');
   // Keep the bar visible even at 0% so a running fetch is always recognizable.
   setPct(fl, Math.max(2, Number(st.PCT) || 0), txt);
 }
 
 async function fetchOta(silent, force) {
-  fetchEtaPrev = null;
+  delete fetchEtaPrev.ota;
   const gen = ++otaFetchGen;
   busy(true);
   window.__otaFetching = true;
@@ -356,7 +362,7 @@ async function showOtaProgress(arg) {
   const name = s.NAME || (arg && arg.name) || '';
   setPct(otaProgress, s.PCT, t('otaProgress', s.PCT || '0',
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
-    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0));
+    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'ota'));
   if (s.STATE === 'running') {
     otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
   } else if (s.STATE === 'done') {
@@ -402,8 +408,7 @@ async function downloadOta() {
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
     sayT('otaStarted', 'ok', name);
-    dlLastTs = 0;
-    dlLastGot = -1;
+    delete dlStats.ota;
     otaPollFail = 0;
     showOtaProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
@@ -496,7 +501,7 @@ async function waitLosFetch(show, isStale) {
 
 function showLosFetchBar(st) {
   if (!st || st.STATE !== 'running') return;
-  const txt = fetchLine(st.PCT, st.DETAIL || 'starting');
+  const txt = fetchLine(st.PCT, st.DETAIL || 'starting', null, 'los');
   const fl = document.getElementById('losFetchLine');
   if (fl) {
     fl.classList.remove('pg-indet');
@@ -505,7 +510,7 @@ function showLosFetchBar(st) {
 }
 
 async function fetchLos(silent) {
-  fetchEtaPrev = null;
+  delete fetchEtaPrev.los;
   const gen = ++losFetchGen;
   busy(true);
   window.__losFetching = true;
@@ -565,7 +570,7 @@ async function showLosProgress(arg) {
   const name = s.NAME || (arg && arg.name) || '';
   setPct(losProgress, s.PCT, t('otaProgress', s.PCT || '0',
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
-    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0));
+    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'los'));
   if (s.STATE === 'running') {
     losTimer = setTimeout(() => showLosProgress(arg), 1000);
   } else if (s.STATE === 'done') {
@@ -609,8 +614,7 @@ async function downloadLos() {
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
     sayT('otaStarted', 'ok', name);
-    dlLastTs = 0;
-    dlLastGot = -1;
+    delete dlStats.los;
     losPollFail = 0;
     showLosProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }

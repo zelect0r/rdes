@@ -124,7 +124,7 @@ async function showLosupdProgress() {
       const pct = Number(st.PCT) || 0;
       const size = Number(st.SIZE) || 0;
       const phase = otaPhase(String(st.DETAIL || ''));
-      const eta = size > 0 ? etaLine((pct / 100) * size, size) : '';
+      const eta = size > 0 ? etaLine((pct / 100) * size, size, 'losupd') : '';
       setPct(losupdProgress, pct, (phase ? phase + ' · ' : '') +
         t('sysupdRunning', String(pct)) + eta);
       await sleepMs(1000);
@@ -176,6 +176,10 @@ async function showLosupdProgress() {
     losupdProgress.textContent = t('losupdIdle');
     await sleepMs(1000);
   }
+  // Poll budget exhausted while the backend still reported running. Leave a
+  // clean state (no stale Cancel button, no stuck resume guard).
+  losupdRunning = false;
+  btnLosupdCancel.hidden = true;
 }
 
 async function losupdCheck(path) {
@@ -226,8 +230,7 @@ async function flashLosupd() {
     losupdRunning = true;
     btnLosupdCancel.hidden = false;
     losupdButtons('');
-    dlLastTs = 0;
-    dlLastGot = -1;
+    delete dlStats.losupd;
     losupdProgress.textContent = t('sysupdRunning', '0');
     sayT('sysupdStarted', 'ok');
     losupdTimer = setTimeout(() => showLosupdProgress(), 500);

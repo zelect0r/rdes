@@ -53,7 +53,7 @@ async function showRdesUpdProgress(arg) {
   }
   setPct(rdesUpdProgress, s.PCT, t('otaProgress', s.PCT || '0',
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
-    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0));
+    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'rdes'));
   if (s.STATE === 'running') {
     rdesUpdTimer = setTimeout(() => showRdesUpdProgress(arg), 1000);
   } else if (s.STATE === 'cancelled') {
@@ -91,8 +91,7 @@ async function downloadRdesUpd() {
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
     sayT('otaStarted', 'ok', name);
-    dlLastTs = 0;
-    dlLastGot = -1;
+    delete dlStats.rdes;
     rdesUpdPollFail = 0;
     setPct(rdesUpdProgress, 0, t('otaProgress', '0', '0', otaMiB(size), name));
     showRdesUpdProgress({ name, size });

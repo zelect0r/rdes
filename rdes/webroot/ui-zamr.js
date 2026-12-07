@@ -93,6 +93,7 @@ const zamrLog = document.getElementById('zamrLog');
 const btnZamrReboot = document.getElementById('btnZamrReboot');
 let zamrTimer = null;
 let zamrPoll = 0;
+let zamrPollFail = 0;
 async function showZamrProgress() {
   let s = {};
   try {
@@ -102,8 +103,18 @@ async function showZamrProgress() {
     const nm = s.NAME || '';
     setPct(document.getElementById('zamrProgress'), pct,
       t('otaProgress', String(pct), otaMiB(s.GOT), otaMiB(s.TOTAL || 0), nm) +
-      etaLine(Number(s.GOT) || 0, Number(s.TOTAL || 0)));
-  } catch (e) { /* keep polling */ }
+      etaLine(Number(s.GOT) || 0, Number(s.TOTAL || 0), 'zamr'));
+    zamrPollFail = 0;
+  } catch (e) {
+    if (++zamrPollFail >= 5) {
+      const zp = document.getElementById('zamrProgress');
+      setProgState(zp, 'err');
+      zp.textContent = t('zamrTimeout');
+      hideElSoon(zp);
+      sayRaw(localizeOut(String(e.message || e)), 'err');
+      return;
+    }
+  }
   if (s.STATE === 'running') {
     zamrTimer = setTimeout(showZamrProgress, 1000);
     return;

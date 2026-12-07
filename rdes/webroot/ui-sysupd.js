@@ -139,7 +139,7 @@ async function showSysupdProgress() {
       const pct = Number(st.PCT) || 0;
       const size = Number(st.SIZE) || 0;
       const phase = otaPhase(String(st.DETAIL || ''));
-      const eta = size > 0 ? etaLine((pct / 100) * size, size) : '';
+      const eta = size > 0 ? etaLine((pct / 100) * size, size, 'sysupd') : '';
       setPct(sysupdProgress, pct, (phase ? phase + ' · ' : '') +
         t('sysupdRunning', String(pct)) + eta);
       await sleepMs(1000);
@@ -191,6 +191,10 @@ async function showSysupdProgress() {
     sysupdProgress.textContent = t('sysupdIdle');
     await sleepMs(1000);
   }
+  // Poll budget exhausted while the backend still reported running. Leave a
+  // clean state (no stale Cancel button, no stuck resume guard).
+  sysupdRunning = false;
+  btnSysupdCancel.hidden = true;
 }
 
 // Read only pre-check. Shows the security patch level of the selected ZIP
@@ -250,8 +254,7 @@ async function flashSysupd() {
     sysupdRunning = true;
     btnSysupdCancel.hidden = false;
     sysupdButtons('');
-    dlLastTs = 0;
-    dlLastGot = -1;
+    delete dlStats.sysupd;
     sysupdProgress.textContent = t('sysupdRunning', '0');
     sayT('sysupdStarted', 'ok');
     sysupdTimer = setTimeout(() => showSysupdProgress(), 500);

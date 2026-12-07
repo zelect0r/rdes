@@ -139,7 +139,7 @@ async function waitGappsFetch() {
     if (st.STATE === 'failed') throw new Error(t('gappsFetchFail'));
     if (st.DETAIL && st.DETAIL !== 'idle') {
       setPct(gappsProgress, st.PCT,
-        fetchLine(st.PCT, st.DETAIL, t('gappsFetching')));
+        fetchLine(st.PCT, st.DETAIL, t('gappsFetching'), 'gapps'));
     }
     await new Promise(r => setTimeout(r, 500));
   }
@@ -206,7 +206,7 @@ function renderGappsPackages() {
 
 let gappsFetchGen = 0;
 async function fetchGapps(silent) {
-  fetchEtaPrev = null;
+  delete fetchEtaPrev.gapps;
   const gen = ++gappsFetchGen;
   resetGappsList();
   busy(true);
@@ -276,7 +276,7 @@ async function showGappsProgress(arg) {
   const name = s.NAME || (arg && arg.name) || '';
   setPct(gappsProgress, s.PCT, t('otaProgress', s.PCT || '0',
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
-    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0));
+    etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'gapps'));
   if (s.STATE === 'running') {
     gappsTimer = setTimeout(() => showGappsProgress(arg), 1000);
   } else if (s.STATE === 'done') {
@@ -326,8 +326,7 @@ async function downloadGapps() {
     const name = (raw.match(/NAME=([^\s]+)/) || [])[1] || '';
     const size = (raw.match(/SIZE=(\d+)/) || [])[1] || '0';
     sayT('otaStarted', 'ok', name);
-    dlLastTs = 0;
-    dlLastGot = -1;
+    delete dlStats.gapps;
     gappsPollFail = 0;
     showGappsProgress({ name, size });
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
