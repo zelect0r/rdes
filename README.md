@@ -910,20 +910,47 @@ the last output line.
 ## How it works
 
 <p align="center">
-  <img src="rdes/screenshots/Screenshot_20261205-130936_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131034_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131045_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131052_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131058_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131109_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131119_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131255_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131322_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131355_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131406_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131417_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131433_APatch.png" alt="rdes WebUI - screenshot" width="240">
-  <img src="rdes/screenshots/Screenshot_20261205-131444_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261130-023914_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-102920_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-104456_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141747_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141755_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141803_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141817_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141822_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141834_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141845_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141911_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141916_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-141924_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142028_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142033_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142049_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142053_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142112_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142138_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142226_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142257_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142322_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142324_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142341_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142359_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142415_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142439_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142443_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142446_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142514_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142527_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142600_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142611_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142617_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142628_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-142638_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-163753_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-164745_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-165923_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-171404_APatch.png" alt="rdes WebUI - screenshot" width="240">
+  <img src="rdes/screenshots/Screenshot_20261207-171503_APatch.png" alt="rdes WebUI - screenshot" width="240">
   <img src="rdes/screenshots/photo_2026-11-30_09-00-20.jpg" alt="rdes WebUI - screenshot" width="240">
 </p>
 
