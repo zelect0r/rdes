@@ -9,7 +9,7 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
-### Round 10 audit fixes
+### v2.6.0: recovery detection fixes, updater reliability and faster scans
 
 - Lock reclaim now also detects locks from a previous boot (boot age check), so
   a PID reused by an unrelated process after a reboot can never hold a lock
@@ -32,6 +32,21 @@ assets.
   (OTA/LOS/GApps/rdes); hook-update renders the decoded worker log instead of
   raw base64; downloads are no longer blocked when the free-space probe failed
   (unknown space now passes the check).
+- Recovery: renamed images are accepted by content, but only OrangeFox/TWRP
+  signatures pass - a boot image can never be flashable as a recovery; a
+  patched boot signature (KernelPatch/Magisk/KernelSU) wins over any recovery
+  marker, so a boot image containing `twrp`/`orangefox` strings is identified
+  as Boot, never TWRP/OrangeFox; valid Android images without a recovery
+  signature are classified as Boot; the whole-image `recovery` string search
+  was removed. The signature scan now uses fixed strings instead of regex:
+  regex grep over a 100 MiB image took ~17 s per file on device and hung the
+  WebUI, fixed strings take ~0.3 s.
+- System Updater: the worker re-reads the client log after it exits, so a late
+  `UPDATED_NEED_REBOOT` line is not missed (a false failed/kSuccess state was
+  reported when the poll loop just missed the final line); the boot flash used
+  a global device variable that `boot_is_patched()` inside the diff capture
+  rewrote to the active slot - the flash now targets the OTA slot, so root
+  survives the reboot into the slot that received the update.
 
 ### Round 9 audit fixes
 
@@ -365,7 +380,7 @@ assets.
   expensive boot-state scan is cached for 15 seconds (invalidated on every
   boot flash).
 - The WebUI header shows the module version and build date
-  (`rdes-v2.5.0 - Build 20261207`).
+  (`rdes-v2.6.0 - Build 20261207`).
 - Extended the **Instructions** section with blocks for the Event Timeline,
   System Diff, Backup Manager, Mirror and Pre-Flash Check, translated in all
   23 languages.
@@ -756,7 +771,7 @@ assets.
 
 - Status reports slot, boot state, images, magic checks, ZIP, ORS, encryption,
   hook and pending state; the header shows the module version and build date
-  (`rdes-v2.5.0 - Build 20261207`).
+  (`rdes-v2.6.0 - Build 20261207`).
 - Language button (top right) with 23 languages, system-language default,
   manual choice and Arabic RTL. Mode button (Dark, Light, AMOLED) and accent
   button (16 Material-3-derived colors) with local persistence.
@@ -840,7 +855,7 @@ Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
 
 ## Installation
 
-1. Download the module ZIP from the latest release (for example `rdes-v2.5.zip`).
+1. Download the module ZIP from the latest release (for example `rdes-v2.6.zip`).
 2. Install it in APatch (or another root manager that supports Magisk-style modules).
    `customize.sh` sets the executable bits on the helper scripts and OrangeFox hook updater.
 3. Reboot, then open the module WebUI.
