@@ -1930,8 +1930,8 @@ sysupd_boot_run() {
     sysupd_log "boot refused: target slot $S is the active slot"
     payload_fail "SYSUPD_WRONG_SLOT"
   fi
-  B=/dev/block/by-name/boot_$S
-  [ -e "$B" ] || payload_fail "SYSUPD_BOOT_DEV_MISSING"
+  _BDEV=/dev/block/by-name/boot_$S
+  [ -e "$_BDEV" ] || payload_fail "SYSUPD_BOOT_DEV_MISSING"
   IMG=${1:-}
   if [ -n "$IMG" ]; then
     case "$IMG" in
@@ -1952,30 +1952,30 @@ sysupd_boot_run() {
   [ -n "$IMG" ] && [ -f "$IMG" ] || payload_fail "SYSUPD_NO_BOOT"
   magic_ok "$IMG" || payload_fail "SYSUPD_BOOT_INVALID"
   _VA=$(slot)
-  sysupd_log "boot start slot=$S active=${_VA#_} src=$IMG dev=$B"
-  if blk_setrw "$B"; then
-    sysupd_log "boot setrw ok dev=$B"
+  sysupd_log "boot start slot=$S active=${_VA#_} src=$IMG dev=$_BDEV"
+  if blk_setrw "$_BDEV"; then
+    sysupd_log "boot setrw ok dev=$_BDEV"
   else
-    sysupd_log "boot setrw fail dev=$B"
+    sysupd_log "boot setrw fail dev=$_BDEV"
   fi
   mkdir -p "$SU_WORK" 2>/dev/null || :
   _DDERR=$SU_WORK/dd-err.$$
   sysdiff_capture >/dev/null 2>&1 || :
-  if ! dd if="$IMG" of="$B" bs=4M 2>"$_DDERR"; then
+  if ! dd if="$IMG" of="$_BDEV" bs=4M 2>"$_DDERR"; then
     sleep 2
-    if ! dd if="$IMG" of="$B" bs=4M 2>"$_DDERR"; then
-      sysupd_log "boot FAIL dd slot=$S src=$IMG dev=$B err=$(tr '\n' ' ' < "$_DDERR" 2>/dev/null | head -c 200)"
+    if ! dd if="$IMG" of="$_BDEV" bs=4M 2>"$_DDERR"; then
+      sysupd_log "boot FAIL dd slot=$S src=$IMG dev=$_BDEV err=$(tr '\n' ' ' < "$_DDERR" 2>/dev/null | head -c 200)"
       rm -f "$_DDERR" 2>/dev/null
       payload_fail "SYSUPD_BOOT_DD_FAILED"
     fi
   fi
   rm -f "$_DDERR" 2>/dev/null
   sync
-  if ! _VB=$(verify_write "$IMG" "$B"); then
-    sysupd_log "boot FAIL verify slot=$S src=$IMG dev=$B"
+  if ! _VB=$(verify_write "$IMG" "$_BDEV"); then
+    sysupd_log "boot FAIL verify slot=$S src=$IMG dev=$_BDEV"
     payload_fail "SYSUPD_BOOT_VERIFY"
   fi
-  sysupd_log "boot OK slot=$S src=$IMG dev=$B sha=$_VB"
+  sysupd_log "boot OK slot=$S src=$IMG dev=$_BDEV sha=$_VB"
   rm -f "$ROOT/.boot-state-cache" 2>/dev/null
   say "OK_SYSUPD_BOOT:$S:$IMG"
 }
@@ -2543,6 +2543,23 @@ sysupd_worker() {
     timeline_log ${SU_LOG_LABEL:-ota} apply cancelled
     sysupd_status cancelled 0 cancelled "$_TARGET"
     return 0
+  fi
+  # The client may exit right after printing its final status line, so the
+  # last in-loop poll can miss it. Re-read the log once after the client is
+  # gone to catch a late UPDATED_NEED_REBOOT / error line.
+  if [ "$_RESULT" != ok ]; then
+    _FIN=$(grep 'onStatusUpdate' "$SU_LOG" 2>/dev/null | tail -1)
+    if [ -n "$_FIN" ]; then
+      case "$_FIN" in
+        *UPDATED_NEED_REBOOT*) _RESULT=ok ;;
+        *REPORTING_ERROR_EVENT*|*ATTEMPTING_ROLLBACK*) _RESULT=fail ;;
+      esac
+      _FC=$(printf '%s\n' "$_FIN" | sed -n 's/.*(\([0-9][0-9]*\)), *[0-9.]*).*/\1/p')
+      case "$_FC" in
+        6) _RESULT=ok ;;
+        7|8) _RESULT=fail ;;
+      esac
+    fi
   fi
   if [ "$_RESULT" != ok ]; then
     _ERR=$(sed -n 's/.*onPayloadApplicationComplete(ErrorCode::\([A-Za-z0-9_]*\).*/\1/p' "$SU_LOG" 2>/dev/null | tail -1)
