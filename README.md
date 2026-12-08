@@ -11,9 +11,9 @@ assets.
 
 ### v2.7.0: round-11 and round-12 audit fixes
 
-The audit fixes from round 11 and round 12: hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Round 11 and Round 12 sections below for details.
+Hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Round 11 and Round 12 sections below for details.
 
-### Round 12 audit fixes
+### audit fixes
 
 - Partition writes (recovery reflash, flash-both, sysupd recovery/boot) are now serialized by a shared flash lock, so two write actions can never run concurrently.
 - Locks: `lock_acquire` verifies the directory inode both before and after writing the PID (a steal between mkdir and the PID write can no longer hand one lock to two owners, and the error path only ever removes its own stale copy); `lock_release` refuses to delete a lock whose PID is not its own (or already dead).
