@@ -24,17 +24,17 @@ btnGappsSchedule.onclick = () => {
   target.setHours(h, m, 0, 0);
   let delta = target.getTime() - now.getTime();
   if (delta < 0) delta += 86400000;
-  localStorage.setItem('rdes.gapps.schedule', val);
+  lsSet('rdes.gapps.schedule', val);
   if (gappsScheduleTimer) { clearTimeout(gappsScheduleTimer); gappsScheduleTimer = null; }
   gappsScheduleTimer = setTimeout(() => {
-    localStorage.removeItem('rdes.gapps.schedule');
+    lsDel('rdes.gapps.schedule');
     sayT('scheduleSet', 'ok', val);
     downloadGapps();
   }, delta);
   sayT('scheduleSet', 'ok', val);
 };
 (function () {
-  const saved = localStorage.getItem('rdes.gapps.schedule');
+  const saved = lsGet('rdes.gapps.schedule');
   if (!saved) return;
   const [h, m] = saved.split(':').map(Number);
   const now = new Date();
@@ -43,7 +43,7 @@ btnGappsSchedule.onclick = () => {
   let delta = target.getTime() - now.getTime();
   if (delta < 0) delta += 86400000;
   gappsScheduleTimer = setTimeout(() => {
-    localStorage.removeItem('rdes.gapps.schedule');
+    lsDel('rdes.gapps.schedule');
     downloadGapps();
   }, delta);
 })();
@@ -290,7 +290,7 @@ async function showGappsProgress(arg) {
     document.getElementById('btnGappsCancel').hidden = true;
     setProgState(gappsProgress, 'err');
     hideElSoon(gappsProgress);
-    sayT('otaCancelled', 'ok', name);
+    sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
     document.getElementById('btnGappsCancel').hidden = true;
     setProgState(gappsProgress, 'err');

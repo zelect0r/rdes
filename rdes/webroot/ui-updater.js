@@ -17,7 +17,7 @@ async function fetchRdesUpd(silent) {
       const o = document.createElement('option');
       o.value = String(i + 1);
       o.textContent = r.version + ' · ' + (r.date || '?') + ' · ' +
-                      otaMiB(r.size) + ' MB';
+                      otaMiB(r.size) + ' MiB';
       o.dataset.mib = String(Math.round(r.size / 1048576));
       rdesUpdRel.appendChild(o);
     });

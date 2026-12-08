@@ -117,9 +117,21 @@ async function showZamrProgress() {
     }
   }
   if (s.STATE === 'running') {
+    if (++zamrPoll >= 600) {
+      const zp = document.getElementById('zamrProgress');
+      clearTimeout(zamrTimer);
+      zamrTimer = null;
+      zamrPoll = 0;
+      setProgState(zp, 'err');
+      zp.textContent = t('zamrTimeout');
+      hideElSoon(zp);
+      sayRaw(localizeOut(t('zamrTimeout')), 'err');
+      return;
+    }
     zamrTimer = setTimeout(showZamrProgress, 1000);
     return;
   }
+  zamrPoll = 0;
   // Only at the end: read the install log once.
   try {
     const rawL = payloadMsg(await execRoot(HELPER + ' zamr-log'));

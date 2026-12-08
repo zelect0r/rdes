@@ -61,7 +61,7 @@ const tlSel = document.getElementById('tlFilter');
 tlTypes.forEach(tp => { const o = document.createElement('option'); o.value = tp; o.textContent = tp; tlSel.appendChild(o); });
 tlSel.onchange = () => loadTimeline(true);
 document.getElementById('btnTimelineClear').onclick = async () => {
-  if (!await ask(t('timelineTitle'), 'Clear the event timeline?', t('confirm'))) return;
+  if (!await ask(t('timelineTitle'), t('timelineClearConfirm'), t('confirm'))) return;
   busy(true);
   try { payloadMsg(await execRoot(HELPER + ' timeline clear')); sayRaw(t('okTimelineCleared'), 'ok'); loadTimeline(true); }
   catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
@@ -102,7 +102,7 @@ document.getElementById('btnDiff').onclick = runDiff;
 // --- Backup Manager: read-only inventory ------------------------------------
 function fmtSize(bytes) {
   const b = Number(bytes) || 0;
-  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MiB';
   if (b >= 1024) return Math.round(b / 1024) + ' KB';
   return b + ' B';
 }
@@ -195,10 +195,10 @@ async function loadMirrors(provider, silent, probe) {
   // Do not touch a line that is currently owned by an active download/fetch
   // poll, so mirror probing cannot overwrite or hide progress.
   const pollActive = () => provider === 'gapps'
-    ? (typeof gappsTimer !== 'undefined' && !!gappsTimer)
+    ? ((typeof gappsTimer !== 'undefined' && !!gappsTimer) || window.__gappsFetching)
     : provider === 'los'
-      ? (typeof losTimer !== 'undefined' && !!losTimer)
-      : (typeof otaTimer !== 'undefined' && !!otaTimer);
+      ? ((typeof losTimer !== 'undefined' && !!losTimer) || window.__losFetching)
+      : ((typeof otaTimer !== 'undefined' && !!otaTimer) || window.__otaFetching);
   if (line && probe && !pollActive()) {
     line.style.display = '';
     line.classList.remove('pg-ok', 'pg-err');
@@ -239,7 +239,7 @@ async function loadMirrors(provider, silent, probe) {
 }
 document.getElementById('otaEntry').onchange = () => loadMirrors('ota', true, true);
 document.getElementById('losEntry').onchange = () => loadMirrors('los', true, true);
-document.getElementById('gappsVariant').onchange = () => loadMirrors('gapps', true, true);
+document.getElementById('gappsVariant').addEventListener('change', () => loadMirrors('gapps', true, true));
 document.getElementById('btnOtaMirrors').onclick = () => loadMirrors('ota', false, true);
 document.getElementById('btnLosMirrors').onclick = () => loadMirrors('los', false, true);
 document.getElementById('btnGappsMirrors').onclick = () => loadMirrors('gapps', false, true);
@@ -248,15 +248,15 @@ document.getElementById('btnGappsMirrors').onclick = () => loadMirrors('gapps', 
 let rdesAutoUpdTimer = null;
 async function autoCheckRdesUpdate() {
   const now = Date.now();
-  const last = Number(localStorage.getItem('rdes.autoupd.last') || 0);
+  const last = Number(lsGet('rdes.autoupd.last') || 0);
   if (last && now - last < 3600000) return;
   try {
     const raw = payloadMsg(await execRoot(HELPER + ' update-check'));
     const r = parseKv(raw);
-    localStorage.setItem('rdes.autoupd.last', String(now));
+    lsSet('rdes.autoupd.last', String(now));
     if (r.UPDATE !== 'yes' || !r.LATEST) return;
-    if (localStorage.getItem('rdes.autoupd.notified') === r.LATEST) return;
-    localStorage.setItem('rdes.autoupd.notified', r.LATEST);
+    if (lsGet('rdes.autoupd.notified') === r.LATEST) return;
+    lsSet('rdes.autoupd.notified', r.LATEST);
     const note = document.getElementById('rdesAutoUpdNote');
     if (note) {
       note.hidden = false;

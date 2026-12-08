@@ -309,7 +309,9 @@ async function cancelSysupd() {
     payloadMsg(await execRoot(HELPER + ' sysupd-cancel'));
     sysupdRunning = false;
     btnSysupdCancel.hidden = true;
+    setProgState(sysupdProgress, 'err');
     sysupdProgress.textContent = t('sysupdCancelled');
+    hideElSoon(sysupdProgress);
     sayT('sysupdCancelled', 'ok');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
 }

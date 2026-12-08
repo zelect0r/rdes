@@ -22,17 +22,17 @@ btnOtaSchedule.onclick = () => {
   target.setHours(h, m, 0, 0);
   let delta = target.getTime() - now.getTime();
   if (delta < 0) delta += 86400000;
-  localStorage.setItem('rdes.ota.schedule', val);
+  lsSet('rdes.ota.schedule', val);
   if (otaScheduleTimer) { clearTimeout(otaScheduleTimer); otaScheduleTimer = null; }
   otaScheduleTimer = setTimeout(() => {
-    localStorage.removeItem('rdes.ota.schedule');
+    lsDel('rdes.ota.schedule');
     sayT('scheduleSet', 'ok', val);
     downloadOta();
   }, delta);
   sayT('scheduleSet', 'ok', val);
 };
 (function () {
-  const saved = localStorage.getItem('rdes.ota.schedule');
+  const saved = lsGet('rdes.ota.schedule');
   if (!saved) return;
   const [h, m] = saved.split(':').map(Number);
   const now = new Date();
@@ -41,7 +41,7 @@ btnOtaSchedule.onclick = () => {
   let delta = target.getTime() - now.getTime();
   if (delta < 0) delta += 86400000;
   otaScheduleTimer = setTimeout(() => {
-    localStorage.removeItem('rdes.ota.schedule');
+    lsDel('rdes.ota.schedule');
     downloadOta();
   }, delta);
 })();
@@ -68,17 +68,17 @@ btnLosSchedule.onclick = () => {
   target.setHours(h, m, 0, 0);
   let delta = target.getTime() - now.getTime();
   if (delta < 0) delta += 86400000;
-  localStorage.setItem('rdes.los.schedule', val);
+  lsSet('rdes.los.schedule', val);
   if (losScheduleTimer) { clearTimeout(losScheduleTimer); losScheduleTimer = null; }
   losScheduleTimer = setTimeout(() => {
-    localStorage.removeItem('rdes.los.schedule');
+    lsDel('rdes.los.schedule');
     sayT('scheduleSet', 'ok', val);
     downloadLos();
   }, delta);
   sayT('scheduleSet', 'ok', val);
 };
 (function () {
-  const saved = localStorage.getItem('rdes.los.schedule');
+  const saved = lsGet('rdes.los.schedule');
   if (!saved) return;
   const [h, m] = saved.split(':').map(Number);
   const now = new Date();
@@ -87,7 +87,7 @@ btnLosSchedule.onclick = () => {
   let delta = target.getTime() - now.getTime();
   if (delta < 0) delta += 86400000;
   losScheduleTimer = setTimeout(() => {
-    localStorage.removeItem('rdes.los.schedule');
+    lsDel('rdes.los.schedule');
     downloadLos();
   }, delta);
 })();
@@ -157,16 +157,16 @@ function etaLine(got, total, key) {
   }
   st.ts = now;
   st.got = got;
-  if (!(speed > 0)) return '';
-  const rem = Math.max(0, (total || 0) - (got || 0));
+  if (!(total > 0) || !(speed > 0)) return '';
+  const rem = Math.max(0, total - got);
   const eta = Math.round(rem / speed);
   const etaS = eta <= 0 ? '0s'
     : (eta >= 3600
        ? Math.floor(eta / 3600) + 'h ' + Math.floor((eta % 3600) / 60) + 'm'
        : eta >= 60
-         ? Math.floor(eta / 60) + 'm ' + Math.max(1, eta % 60) + 's'
+         ? Math.floor(eta / 60) + 'm ' + (eta % 60) + 's'
          : eta + 's');
-  return ' · ' + (speed / 1048576).toFixed(1) + ' MB/s · ' + t('eta', etaS);
+  return ' · ' + (speed / 1048576).toFixed(1) + ' MiB/s · ' + t('eta', etaS);
 }
 
 // Fetch progress ETA: derive a percent-per-second rate from poll intervals and
@@ -190,7 +190,7 @@ function fetchEta(pct, key) {
         : secs >= 3600
           ? Math.floor(secs / 3600) + 'h ' + Math.floor((secs % 3600) / 60) + 'm'
           : secs >= 60
-            ? Math.floor(secs / 60) + 'm ' + Math.max(1, secs % 60) + 's'
+            ? Math.floor(secs / 60) + 'm ' + (secs % 60) + 's'
             : secs + 's';
       rem = ' · ' + t('eta', etaS);
     }
@@ -323,7 +323,7 @@ async function fetchOta(silent, force) {
       const o = document.createElement('option');
       o.value = String(i + 1);
       o.textContent = e.filename + ' · v' + (e.version || '?') +
-                      ' · ' + otaMiB(e.size) + ' MB' +
+                      ' · ' + otaMiB(e.size) + ' MiB' +
                       (e.buildtype === 'SourceForge' ? ' · [SF]' : '');
       o.dataset.mib = String(Math.round(e.size / 1048576));
       otaEntry.appendChild(o);
@@ -348,6 +348,7 @@ async function fetchOta(silent, force) {
 }
 
 let otaPollFail = 0;
+let otaIdle = 0;
 async function showOtaProgress(arg) {
   if (otaTimer) { clearTimeout(otaTimer); otaTimer = null; }
   let raw;
@@ -364,20 +365,25 @@ async function showOtaProgress(arg) {
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
     etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'ota'));
   if (s.STATE === 'running') {
+    otaIdle = 0;
     document.getElementById('btnOtaCancel').hidden = false;
     otaTimer = setTimeout(() => showOtaProgress(arg), 1000);
   } else if (s.STATE === 'done') {
+    otaIdle = 0;
     document.getElementById('btnOtaCancel').hidden = true;
     setPct(otaProgress, 100, t('otaDone', name));
     setProgState(otaProgress, 'ok');
     hideElSoon(otaProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    otaIdle = 0;
     document.getElementById('btnOtaCancel').hidden = true;
     setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
-    sayT('otaCancelled', 'ok', name);
+    sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
+    if (++otaIdle < 3) { otaTimer = setTimeout(() => showOtaProgress(arg), 1000); return; }
+    otaIdle = 0;
     document.getElementById('btnOtaCancel').hidden = true;
     setProgState(otaProgress, 'err');
     hideElSoon(otaProgress);
@@ -540,7 +546,7 @@ async function fetchLos(silent) {
       const o = document.createElement('option');
       o.value = String(i + 1);
       o.textContent = e.filename + ' · Android ' + (e.version || '?') +
-                      ' · ' + otaMiB(e.size) + ' MB';
+                      ' · ' + otaMiB(e.size) + ' MiB';
       o.dataset.mib = String(Math.round(e.size / 1048576));
       losEntry.appendChild(o);
     });
@@ -563,6 +569,7 @@ async function fetchLos(silent) {
 }
 
 let losPollFail = 0;
+let losIdle = 0;
 async function showLosProgress(arg) {
   if (losTimer) { clearTimeout(losTimer); losTimer = null; }
   let raw;
@@ -579,20 +586,25 @@ async function showLosProgress(arg) {
     otaMiB(s.GOT), otaMiB(s.TOTAL || (arg && arg.size)), name) +
     etaLine(Number(s.GOT) || 0, Number(s.TOTAL || (arg && arg.size)) || 0, 'los'));
   if (s.STATE === 'running') {
+    losIdle = 0;
     document.getElementById('btnLosCancel').hidden = false;
     losTimer = setTimeout(() => showLosProgress(arg), 1000);
   } else if (s.STATE === 'done') {
+    losIdle = 0;
     document.getElementById('btnLosCancel').hidden = true;
     setPct(losProgress, 100, t('otaDone', name));
     setProgState(losProgress, 'ok');
     hideElSoon(losProgress);
     sayT('otaDone', 'ok', name);
   } else if (s.STATE === 'cancelled') {
+    losIdle = 0;
     document.getElementById('btnLosCancel').hidden = true;
     setProgState(losProgress, 'err');
     hideElSoon(losProgress);
-    sayT('otaCancelled', 'ok', name);
+    sayT('otaCancelled', 'ok');
   } else if (s.STATE === 'idle') {
+    if (++losIdle < 3) { losTimer = setTimeout(() => showLosProgress(arg), 1000); return; }
+    losIdle = 0;
     document.getElementById('btnLosCancel').hidden = true;
     setProgState(losProgress, 'err');
     hideElSoon(losProgress);

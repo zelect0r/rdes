@@ -312,19 +312,20 @@ lock_acquire() {
   if mv "$_LK" "$_STALE" 2>/dev/null; then
     if mkdir "$_LK" 2>/dev/null; then
       _INODE=$(stat -c %i "$_LK" 2>/dev/null)
-      if printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
-        # Verify we still own the fresh lock directory. Between mkdir and here
-        # a contender may have moved our directory away (mv-steal); never delete
-        # a foreign live lock in that case - back off and clean only our own
-        # stale copy.
-        if [ -n "$_INODE" ] && \
-          [ "$(stat -c %i "$_LK" 2>/dev/null)" = "$_INODE" ]; then
-          rm -rf "$_STALE" 2>/dev/null
-          return 0
-        fi
-      else
-        rm -rf "$_LK" 2>/dev/null
+      # We own this new directory unless a contender stole it between mkdir and
+      # here (mv-steal). Write the PID and verify we still hold the same
+      # directory; never delete a foreign lock - back off and clean only our
+      # own stale copy.
+      if [ -n "$_INODE" ] && printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null \
+        && [ "$(stat -c %i "$_LK" 2>/dev/null)" = "$_INODE" ] \
+        && [ "$(cat "$_LK/pid" 2>/dev/null)" = "$$" ]; then
+        rm -rf "$_STALE" 2>/dev/null
+        return 0
       fi
+      # Do not rm -rf $_LK here: if we lost the race (mv-steal) the directory
+      # may belong to another holder now. Only our own stale copy is removed.
+      rm -rf "$_STALE" 2>/dev/null
+      return 1
     fi
     rm -rf "$_STALE" 2>/dev/null
   fi
@@ -332,7 +333,14 @@ lock_acquire() {
 }
 
 lock_release() {
-  rm -rf "$ROOT/.lock-$1" 2>/dev/null
+  _LK="$ROOT/.lock-$1"
+  _P=$(cat "$_LK/pid" 2>/dev/null); case "$_P" in ''|*[!0-9]*) _P=0 ;; esac
+  # Only remove the lock when we own it or its recorded PID is dead. Never
+  # delete a foreign live lock (double ownership would leave the other holder
+  # with a removed lock directory).
+  if [ "$_P" = "$$" ] || ! kill -0 "$_P" 2>/dev/null; then
+    rm -rf "$_LK" 2>/dev/null
+  fi
   rm -rf "$ROOT/.lock-$1.stale."* 2>/dev/null
 }
 
@@ -372,7 +380,9 @@ recovery_name_ok() {
 # "recovery"). Finally, a name-based accept covers slot backups and custom
 # builds whose content scan cannot produce a strong signature.
 recovery_candidate_ok() {
-  _ET=$(recovery_identify "$1" 2>/dev/null) || _ET=Unknown
+  # Identify must succeed (Android magic) for a candidate; without it the file
+  # is not even a valid Android image, so no name-based fallback applies.
+  _ET=$(recovery_identify "$1" 2>/dev/null) || return 1
   [ "$_ET" = Boot ] && return 1
   case "$_ET" in
     OrangeFox|TWRP) return 0 ;;
@@ -553,8 +563,9 @@ EOF
   # leaves a staged restore that would re-enable root on the next recovery boot.
   printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || {
     # The refresh path must keep an already-pending restore armed; only the
-    # disable flow may disarm it when the ORS write fails.
-    [ "$_PRESERVE_PENDING" = yes ] || rm -f "$_U/rdes-pending" 2>/dev/null
+    # disable flow may disarm it when the ORS write fails. Also drop any older
+    # ORS file so a stale one cannot reboot the device into recovery later.
+    [ "$_PRESERVE_PENDING" = yes ] || rm -f "$_U/rdes-pending" "$_ORS" 2>/dev/null
     return 1
   }
   chmod 0644 "$_ORS" 2>/dev/null
@@ -571,7 +582,7 @@ backup_recoveries() {
       _T=$_BASE/recovery_$_S.img
       [ -f "$_T" ] && continue
       mkdir -p "$_BASE" 2>/dev/null || continue
-      _TMP=$_T.tmp
+      _TMP=$_T.tmp.$$
       rm -f "$_TMP" 2>/dev/null
       if dd if="$_P" of="$_TMP" bs=4M 2>/dev/null && magic_ok "$_TMP"; then
         mv "$_TMP" "$_T" 2>/dev/null || rm -f "$_TMP"
@@ -1413,7 +1424,7 @@ mirrors_action() {
     printf 'Official|%s\n' "$_U" > "$ROOT/.mirrors.tmp.$$" 2>/dev/null
   else
     ota_mirror_list "$_P" "$_U" "$_Z" > "$ROOT/.mirrors.tmp.$$" 2>/dev/null
-    cp -f "$ROOT/.mirrors.tmp.$$" "$_CACHE" 2>/dev/null
+    mv -f "$ROOT/.mirrors.tmp.$$" "$_CACHE" 2>/dev/null
   fi
   _N=$(wc -l < "$ROOT/.mirrors.tmp.$$" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
   say_mirrors "$ROOT/.mirrors.tmp.$$" "$_N"
@@ -1699,6 +1710,11 @@ ota_fetch() {
   mv -f "$OTA_CACHE.tmp" "$OTA_CACHE" || return 1
   printf '%s' "$WANT" > "$OTA_BRANCH_SEL" 2>/dev/null
   printf '%s' "$DEV" > "$OTA_SELECTED" 2>/dev/null
+  # Synchronous in-action fetches (list/download/verify) must publish the
+  # final state; otherwise a stale "running" record with a dead PID makes the
+  # WebUI report a failure ~20 s later even though the fetch succeeded.
+  printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
 }
 
 ota_fetch_busy() {
@@ -1881,6 +1897,10 @@ losupd_sources() {
 # SU_WORK, ...), so both the crDroid and the LineageOS sections run the exact
 # same, verified write.
 sysupd_recovery_run() {
+  # All partition writers share one lock so two flashes cannot interleave
+  # writes into the same recovery/boot partition.
+  lock_acquire recovery_flash || payload_fail "BUSY"
+  trap 'lock_release recovery_flash' EXIT
   S=$(sysupd_done_slot) || payload_fail "SYSUPD_NOT_FLASHED"
   _AV=$(slot); _AV=${_AV#_}
   case "$_AV" in a|b) ;; *) _AV= ;; esac
@@ -1940,6 +1960,9 @@ sysupd_recovery_run() {
 
 # Shared post-flash boot write, same pattern as the recovery write.
 sysupd_boot_run() {
+  # All partition writers share one lock (see sysupd_recovery_run).
+  lock_acquire recovery_flash || payload_fail "BUSY"
+  trap 'lock_release recovery_flash' EXIT
   root_kind >/dev/null || payload_fail "SYSUPD_NO_APATCH"
   S=$(sysupd_done_slot) || payload_fail "SYSUPD_NOT_FLASHED"
   _AV=$(slot); _AV=${_AV#_}
@@ -2629,9 +2652,18 @@ sysupd_cancel() {
   _WP=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$SU_STATE" 2>/dev/null)
   [ -n "$_WP" ] && kill -TERM "$_WP" 2>/dev/null
   rm -f "$SU_STAGE" 2>/dev/null
-  timeline_log ${SU_LOG_LABEL:-ota} apply cancelled
-  sysupd_status cancelled 0 cancelled "$(inactive_slot)"
   rm -f "$SU_WORK/client.pid" 2>/dev/null
+  # If the worker already published a successful apply (done marker exists),
+  # do not overwrite it with cancelled: the flash really succeeded. Report the
+  # target from the done marker instead of the now-stale inactive slot.
+  _DONE_SLOT=$(cat "$SU_DONE" 2>/dev/null)
+  if [ -n "$_DONE_SLOT" ]; then
+    timeline_log ${SU_LOG_LABEL:-ota} apply cancelled-after-done target=$_DONE_SLOT
+    sysupd_status done 100 UPDATED_NEED_REBOOT "$_DONE_SLOT"
+  else
+    timeline_log ${SU_LOG_LABEL:-ota} apply cancelled
+    sysupd_status cancelled 0 cancelled "$(inactive_slot)"
+  fi
   say "CANCELLED=1"
 }
 
@@ -2646,6 +2678,7 @@ ota_worker() {
   if [ -f "${OTA_CANCEL_MARK:-$ROOT/.ota-cancelled}" ]; then
     ota_status cancelled 0 0 "$Z" "$N" cancelled
     rm -rf "$OTA_PARTS" 2>/dev/null
+    [ -n "${OTA_LOCK_NAME:-}" ] && lock_release "$OTA_LOCK_NAME"
     return 1
   fi
   ota_status running 0 0 "$Z" "$N" starting || return 1
@@ -2686,6 +2719,21 @@ ota_worker() {
       printf "%d", p
     }')
     ota_status running "$PCT" "$GOT" "$Z" "$N" ranges
+    # A cancel may arrive while curl runs; the marker is the authoritative
+    # signal (TERM can be masked by curl), so check it each iteration.
+    if [ -f "${OTA_CANCEL_MARK:-$ROOT/.ota-cancelled}" ]; then
+      J=0
+      while [ "$J" -lt "$R" ]; do
+        read -r _CPID < "$OTA_PARTS/pid.$J" 2>/dev/null || _CPID=
+        [ -n "$_CPID" ] && kill -TERM "$_CPID" 2>/dev/null
+        J=$((J + 1))
+      done
+      wait 2>/dev/null
+      rm -rf "$OTA_PARTS" 2>/dev/null
+      ota_status cancelled 0 0 "$Z" "$N" cancelled
+      [ -n "${OTA_LOCK_NAME:-}" ] && lock_release "$OTA_LOCK_NAME"
+      return 1
+    fi
     [ "$ALIVE" -eq 0 ] && break
     sleep 1
   done
@@ -2738,6 +2786,10 @@ ota_worker() {
     ota_status done 100 "$Z" "$Z" "$N" size_ok
   fi
   rm -rf "$OTA_PARTS" 2>/dev/null
+  # The download lock is a lease to this worker; release it now that the final
+  # state is published, so PID-reuse can never stale-block the next download.
+  [ -n "${OTA_LOCK_NAME:-}" ] && lock_release "$OTA_LOCK_NAME"
+  return 0
 }
 
 ota_fail_size() {
@@ -2876,6 +2928,9 @@ los_fetch() {
   mv -f "$LOS_CACHE.tmp" "$LOS_CACHE" || return 1
   printf '%s' "$WANT" > "$LOS_BRANCH_SEL" 2>/dev/null
   printf '%s' "$DEV" > "$LOS_SELECTED" 2>/dev/null
+  # See ota_fetch: publish the final state of a synchronous fetch.
+  printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
 }
 
 los_fetch_worker() {
@@ -3279,16 +3334,6 @@ gapps_mind_fetch() {
     "$_NAME" "${_SHA:--}" "$_SIZE" "$_DL" "$_COUNT" "${_PKGJOIN:--}"
 }
 
-gapps_nik_folder_num() {
-  _F="$1"
-  _D=${_F%%-*}
-  _R=${_F#*-}
-  _M=${_R%%-*}
-  _Y=${_R##*-}
-  _MN=$(gapps_month_num "$_M") || return 1
-  printf '%s%s%s' "$_Y" "$_MN" "$_D"
-}
-
 # Release folders for one Android version, newest first (from the GitHub
 # release index plus per-release manifests; no SourceForge HTML needed).
 gapps_nik_releases() {
@@ -3494,6 +3539,10 @@ gapps_ensure() {
   if [ "$_MATCH" -ne 1 ] || ! gapps_cache_ok || [ ! -s "$GAPPS_META" ]; then
     gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL" || return 1
   fi
+  # Synchronous in-action ensure (list/download/verify) must publish the final
+  # state so the WebUI never sees a stale running record with a dead PID.
+  printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null
+  mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
 }
 
 gapps_json() {
@@ -3572,9 +3621,11 @@ gapps_fetch_worker() {
   printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null
   mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
   if gapps_fetch "$_VENDOR" "$_V" "$_A" "$_SEL"; then
-    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null \
+      && mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
   else
-    printf 'STATE=failed PCT=0 DETAIL=GAPPS_FETCH_FAILED PID=%s\n' "$$" > "$GAPPS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=failed PCT=0 DETAIL=GAPPS_FETCH_FAILED PID=%s\n' "$$" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null \
+      && mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
   fi
 }
 
@@ -3846,9 +3897,17 @@ preflash_check() {
       fi
       ;;
     recovery-both)
+      # Slot backups are first-copy stock images and are valid for both slots;
+      # other accepted candidates (OrangeFox/TWRP content) also match both.
       case "${_IMG##*/}" in
-        recovery_a.img|recovery_b.img) _SMATCH=no ;;
-        *) _SMATCH=yes ;;
+        recovery_a.img|recovery_b.img) _SMATCH=yes ;;
+        *)
+          _ET=$(recovery_identify "$_IMG" 2>/dev/null) || _ET=Unknown
+          case "$_ET" in
+            OrangeFox|TWRP) _SMATCH=yes ;;
+            *) _SMATCH=no ;;
+          esac
+          ;;
       esac
       if [ "$_SMATCH" = yes ]; then
         _TGT=/dev/block/by-name/recovery_a,/dev/block/by-name/recovery_b
@@ -3913,7 +3972,10 @@ sysdiff_current() {
 sysdiff_capture() {
   mkdir -p "$ROOT/snap" 2>/dev/null || { say "ERROR: SNAPSHOT_DIR"; exit 1; }
   _TS=$(date '+%s' 2>/dev/null) || _TS=0
+  # Two captures in the same second would overwrite each other; bump the
+  # timestamp until the name is free.
   _F="$ROOT/snap/snap-$_TS"
+  while [ -e "$_F" ]; do _TS=$((_TS + 1)); _F="$ROOT/snap/snap-$_TS"; done
   sysdiff_current > "$_F" 2>/dev/null
   timeline_log diff snapshot saved file=$(basename "$_F")
   say "OK_SNAP:$(basename "$_F")"
@@ -4053,11 +4115,20 @@ backup_inventory() {
     _BF=$1
     [ -f "$_BF" ] || { printf 'unknown|'; return; }
     _BID=$(stat -c '%s:%Y' "$_BF" 2>/dev/null)
-    _BK=$(awk -F '|' -v f="$_BF" -v id="$_BID" '$1==f && $2==id {print $3 "|" $4}' "$ROOT/.cache/inv-boot" 2>/dev/null)
+    _BK=$(awk -F '|' -v f="$_BF" -v id="$_BID" '$1==f && $2==id {print $3 "|" $4; exit}' "$ROOT/.cache/inv-boot" 2>/dev/null)
     [ -n "$_BK" ] && { printf '%s' "$_BK"; return; }
     _K=$(boot_kernel "$_BF")
     _T=$(boot_kind "$_BF")
-    printf '%s|%s|%s|%s\n' "$_BF" "$_BID" "$_T" "$_K" >> "$ROOT/.cache/inv-boot" 2>/dev/null
+    # Rewrite the cache atomically with the new line (dedup by path), like
+    # .sha-cache, so parallel inventories cannot interleave or grow unbounded.
+    if mkdir -p "$ROOT/.cache" 2>/dev/null; then
+      {
+        [ -f "$ROOT/.cache/inv-boot" ] && awk -F '|' -v f="$_BF" '$1 != f' "$ROOT/.cache/inv-boot" 2>/dev/null
+        printf '%s|%s|%s|%s\n' "$_BF" "$_BID" "$_T" "$_K"
+      } > "$ROOT/.cache/inv-boot.tmp" 2>/dev/null \
+        && mv -f "$ROOT/.cache/inv-boot.tmp" "$ROOT/.cache/inv-boot" 2>/dev/null \
+        || rm -f "$ROOT/.cache/inv-boot.tmp" 2>/dev/null
+    fi
     printf '%s|%s' "$_T" "$_K"
   }
   _bs() {
@@ -4503,6 +4574,7 @@ zamr_install() {
     if [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null; then zamr_fail ZAMR_BUSY; fi
   fi
   lock_acquire zamr_install || zamr_fail ZAMR_BUSY
+  command -v setsid >/dev/null 2>&1 || { lock_release zamr_install; zamr_fail NO_SETSID; }
   printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$ZAMR_STATE.tmp" 2>/dev/null
   mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
   setsid sh "$0" zamr-worker "$_LINE" </dev/null >/dev/null 2>&1 &
@@ -4555,7 +4627,7 @@ zamr_info() {
     fi
     [ "$_C" = 1 ] && UPD=yes
   fi
-  say "NAME=\"$NM\" VERSION=\"$VR\" AUTHOR=\"$AU\" INSTALLED=\"$INST\" UPDATE=$UPD"
+  say_json "{\"name\":\"$(_jsonesc "$NM")\",\"version\":\"$(_jsonesc "$VR")\",\"author\":\"$(_jsonesc "$AU")\",\"installed\":\"$(_jsonesc "$INST")\",\"update\":\"$UPD\"}"
 }
 
 zamr_updates() {
@@ -4906,7 +4978,7 @@ action_flash_stats() {
       exit 0
     fi
     set -- $(awk '
-      / (recovery|boot|recovery-reflash) (OK|FAIL) / {
+      / (recovery|boot|recovery-reflash|recovery-flash-both) (OK|FAIL) / {
         if ($4 == "OK") ok++
         else fail++
         last = $1 " " $2
@@ -4999,6 +5071,14 @@ action_disable() {
       exit 1
     fi
     sync
+    # Read back the written partition so a silent short write or a wrong
+    # target fails loudly instead of leaving the device in an unknown state.
+    if ! _VR=$(verify_write "$OFF" "$B"); then
+      rm -f "$MARK"
+      lock_release disable
+      say "ERROR: Verifikation des Stock-Images fehlgeschlagen."
+      exit 1
+    fi
     rm -f "$MARK" "$ROOT/.boot-state-cache"
     if play_reset >/dev/null 2>&1; then
       PLAYMSG=' Play-Daten zurueckgesetzt.'
@@ -5027,6 +5107,12 @@ action_enable() {
       exit 1
     fi
     sync
+    # Read back the written partition so a silent short write is detected.
+    if ! _VR=$(verify_write "$ON" "$B"); then
+      lock_release enable
+      say "ERROR: Verifikation des Root-Images fehlgeschlagen."
+      exit 1
+    fi
     rm -f "$ROOT/.boot-state-cache"
     rm -f /cache/recovery/openrecoveryscript /cache/recovery/rdes-restore.sh \
           /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
@@ -5405,9 +5491,13 @@ action_rdes_upd_download() {
     [ -s "$RDES_UPD_LINES" ] || payload_fail "RDES_UPD_LIST_FIRST"
     _LINE=$(sed -n "${IDX}p" "$RDES_UPD_LINES" 2>/dev/null)
     [ -n "$_LINE" ] || payload_fail "RDES_UPD_BAD_IDX"
-    IFS='|' read -r _V _D _SZ _U <<EOF
-$_LINE
-EOF
+    # Split fields with cut, never with an unquoted heredoc read: the line
+    # comes from the GitHub releases metadata and could contain shell
+    # metacharacters that would be expanded by heredoc interpolation.
+    _V=$(printf '%s' "$_LINE" | cut -d'|' -f1)
+    _D=$(printf '%s' "$_LINE" | cut -d'|' -f2)
+    _SZ=$(printf '%s' "$_LINE" | cut -d'|' -f3)
+    _U=$(printf '%s' "$_LINE" | cut -d'|' -f4)
     [ -n "$_V" ] && [ -n "$_U" ] || payload_fail "RDES_UPD_BAD_IDX"
     [ "$_SZ" -gt 0 ] 2>/dev/null || payload_fail "RDES_UPD_BAD_SIZE"
     ota_target "$DEST" >/dev/null 2>&1 || payload_fail "BAD_TARGET"
@@ -5418,6 +5508,7 @@ EOF
     _F=$(printf '%s/rdes-%s.zip' "$DEST" "$_V")
     if rdes_upd_busy; then payload_fail "RDES_UPD_BUSY"; fi
     lock_acquire rdes_upd_download || payload_fail "RDES_UPD_BUSY"
+    export OTA_LOCK_NAME=rdes_upd_download
     mkdir -p "$DIR" "$DEST" 2>/dev/null || { lock_release rdes_upd_download; payload_fail "BAD_TARGET"; }
     rm -f "$ROOT/.rdes-upd-cancelled" 2>/dev/null
     export OTA_CANCEL_MARK=$ROOT/.rdes-upd-cancelled
@@ -5440,9 +5531,10 @@ action_rdes_upd_verify() {
     [ -s "$RDES_UPD_LINES" ] || payload_fail "RDES_UPD_LIST_FIRST"
     _LINE=$(sed -n "${IDX}p" "$RDES_UPD_LINES" 2>/dev/null)
     [ -n "$_LINE" ] || payload_fail "RDES_UPD_BAD_IDX"
-    IFS='|' read -r _V _D _SZ _U <<EOF
-$_LINE
-EOF
+    _V=$(printf '%s' "$_LINE" | cut -d'|' -f1)
+    _D=$(printf '%s' "$_LINE" | cut -d'|' -f2)
+    _SZ=$(printf '%s' "$_LINE" | cut -d'|' -f3)
+    _U=$(printf '%s' "$_LINE" | cut -d'|' -f4)
     _V=$(ota_safe "$_V")
     [ -n "$_V" ] || payload_fail "RDES_UPD_BAD_IDX"
     _F=$(printf '%s/rdes-%s.zip' "$DEST" "$_V")
@@ -5688,16 +5780,29 @@ action_ota_fetch_start() {
          [ "$_MT" -gt 0 ] && [ "$_NOW" -gt 0 ] && \
          [ "${4:-}" != 1 ] && \
          [ $((_NOW - _MT)) -lt 10800 ]; then
-        printf 'STATE=done PCT=100 DETAIL=cached PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
-        lock_release ota_fetch
-        say "STARTED=1"
-        return
+        # Reject a cache that holds no builds (e.g. aborted fetch); only a
+        # non-empty cache is reusable.
+        _CNT=$(ota_count)
+        case "$_CNT" in ''|*[!0-9]*) _CNT=0 ;; esac
+        if [ "$_CNT" -gt 0 ]; then
+          printf 'STATE=done PCT=100 DETAIL=cached PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+          mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
+          lock_release ota_fetch
+          say "STARTED=1"
+          return
+        fi
+        rm -f "$OTA_CACHE" 2>/dev/null
       fi
     fi
-    rm -f "$OTA_FETCH_STATE" 2>/dev/null
+    # Publish running before spawning so a poller never sees a gap where the
+    # state file is missing/empty; the worker PID is written over it atomically.
+    command -v setsid >/dev/null 2>&1 || { lock_release ota_fetch; ota_fail "NO_SETSID"; }
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
     setsid sh "$0" ota-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
     _WP=$!
-    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$OTA_FETCH_STATE" 2>/dev/null
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
     lock_release ota_fetch
     say "STARTED=1"
 }
@@ -5765,6 +5870,7 @@ action_ota_download() {
     [ "$Z" -gt 0 ] 2>/dev/null || ota_fail "OTA_BAD_ENTRY"
     ota_busy && ota_fail "OTA_BUSY"
     lock_acquire ota_download || ota_fail "OTA_BUSY"
+    export OTA_LOCK_NAME=ota_download
     rm -f "$ROOT/.ota-cancelled" 2>/dev/null
     mkdir -p "$DEST" "$DIR" "$OTA_PARTS" || { lock_release ota_download; ota_fail "DIR_FAILED"; }
     rm -rf "$OTA_PARTS" 2>/dev/null
@@ -5775,6 +5881,7 @@ action_ota_download() {
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
     [ -n "$MR" ] || { lock_release ota_download; ota_fail "BAD_MIRROR"; }
     if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
+    command -v setsid >/dev/null 2>&1 || { lock_release ota_download; ota_fail "NO_SETSID"; }
     setsid sh "$0" ota-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
     printf '%s\n' "$!" > "$ROOT/.lock-ota_download/pid" 2>/dev/null
@@ -5860,10 +5967,13 @@ action_los_fetch_start() {
     WANT="$3"
     if ota_fetch_busy "$LOS_FETCH_STATE"; then ota_fail "OTA_FETCH_BUSY"; fi
     lock_acquire los_fetch || ota_fail "OTA_FETCH_BUSY"
-    rm -f "$LOS_FETCH_STATE" 2>/dev/null
+    command -v setsid >/dev/null 2>&1 || { lock_release los_fetch; ota_fail "NO_SETSID"; }
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
     setsid sh "$0" los-fetch-worker "$DEV" "$WANT" </dev/null >/dev/null 2>&1 &
     _WP=$!
-    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$LOS_FETCH_STATE"
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
     lock_release los_fetch
     say "STARTED=1"
 }
@@ -5932,6 +6042,7 @@ action_los_download() {
     [ -n "$F" ] || ota_fail "OTA_BAD_ENTRY"
     los_busy && ota_fail "OTA_BUSY"
     lock_acquire los_download || ota_fail "OTA_BUSY"
+    export OTA_LOCK_NAME=los_download
     mkdir -p "$DEST" "$DIR" "$LOS_PARTS" || { lock_release los_download; ota_fail "DIR_FAILED"; }
     rm -rf "$LOS_PARTS" 2>/dev/null
     mkdir -p "$LOS_PARTS" || { lock_release los_download; ota_fail "DIR_FAILED"; }
@@ -5943,6 +6054,7 @@ action_los_download() {
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
     [ -n "$MR" ] || { lock_release los_download; ota_fail "BAD_MIRROR"; }
     if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
+    command -v setsid >/dev/null 2>&1 || { lock_release los_download; ota_fail "NO_SETSID"; }
     setsid sh "$0" los-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
     printf '%s\n' "$!" > "$ROOT/.lock-los_download/pid" 2>/dev/null
@@ -6012,6 +6124,12 @@ payload_dump_status_out() {
   fi
 }
 
+# Atomically publish a payload-dump status line (tmp+mv, like ota_status).
+pd_status() {
+  printf '%s\n' "$*" > "$ROOT/.payload-dump-status.tmp" 2>/dev/null \
+    && mv -f "$ROOT/.payload-dump-status.tmp" "$ROOT/.payload-dump-status" 2>/dev/null
+}
+
 action_payload_dump() {
     [ -n "$2" ] || payload_fail "SOURCE_MISSING"
     [ -n "$3" ] || payload_fail "SELECTION_MISSING"
@@ -6027,12 +6145,14 @@ action_payload_dump() {
     mkdir -p "$_W" 2>/dev/null || { lock_release payload_dump; payload_fail "WORK_FAILED"; }
     printf '%s\n' "$P" "$DEST" "$SEL" > "$_W/job" 2>/dev/null || {
       lock_release payload_dump; payload_fail "WORK_FAILED"; }
-    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" \
-      > "$ROOT/.payload-dump-status" 2>/dev/null
+    pd_status STATE=running PCT=0 DETAIL=starting PID=$$
     setsid sh "$0" payload-dump-worker "$_W/job" >/dev/null 2>&1 &
     _WPID=$!
-    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WPID" \
-      > "$ROOT/.payload-dump-status" 2>/dev/null
+    # Only refresh the PID if the worker has not already published a final
+    # state (skip/mini-dump); otherwise the parent would overwrite it.
+    if grep -q '^STATE=running' "$ROOT/.payload-dump-status" 2>/dev/null; then
+      pd_status STATE=running PCT=0 DETAIL=starting PID=$_WPID
+    fi
     [ -d "$ROOT/.lock-payload_dump" ] && printf '%s\n' "$_WPID" \
       > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     say "STARTED=1"
@@ -6047,7 +6167,12 @@ action_payload_dump_worker() {
     [ -n "$P" ] && [ -n "$DEST" ] && [ -n "$SEL" ] || {
       printf 'STATE=failed PCT=0 DETAIL=badjob PID=%s\n' "$$" \
         > "$ROOT/.payload-dump-status"
-      rm -rf "$ROOT/.lock-payload_dump" 2>/dev/null
+      # Only remove the lock when we own it or its recorded PID is dead; never
+      # delete a foreign live lock.
+      _OP=$(cat "$ROOT/.lock-payload_dump/pid" 2>/dev/null)
+      case "$_OP" in ''|*[!0-9]*) _OP=0 ;; esac
+      { [ "$_OP" = "$$" ] || ! kill -0 "$_OP" 2>/dev/null; } \
+        && rm -rf "$ROOT/.lock-payload_dump" 2>/dev/null
       exit 0; }
     # Take over the dump lock so a second dump cannot start while this worker lives.
     # Only take over once the current owner is gone (the parent exits right after
@@ -6057,8 +6182,9 @@ action_payload_dump_worker() {
     _I=0
     while [ "$_OPID" -gt 0 ] && [ "$_OPID" != "$$" ] && kill -0 "$_OPID" 2>/dev/null; do
       _I=$((_I + 1))
-      if [ "$_I" -ge 10 ]; then
-        printf 'STATE=failed PCT=0 DETAIL=badjob PID=%s\n' "$$" > "$ROOT/.payload-dump-status"
+      if [ "$_I" -ge 50 ]; then
+        # The owner never went away; leave its status untouched (it is still
+        # running) and exit quietly without publishing a failed state.
         exit 0
       fi
       sleep 0.2 2>/dev/null || sleep 1
@@ -6066,7 +6192,7 @@ action_payload_dump_worker() {
     printf '%s\n' "$$" > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     NAMES=$(printf '%s' "$SEL" | tr ',' '\n' | grep -c .)
     case "$NAMES" in ''|0)
-      printf 'STATE=done PCT=100 DETAIL=skipped PID=%s\n' "$$" > "$ROOT/.payload-dump-status" 2>/dev/null
+      pd_status STATE=done PCT=100 DETAIL=skipped PID=$$
       rm -rf "$ROOT/payload-dump-work"
       lock_release payload_dump
       exit 0 ;;
@@ -6097,18 +6223,15 @@ action_payload_dump_worker() {
             G=0
             case "$TOTAL" in ''|*[!0-9]*) ;; *) G=$((TOTAL * Q / 100)) ;; esac
             CP=$(((I - 1) * 100 / NAMES + Q * 100 / NAMES / 100))
-            printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s PID=%s\n' \
-              "$CP" "$G" "$TOTAL" "$N" "$N" "$$" \
-              > "$ROOT/.payload-dump-status" 2>/dev/null ;;
+            pd_status STATE=running PCT=$CP GOT=$G TOTAL=$TOTAL NAME=$N DETAIL=$N PID=$$
+            ;;
         esac
         frac_sleep
       done
       wait "$DPID" || { BAD=$((BAD + 1)); continue; }
       OUT=$(cat "$PCTF.out" 2>/dev/null)
       rm -f "$PCTF" "$PCTF.out" 2>/dev/null
-      printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=verifying PID=%s\n' \
-        "$PCT" "$GOT" "$TOTAL" "$N" "$$" \
-        > "$ROOT/.payload-dump-status" 2>/dev/null
+      pd_status STATE=running PCT=$PCT GOT=$GOT TOTAL=$TOTAL NAME=$N DETAIL=verifying PID=$$
       H=$(printf '%s\n' "$OUT" | sed -n 's/^EXPECTED=//p')
       if [ -n "$H" ]; then
         H=${H#*:}
@@ -6120,7 +6243,13 @@ action_payload_dump_worker() {
         fi
       else
         F="$DEST/$N.img"
-        FILES="$FILES $N.img"
+        # Without an EXPECTED hash the dump must still have produced a real,
+        # non-empty image; otherwise the dump silently failed.
+        if [ -f "$F" ] && [ -s "$F" ]; then
+          FILES="$FILES $N.img"
+        else
+          BAD=$((BAD + 1))
+        fi
       fi
       SZ=0
       if [ -f "$F" ]; then SZ=$(stat -c '%s' "$F" 2>/dev/null); fi
@@ -6128,17 +6257,15 @@ action_payload_dump_worker() {
       GOT=$((GOT + SZ))
       [ "$PCT" -gt 0 ] 2>/dev/null || PCT=1
       TOT=$((GOT * 100 / PCT))
-      printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s PID=%s\n' \
-        "$PCT" "$GOT" "$TOT" "$N" "$N" "$$" \
-        > "$ROOT/.payload-dump-status" 2>/dev/null
+      pd_status STATE=running PCT=$PCT GOT=$GOT TOTAL=$TOT NAME=$N DETAIL=$N PID=$$
     done
     if [ "$BAD" = 0 ]; then payload_cache_clear; fi
     printf 'DUMPED=%s BAD=%s TARGET=%s FILES=%s\n' \
       "$I" "$BAD" "$DEST" "$FILES" > "$ROOT/payload-dump-work/result" 2>/dev/null
     if [ "$BAD" = 0 ]; then
-      printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$ROOT/.payload-dump-status" 2>/dev/null
+      pd_status STATE=done PCT=100 DETAIL=ok PID=$$
     else
-      printf 'STATE=failed PCT=%s DETAIL=bad PID=%s\n' "$PCT" "$$" > "$ROOT/.payload-dump-status" 2>/dev/null
+      pd_status STATE=failed PCT=$PCT DETAIL=bad PID=$$
     fi
     lock_release payload_dump
 }
@@ -6170,6 +6297,7 @@ action_gapps_releases() {
       mindthegapps) R=$(gapps_mind_releases_fetch "$V" "$(gapps_arch)" 2>/dev/null | cut -f1) || R= ;;
       *) R= ;;
     esac
+    [ -n "$R" ] || ota_fail "GAPPS_RELEASES_FAILED"
     say "RELEASES=$(printf '%s' "$R" | tr '\n' ',' | sed 's/,$//')"
 }
 
@@ -6185,11 +6313,14 @@ action_gapps_fetch_start() {
     mkdir -p "$DIR" 2>/dev/null || ota_fail "DIR_FAILED"
     ota_fetch_busy "$GAPPS_FETCH_STATE" && ota_fail "GAPPS_FETCH_BUSY"
     lock_acquire gapps_fetch || ota_fail "GAPPS_FETCH_BUSY"
-    rm -f "$GAPPS_FETCH_STATE" 2>/dev/null
+    command -v setsid >/dev/null 2>&1 || { lock_release gapps_fetch; ota_fail "NO_SETSID"; }
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
     setsid sh "$0" gapps-fetch-worker "$VENDOR" "$V" "$A" "$REL" \
       </dev/null >/dev/null 2>&1 &
     _WP=$!
-    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$GAPPS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WP" > "$GAPPS_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$GAPPS_FETCH_STATE.tmp" "$GAPPS_FETCH_STATE" 2>/dev/null
     lock_release gapps_fetch
     say "STARTED=1"
 }
@@ -6249,6 +6380,7 @@ action_gapps_download() {
     [ -n "$F" ] || ota_fail "GAPPS_BAD_ENTRY"
     gapps_busy && ota_fail "OTA_BUSY"
     lock_acquire gapps_download || ota_fail "OTA_BUSY"
+    export OTA_LOCK_NAME=gapps_download
     mkdir -p "$DEST" "$DIR" "$GAPPS_PARTS" || { lock_release gapps_download; ota_fail "DIR_FAILED"; }
     rm -rf "$GAPPS_PARTS" 2>/dev/null
     mkdir -p "$GAPPS_PARTS" || { lock_release gapps_download; ota_fail "DIR_FAILED"; }
@@ -6260,6 +6392,7 @@ action_gapps_download() {
     MR=$(ota_mirror_pick_cached "$U" "$IDX")
     [ -n "$MR" ] || { lock_release gapps_download; ota_fail "BAD_MIRROR"; }
     if [ "$MR" != "$U" ]; then OTA_MIRROR=$MR; export OTA_MIRROR; fi
+    command -v setsid >/dev/null 2>&1 || { lock_release gapps_download; ota_fail "NO_SETSID"; }
     setsid sh "$0" gapps-worker "$U" "$DEST/$F" "$H" "$Z" "$T" "$F" \
       </dev/null >/dev/null 2>&1 &
     printf '%s\n' "$!" > "$ROOT/.lock-gapps_download/pid" 2>/dev/null
@@ -6313,6 +6446,8 @@ action_recovery_src() {
 }
 
 action_recovery_reflash() {
+    lock_acquire recovery_flash || payload_fail "BUSY"
+    trap 'lock_release recovery_flash' EXIT
     S=$(slot)
     [ -n "$S" ] || payload_fail "NO_SLOT"
     S=${S#_}
@@ -6360,6 +6495,8 @@ action_recovery_reflash() {
 }
 
 action_recovery_flash_both() {
+    lock_acquire recovery_flash || payload_fail "BUSY"
+    trap 'lock_release recovery_flash' EXIT
     SRC=${2:-}
     [ -n "$SRC" ] || payload_fail "RECOVERY_SOURCE_MISSING"
     recovery_src_ok "$SRC" || payload_fail "RECOVERY_BAD_TARGET"
@@ -6431,6 +6568,14 @@ action_sysupd_start() {
     lock_acquire sysupd_start || { say 'ERROR=BUSY'; exit 1; }
     trap 'lock_release sysupd_start' EXIT
     if sysupd_busy; then say 'RUNNING=1'; exit 0; fi
+    # A LineageOS apply must not run concurrently on the same inactive slot.
+    if [ -f "$ROOT/losupd-status" ] && grep -q '^STATE=running' "$ROOT/losupd-status" 2>/dev/null; then
+      _LP=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$ROOT/losupd-status" 2>/dev/null)
+      case "$_LP" in ''|*[!0-9]*) _LP=0 ;; esac
+      if [ "$_LP" -gt 0 ] && kill -0 "$_LP" 2>/dev/null; then
+        say 'RUNNING=1'; exit 0
+      fi
+    fi
     sysupd_start "${2:-}"
 }
 
@@ -6488,6 +6633,14 @@ action_losupd_start() {
     trap 'lock_release losupd_start' EXIT
     losupd_setvars
     if sysupd_busy; then say 'RUNNING=1'; exit 0; fi
+    # The crDroid updater must not run concurrently on the same inactive slot.
+    if [ -f "$ROOT/sysupd-status" ] && grep -q '^STATE=running' "$ROOT/sysupd-status" 2>/dev/null; then
+      _SP=$(sed -n 's/.*PID=\([0-9][0-9]*\).*/\1/p' "$ROOT/sysupd-status" 2>/dev/null)
+      case "$_SP" in ''|*[!0-9]*) _SP=0 ;; esac
+      if [ "$_SP" -gt 0 ] && kill -0 "$_SP" 2>/dev/null; then
+        say 'RUNNING=1'; exit 0
+      fi
+    fi
     sysupd_start "${2:-}"
 }
 
@@ -6526,7 +6679,7 @@ action_timeline() {
         _TL=""
         if [ -f "$ROOT/timeline.log" ]; then
           if [ -n "$2" ]; then
-            case "$2" in *[!A-Za-z0-9._-]*) say "" ;; *) _TL=$(grep -F "|$2|" "$ROOT/timeline.log" 2>/dev/null | tail -n 100 | base64 -w0 2>/dev/null) ;; esac
+            case "$2" in *[!A-Za-z0-9._-]*) say "ERROR=BAD_FILTER" ;; *) _TL=$(grep -F "|$2|" "$ROOT/timeline.log" 2>/dev/null | tail -n 100 | base64 -w0 2>/dev/null) ;; esac
           else
             _TL=$(tail -n 50 "$ROOT/timeline.log" 2>/dev/null | base64 -w0 2>/dev/null)
           fi

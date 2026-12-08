@@ -73,6 +73,13 @@ let statusState = { kind: 'loading', s: null };
 let doctorState = { kind: 'idle', s: null };
 let msgState = { kind: 'raw', value: '', cls: '' };
 
+// localStorage is not always available (private mode, quota, WebView
+// config). Every access goes through these guarded helpers so a single
+// failure can never break the bootstrap.
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
 // Render the raw backend line into the Raw Helper Output box. Key=value
 // tokens are highlighted via DOM nodes only (no innerHTML), so no escaping
 // bug can slip through. ERROR and OK lines get a role color.
@@ -126,6 +133,10 @@ function labelPreflashButtons() {
 function applyLang() {
   i18n.apply(btnLang, langMenu);
   labelPreflashButtons();
+  ['invFilter', 'zamrFilterCat', 'zamrFilterMods', 'zamrFilterDisabled', 'zamrFilterUpd'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.placeholder = t('filterPh');
+  });
   btnLang.textContent = '';
   const langIcon = document.createElement('span');
   langIcon.className = 'mini-icon';

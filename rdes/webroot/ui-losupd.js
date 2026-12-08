@@ -284,7 +284,9 @@ async function cancelLosupd() {
     payloadMsg(await execRoot(HELPER + ' losupd-cancel'));
     losupdRunning = false;
     btnLosupdCancel.hidden = true;
+    setProgState(losupdProgress, 'err');
     losupdProgress.textContent = t('sysupdCancelled');
+    hideElSoon(losupdProgress);
     sayT('sysupdCancelled', 'ok');
   } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
 }

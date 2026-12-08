@@ -9,6 +9,25 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### Round 12 audit fixes
+
+- Partition writes (recovery reflash, flash-both, sysupd recovery/boot) are now serialized by a shared flash lock, so two write actions can never run concurrently.
+- Locks: `lock_acquire` verifies the directory inode both before and after writing the PID (a steal between mkdir and the PID write can no longer hand one lock to two owners, and the error path only ever removes its own stale copy); `lock_release` refuses to delete a lock whose PID is not its own (or already dead).
+- Restore: a failed ORS write also removes a stale ORS file, so an old openrecoveryscript can no longer trigger a restore on the next recovery boot.
+- OTA/LOS fetch: the cache shortcut now verifies a non-empty catalog and publishes its `done` state atomically; fetch start publishes the running state before spawning (with setsid guarded); the sync refetch paths in list/download/verify publish an end state too, so the WebUI poll can never mistake a finished refetch for a stale running state.
+- Download workers (OTA/LOS/GApps/rdes) now release their lock when the final state is published - a lock directory can no longer linger with a dead PID and block the next download until the stale reclaim.
+- rdes updater: the download/verify actions no longer read a spawn heredoc (shell-injection hardening), and size parsing uses a strict greater-than-zero check.
+- Payload dump: the parent publishes its running state atomically and only hands over to the worker PID while still running; the worker writes every status atomically, survives a slow spawn without clobbering another worker's status, and checks file existence/size before reporting success.
+- System Updater: the start actions cross-check the other updater's live state (crDroid vs LineageOS) to prevent two parallel `update_engine` runs on the same inactive slot; cancel no longer overwrites an already-finished apply (`cancelled-after-done` logs and keeps the success state with the correct target slot).
+- Flash stats: the "flash on both slots" action is counted in the per-slot statistics.
+- Timeline: an invalid filter now returns `ERROR=BAD_FILTER` instead of an empty line; snapshots are written with a monotonic suffix so two captures in one second cannot collide.
+- ZAMR: install checks for `setsid` before spawning; info output is a proper JSON envelope (no unescaped quotes).
+- Disable/Enable: the boot partition write is verified with a read-back SHA (like the updater/recovery paths) before the toggle reports success.
+- Backup inventory: the boot-identification cache is written atomically with dedup and the lookup is bounded to one line, so a parallel inventory can never tear the single-line output.
+- Recovery: the candidate check requires a valid Android image before any name-based accept; `preflash` aligns with flash-both by accepting slot backups.
+- GApps: an empty/` version list is now an explicit error instead of a silent empty panel.
+- UI: storage access is guarded everywhere (private mode/limit) via `lsGet/lsSet/lsDel`; new localized strings for the timeline confirmation, filter placeholder/all and PIF label; ETA uses MiB consistently and no longer shows "2m 1s" for exactly two minutes; OTA/LOS progress tolerates up to three idle polls before failing; `showToast` with 0 ms stays until dismissed; the `run()` error regex no longer matches "usage:" in the middle of a value; ZAMR progress polling is bounded (600 polls) with a clean stop.
+
 ### Round 11 audit fixes
 
 - Locks: takeover claim is verified via the directory inode (a contender can no longer steal a freshly recreated live lock); a stat failure on the lock directory counts as unknown age and is never reclaimed; a dead redundant uptime cut was removed.

@@ -74,7 +74,7 @@ function renderStatus() {
     [t('sKeybox'), (yes(s.KB_IMPORTED) ? t('kbOn') : t('kbOff')) +
                    ' [' + (s.KB_KEY && s.KB_KEY !== 'none' ? s.KB_KEY : t('none')) + ']',
                    yes(s.KB_IMPORTED) ? 'pass' : 'skip'],
-    ['PIF', yes(s.KB_PIF) ? t('present') : t('none'), yes(s.KB_PIF) ? 'pass' : 'skip'],
+    [t('pifLabel'), yes(s.KB_PIF) ? t('present') : t('none'), yes(s.KB_PIF) ? 'pass' : 'skip'],
     [t('freeSpace'), freeSpaceLabel(), '']
   ];
   if (s.SU_DONE === 'a' || s.SU_DONE === 'b') {

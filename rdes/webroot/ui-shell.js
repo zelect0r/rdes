@@ -45,10 +45,12 @@ function showToast(key, arg, ms, cls) {
   toastBox.textContent = t(key, arg);
   toastBox.className = 'toast show' + (cls ? ' ' + cls : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toastBox.className = 'toast';
-    toastState = null;
-  }, ms || 2600);
+  if (ms !== 0) {
+    toastTimer = setTimeout(() => {
+      toastBox.className = 'toast';
+      toastState = null;
+    }, ms || 2600);
+  }
 }
 function renderToast() {
   if (toastState) {
@@ -135,7 +137,7 @@ function localizeOut(raw) {
   if (dev) return t('errDev', dev[1]);
   if (/ORS nicht schreibbar/.test(s)) return t('errOrs');
   if (/dd fehlgeschlagen/.test(s)) return t('errDd');
-  if (/usage:/.test(s)) return t('errUsage');
+  if (/^usage:/.test(s.trim())) return t('errUsage');
   if (/^ERROR:/.test(s)) return t('error') + ': ' + s.replace(/^ERROR:\s*/, '');
   if (/No root WebUI bridge/.test(s)) return t('errNoBridge');
   return s;
@@ -358,7 +360,7 @@ async function run(action, okKey) {
     if (action === 'disable' && /CONFIRM/.test(out)) {
       out = await execRoot(HELPER + ' disable');
     }
-    if (/(?:^|\s)ERROR[:=]|\busage:/.test(out)) {
+    if (/(?:^|\s)(?:ERROR[:=]|usage:)/.test(out)) {
       throw new Error(localizeOut(out.trim().replace(/^ERROR=/, '')));
     }
     renderRaw(out.trim());
