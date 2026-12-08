@@ -9,7 +9,7 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
-### v2.7.0: round-11 and round-12 audit fixes
+### v2.7.0:
 
 Hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Round 11 and Round 12 sections below for details.
 
