@@ -112,6 +112,7 @@ async function showZamrProgress() {
       zp.textContent = t('zamrTimeout');
       hideElSoon(zp);
       sayRaw(localizeOut(String(e.message || e)), 'err');
+      if (zamrTimer) { clearTimeout(zamrTimer); zamrTimer = null; }
       return;
     }
   }

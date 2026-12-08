@@ -9,6 +9,19 @@ assets.
 <details>
 <summary>Changelog: all versions since v1.0.0</summary>
 
+### Round 11 audit fixes
+
+- Locks: takeover claim is verified via the directory inode (a contender can no longer steal a freshly recreated live lock); a stat failure on the lock directory counts as unknown age and is never reclaimed; a dead redundant uptime cut was removed.
+- Restore script refresh: when only the restore script is rewritten, a failed ORS write no longer disarms an already-pending restore (the pending marker stays).
+- Recovery candidates: stock recovery content is refused for renamed files (only the exact slot backups `recovery_a.img`/`recovery_b.img` stay flashable by name); slot backups are now identified as stock/lineageos(stock) instead of boot.
+- ZAMR install: a single-instance lock prevents a double-start race.
+- System Updater start: manual lock release removed (EXIT trap only), so a foreign fresh lock can never be deleted.
+- Payload dump: a percent fallback guards divide-by-zero on huge selections; an empty selection publishes a done/skipped state instead of silently idling; fetch worker end states are written atomically (tmp+mv).
+- rdes updater: zero-size entries are rejected.
+- sysupd worker: a dead exit-code variable was removed; bootctl parsing now accepts a trailing "(current)" suffix.
+- Backup inventory: boot kind signatures use fixed strings (no regex over whole images).
+- UI: the space warning shows both MiB values (free and needed); hook update failures/interruptions are localized; LineageOS boot reflash shows the pre-flash preview like crDroid; the ZAMR progress timer is stopped after five failed polls.
+
 ### v2.6.0: recovery detection fixes, updater reliability and faster scans
 
 - Lock reclaim now also detects locks from a previous boot (boot age check), so

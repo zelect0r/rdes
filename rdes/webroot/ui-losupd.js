@@ -261,6 +261,7 @@ async function reflashLosupdRecovery() {
 async function reflashLosupdBoot() {
   if (!losupdDoneSlot || !losupdRoot) return;
   const img = losupdBoot.value;
+  if (img) runPreflash('sysupd-boot', img, losupdBootNote);
   if (!await ask(t('sysupdReflashBoot'),
                  t('sysupdBootConfirm', losupdDoneSlot), t('confirm'))) return;
   busy(true);

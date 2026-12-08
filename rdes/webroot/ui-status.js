@@ -26,7 +26,7 @@ function spaceEnough(need) {
   if (spaceDataMib === null || spaceSdMib === null) return true;
   const free = Math.min(spaceDataMib, spaceSdMib);
   if (free < need) {
-    sayT('spaceLow', 'err', String(free), String(need));
+    sayRaw(t('spaceLow', String(free), String(need)), 'err');
     return false;
   }
   return true;

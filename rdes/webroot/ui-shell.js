@@ -102,6 +102,7 @@ function localizeOut(raw) {
   if (s === 'RDES_UPD_API_ERROR') return t('rdesUpdApiError');
   if (s === 'RDES_UPD_FAILED') return t('rdesUpdFail');
   if (s === 'LOG_UNKNOWN' || s === 'LOG_MISSING') return t('logMissing');
+  if (s === 'HOOK_UPDATE_FAILED' || s === 'INTERRUPTED') return t('otaErr', s);
   if (/^SYSUPD_[A-Z_]+$/.test(s)) return t('otaErr', s);
   if (s === 'BAD_MIRROR') return t('otaErr', s);
   if (/^(SYSUPD_WORK_FAILED|SYSUPD_NO_SETSID|SYSUPD_BOOT_DEV_MISSING)$/.test(s)) return t('sysupdFailed', s);

@@ -141,7 +141,7 @@ restore_script_update() {
   else
     hook_update_progress 85 write_restore_script
   fi
-  if ! write_ors "$_ST" "$_B" no; then
+  if ! write_ors "$_ST" "$_B" no yes; then
     say 'ERROR: Restore-Script konnte nicht aktualisiert werden.'
     return 1
   fi
@@ -292,11 +292,7 @@ lock_acquire() {
   if [ "$_NW" -gt 0 ]; then
     _UP=$(cat /proc/uptime 2>/dev/null | cut -d' ' -f1 | cut -d. -f1)
     case "$_UP" in ''|*[!0-9]*) _UP=0 ;; esac
-    if [ "$_UP" -gt 0 ]; then
-      _UPI=$(printf '%s' "$_UP" | cut -d. -f1)
-      case "$_UPI" in ''|*[!0-9]*) _UPI=0 ;; esac
-      [ "$_UPI" -gt 0 ] && _BOOTTS=$((_NW - _UPI))
-    fi
+    [ "$_UP" -gt 0 ] && _BOOTTS=$((_NW - _UP))
   fi
   _FROMBEFORE=0
   [ "$_LT" -gt 0 ] && [ "$_BOOTTS" -gt 0 ] && [ "$_LT" -lt "$_BOOTTS" ] && _FROMBEFORE=1
@@ -307,20 +303,28 @@ lock_acquire() {
   # the directory, so only one contender wins. The loser removes its own stale
   # copy and retries the mkdir later; no foreign lock is ever removed.
   if [ "$_LPID" -le 0 ] || [ "$_FROMBEFORE" = 1 ]; then
-    if [ "$_FROMBEFORE" = 0 ] && [ "$_NW" -gt 0 ] && [ "$_LT" -gt 0 ] \
-      && [ $((_NW - _LT)) -lt 30 ]; then
+    if [ "$_FROMBEFORE" = 0 ] && [ "$_NW" -gt 0 ] && \
+      { [ "$_LT" -le 0 ] || [ $((_NW - _LT)) -lt 30 ]; }; then
       return 1
     fi
   fi
   _STALE="$_LK.stale.$$"
   if mv "$_LK" "$_STALE" 2>/dev/null; then
     if mkdir "$_LK" 2>/dev/null; then
-      if ! printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
-        rm -rf "$_LK" "$_STALE" 2>/dev/null
-        return 1
+      _INODE=$(stat -c %i "$_LK" 2>/dev/null)
+      if printf '%s\n' "$$" > "$_LK/pid" 2>/dev/null; then
+        # Verify we still own the fresh lock directory. Between mkdir and here
+        # a contender may have moved our directory away (mv-steal); never delete
+        # a foreign live lock in that case - back off and clean only our own
+        # stale copy.
+        if [ -n "$_INODE" ] && \
+          [ "$(stat -c %i "$_LK" 2>/dev/null)" = "$_INODE" ]; then
+          rm -rf "$_STALE" 2>/dev/null
+          return 0
+        fi
+      else
+        rm -rf "$_LK" 2>/dev/null
       fi
-      rm -rf "$_STALE" 2>/dev/null
-      return 0
     fi
     rm -rf "$_STALE" 2>/dev/null
   fi
@@ -372,6 +376,15 @@ recovery_candidate_ok() {
   [ "$_ET" = Boot ] && return 1
   case "$_ET" in
     OrangeFox|TWRP) return 0 ;;
+    StockRecovery)
+      # Slot backups are first-copy images of the stock recovery; their exact
+      # names stay flashable. Any other file with stock recovery content is
+      # refused, so a renamed image (e.g. a boot image) can never be flashed
+      # as a recovery.
+      case "${1##*/}" in
+        recovery_a.img|recovery_b.img) return 0 ;;
+      esac
+      return 1 ;;
   esac
   recovery_name_ok "${1##*/}" && return 0
   return 1
@@ -486,6 +499,7 @@ write_ors() {
   _ON=$1
   _B=$2
   _COPY_IMAGE=${3:-yes}
+  _PRESERVE_PENDING=${4:-no}
   _ORS=/cache/recovery/openrecoveryscript
   _U=/data/unencrypted
   mkdir -p "$_U" 2>/dev/null
@@ -538,7 +552,9 @@ EOF
   # If the ORS write fails, remove the pending marker so a failed disable never
   # leaves a staged restore that would re-enable root on the next recovery boot.
   printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || {
-    rm -f "$_U/rdes-pending" 2>/dev/null
+    # The refresh path must keep an already-pending restore armed; only the
+    # disable flow may disarm it when the ORS write fails.
+    [ "$_PRESERVE_PENDING" = yes ] || rm -f "$_U/rdes-pending" 2>/dev/null
     return 1
   }
   chmod 0644 "$_ORS" 2>/dev/null
@@ -1724,9 +1740,11 @@ ota_fetch_worker() {
   printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
   mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
   if ota_fetch "$DEV" "$WANT"; then
-    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
   else
-    printf 'STATE=failed PCT=0 DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$OTA_FETCH_STATE" 2>/dev/null
+    printf 'STATE=failed PCT=0 DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$OTA_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$OTA_FETCH_STATE.tmp" "$OTA_FETCH_STATE" 2>/dev/null
   fi
 }
 
@@ -2276,8 +2294,8 @@ sysupd_activate_slot() {
   _NOW=$("$_C" get-current-slot 2>/dev/null | tr -d '\r\n ')
   _NOW=$(printf '%s' "$_NOW" | sed 's/.*:[[:space:]]*//')
   case "$_NOW" in
-    0|a|_a) _NOW=0 ;;
-    1|b|_b) _NOW=1 ;;
+    0*|a*|_a*) _NOW=0 ;;
+    1*|b*|_b*) _NOW=1 ;;
     *) return 1 ;;
   esac
   case "$_S" in
@@ -2534,7 +2552,6 @@ sysupd_worker() {
     sleep 1
   done
   wait "$_CLIENT" 2>/dev/null
-  _RC=$?
   rm -f "$SU_WORK/client.pid" 2>/dev/null
   # A cancel may have marked the job while the client was still shutting down.
   # Publish cancelled instead of letting the final failed/done write override
@@ -2867,9 +2884,11 @@ los_fetch_worker() {
   printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
   mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
   if los_fetch "$DEV" "$WANT"; then
-    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=done PCT=100 DETAIL=ok PID=%s\n' "$$" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
   else
-    printf 'STATE=failed PCT=0 DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$LOS_FETCH_STATE" 2>/dev/null
+    printf 'STATE=failed PCT=0 DETAIL=OTA_FETCH_FAILED PID=%s\n' "$$" > "$LOS_FETCH_STATE.tmp" 2>/dev/null
+    mv -f "$LOS_FETCH_STATE.tmp" "$LOS_FETCH_STATE" 2>/dev/null
   fi
 }
 
@@ -3662,6 +3681,7 @@ recovery_identify() {
       case "$_BL" in
         *orangefox*) _K=OrangeFox ;;
         *twrp*) _K=TWRP ;;
+        *recovery*) _K=StockRecovery ;;
       esac
     fi
 
@@ -4015,9 +4035,9 @@ backup_inventory() {
   boot_kind() {
     _F=$1
     [ -f "$_F" ] || { printf 'unknown'; return; }
-    if grep -a -q 'KernelPatch' "$_F" 2>/dev/null; then printf 'apatch'; return; fi
-    if grep -a -q 'Magisk' "$_F" 2>/dev/null; then printf 'magisk'; return; fi
-    if grep -a -q 'KernelSU' "$_F" 2>/dev/null; then printf 'kernelsu'; return; fi
+    if grep -a -qF 'KernelPatch' "$_F" 2>/dev/null; then printf 'apatch'; return; fi
+    if grep -a -qF 'Magisk' "$_F" 2>/dev/null; then printf 'magisk'; return; fi
+    if grep -a -qF 'KernelSU' "$_F" 2>/dev/null; then printf 'kernelsu'; return; fi
     printf 'stock'
   }
   boot_kernel() {
@@ -4482,12 +4502,14 @@ zamr_install() {
     _PID=$(sed -n 's/.*PID=\([0-9]*\).*/\1/p' "$ZAMR_STATE" 2>/dev/null)
     if [ -n "$_PID" ] && kill -0 "$_PID" 2>/dev/null; then zamr_fail ZAMR_BUSY; fi
   fi
+  lock_acquire zamr_install || zamr_fail ZAMR_BUSY
   printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$$" > "$ZAMR_STATE.tmp" 2>/dev/null
   mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
   setsid sh "$0" zamr-worker "$_LINE" </dev/null >/dev/null 2>&1 &
   _WPID=$!
   printf 'STATE=running PCT=0 DETAIL=starting PID=%s\n' "$_WPID" > "$ZAMR_STATE.tmp" 2>/dev/null
   mv -f "$ZAMR_STATE.tmp" "$ZAMR_STATE" 2>/dev/null
+  lock_release zamr_install
   say "STARTED=1"
 }
 
@@ -5387,7 +5409,7 @@ action_rdes_upd_download() {
 $_LINE
 EOF
     [ -n "$_V" ] && [ -n "$_U" ] || payload_fail "RDES_UPD_BAD_IDX"
-    case "$_SZ" in ''|*[!0-9]*) payload_fail "RDES_UPD_BAD_SIZE" ;; esac
+    [ "$_SZ" -gt 0 ] 2>/dev/null || payload_fail "RDES_UPD_BAD_SIZE"
     ota_target "$DEST" >/dev/null 2>&1 || payload_fail "BAD_TARGET"
     case "$T" in ''|*[!0-9]*) T=8 ;; esac
     [ "$T" -ge 1 ] 2>/dev/null && [ "$T" -le 16 ] 2>/dev/null || T=8
@@ -6044,7 +6066,7 @@ action_payload_dump_worker() {
     printf '%s\n' "$$" > "$ROOT/.lock-payload_dump/pid" 2>/dev/null
     NAMES=$(printf '%s' "$SEL" | tr ',' '\n' | grep -c .)
     case "$NAMES" in ''|0)
-      rm -f "$ROOT/.payload-dump-status"
+      printf 'STATE=done PCT=100 DETAIL=skipped PID=%s\n' "$$" > "$ROOT/.payload-dump-status" 2>/dev/null
       rm -rf "$ROOT/payload-dump-work"
       lock_release payload_dump
       exit 0 ;;
@@ -6104,6 +6126,7 @@ action_payload_dump_worker() {
       if [ -f "$F" ]; then SZ=$(stat -c '%s' "$F" 2>/dev/null); fi
       case "$SZ" in ''|*[!0-9]*) SZ=0 ;; esac
       GOT=$((GOT + SZ))
+      [ "$PCT" -gt 0 ] 2>/dev/null || PCT=1
       TOT=$((GOT * 100 / PCT))
       printf 'STATE=running PCT=%s GOT=%s TOTAL=%s NAME=%s DETAIL=%s PID=%s\n' \
         "$PCT" "$GOT" "$TOT" "$N" "$N" "$$" \
@@ -6407,9 +6430,8 @@ action_sysupd_meta() {
 action_sysupd_start() {
     lock_acquire sysupd_start || { say 'ERROR=BUSY'; exit 1; }
     trap 'lock_release sysupd_start' EXIT
-    if sysupd_busy; then lock_release sysupd_start; say 'RUNNING=1'; exit 0; fi
+    if sysupd_busy; then say 'RUNNING=1'; exit 0; fi
     sysupd_start "${2:-}"
-    lock_release sysupd_start
 }
 
 action_sysupd_worker() {
@@ -6465,9 +6487,8 @@ action_losupd_start() {
     lock_acquire losupd_start || { say 'ERROR=BUSY'; exit 1; }
     trap 'lock_release losupd_start' EXIT
     losupd_setvars
-    if sysupd_busy; then lock_release losupd_start; say 'RUNNING=1'; exit 0; fi
+    if sysupd_busy; then say 'RUNNING=1'; exit 0; fi
     sysupd_start "${2:-}"
-    lock_release losupd_start
 }
 
 action_losupd_worker() {
