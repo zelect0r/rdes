@@ -1422,13 +1422,15 @@ mirrors_action() {
   fi
   if [ "$_PROBE" != 1 ]; then
     printf 'Official|%s\n' "$_U" > "$ROOT/.mirrors.tmp.$$" 2>/dev/null
+    _F="$ROOT/.mirrors.tmp.$$"
   else
     ota_mirror_list "$_P" "$_U" "$_Z" > "$ROOT/.mirrors.tmp.$$" 2>/dev/null
     mv -f "$ROOT/.mirrors.tmp.$$" "$_CACHE" 2>/dev/null
+    _F="$_CACHE"
   fi
-  _N=$(wc -l < "$ROOT/.mirrors.tmp.$$" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
-  say_mirrors "$ROOT/.mirrors.tmp.$$" "$_N"
-  rm -f "$ROOT/.mirrors.tmp.$$" 2>/dev/null
+  _N=$(wc -l < "$_F" 2>/dev/null); case "$_N" in ''|*[!0-9]*) _N=0 ;; esac
+  say_mirrors "$_F" "$_N"
+  [ "$_F" = "$ROOT/.mirrors.tmp.$$" ] && rm -f "$_F" 2>/dev/null
 }
 
 verify_entry() {
