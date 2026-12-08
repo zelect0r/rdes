@@ -11,7 +11,7 @@ assets.
 
 ### v2.7.1: mirrors probe-refresh fix
 
-Fixes a regression introduced in round 12: after refreshing the mirror probe
+Fixes a regression in the mirror probe refresh: after refreshing the mirror probe
 (the refresh button), `mirrors_action` read from its temporary file after it had
 already been atomically moved into the cache, so the mirror list came back empty
 (`{"count":0,"list":[]}`). The list is now read from the cache after the move,

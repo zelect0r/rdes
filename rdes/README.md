@@ -11,7 +11,7 @@ assets.
 
 ### v2.7.1: mirrors probe-refresh fix
 
-Fixes a regression introduced in round 12: after refreshing the mirror probe
+Fixes a regression in the mirror probe refresh: after refreshing the mirror probe
 (the refresh button), `mirrors_action` read from its temporary file after it had
 already been atomically moved into the cache, so the mirror list came back empty
 (`{"count":0,"list":[]}`). The list is now read from the cache after the move,
@@ -19,7 +19,7 @@ and probe refreshes again return the official mirror plus any reachable mirrors.
 
 ### v2.7.0: audit fixes across locking, downloads, payload, updater and UI
 
-The audit fixes from round 11 and round 12: hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Audit fixes sections below for details.
+Hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Audit fixes sections below for details.
 
 ### Audit fixes: shared flash lock, atomic states and verified writes
 
@@ -194,7 +194,7 @@ The audit fixes from round 11 and round 12: hardened lock ownership (inode-verif
   success pills without background blocks, dynamic section spacing (18/24px),
   refined symmetry and language order.
 
-#### Round 8 audit fixes
+#### Audit fixes: atomic lock takeover and updater hardening
 
 - Lock take-over is atomic: a stale lock is claimed via a single rename, so
   two processes can never both win a dead lock (disable/enable/sysupd/hook
