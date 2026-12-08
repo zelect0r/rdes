@@ -17,11 +17,11 @@ already been atomically moved into the cache, so the mirror list came back empty
 (`{"count":0,"list":[]}`). The list is now read from the cache after the move,
 and probe refreshes again return the official mirror plus any reachable mirrors.
 
-### v2.7.0: round-11 and round-12 audit fixes
+### v2.7.0: audit fixes across locking, downloads, payload, updater and UI
 
-Hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Round 11 and Round 12 sections below for details.
+Hardened lock ownership (inode-verified takeover, ownership-checked release, boot-age reclaim), a shared partition-write lock, atomic fetch/payload/download states, sync refetch end states, setsid guards, the sysupd cancel/done race fix with cross-updater busy checks, flash verification for disable/enable, recovery candidate and preflash alignment, and UI hardening (guarded storage, new localized strings, MiB/ETA fixes, bounded polling). See the Audit fixes sections below for details.
 
-### audit fixes
+### Audit fixes: shared flash lock, atomic states and verified writes
 
 - Partition writes (recovery reflash, flash-both, sysupd recovery/boot) are now serialized by a shared flash lock, so two write actions can never run concurrently.
 - Locks: `lock_acquire` verifies the directory inode both before and after writing the PID (a steal between mkdir and the PID write can no longer hand one lock to two owners, and the error path only ever removes its own stale copy); `lock_release` refuses to delete a lock whose PID is not its own (or already dead).
@@ -40,7 +40,7 @@ Hardened lock ownership (inode-verified takeover, ownership-checked release, boo
 - GApps: an empty/` version list is now an explicit error instead of a silent empty panel.
 - UI: storage access is guarded everywhere (private mode/limit) via `lsGet/lsSet/lsDel`; new localized strings for the timeline confirmation, filter placeholder/all and PIF label; ETA uses MiB consistently and no longer shows "2m 1s" for exactly two minutes; OTA/LOS progress tolerates up to three idle polls before failing; `showToast` with 0 ms stays until dismissed; the `run()` error regex no longer matches "usage:" in the middle of a value; ZAMR progress polling is bounded (600 polls) with a clean stop.
 
-### audit fixes
+### Audit fixes: lock ownership, recovery gating and updater polish
 
 - Locks: takeover claim is verified via the directory inode (a contender can no longer steal a freshly recreated live lock); a stat failure on the lock directory counts as unknown age and is never reclaimed; a dead redundant uptime cut was removed.
 - Restore script refresh: when only the restore script is rewritten, a failed ORS write no longer disarms an already-pending restore (the pending marker stays).
@@ -92,7 +92,7 @@ Hardened lock ownership (inode-verified takeover, ownership-checked release, boo
   rewrote to the active slot - the flash now targets the OTA slot, so root
   survives the reboot into the slot that received the update.
 
-### audit fixes
+### Audit fixes: lock reclaim, keybox import and update parsing
 
 - Lock reclaim is hardened: a live lock is never touched, a fresh lock with no
   PID yet is left alone for 30 seconds, and the stale takeover now only ever
