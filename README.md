@@ -1,4 +1,5 @@
 # Root Disable Enable Switch
+![](https://raw.githubusercontent.com/zelect0r/zamr-app/main/assets/zelect0r-banner.png)
 
 Root off for daily use, root back on by booting OrangeFox. A small one-time
 hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
